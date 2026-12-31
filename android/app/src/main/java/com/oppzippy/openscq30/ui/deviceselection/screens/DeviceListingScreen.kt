@@ -55,7 +55,7 @@ fun DeviceListingScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(text = stringResource(id = R.string.app_name))
+                    Text("Geräte", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 },
                 actions = {
                     IconButton(onClick = onInfoClick) {

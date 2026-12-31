@@ -44,7 +44,7 @@ class ErrorHandlingTest : OpenSCQ30RootTestBase() {
     fun showsToastWhenErrorConnecting() {
         fakeSession.connectWithBackendsThrows = true
 
-        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3028"))
+        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3028"), openCategories = false)
 
         composeRule.waitForIdle() // wait for toast to be shown
         composeRule.waitUntil(

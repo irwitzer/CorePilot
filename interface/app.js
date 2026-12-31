@@ -171,6 +171,16 @@ let devices,
     modal,
     returnFocus,
     logs = [];
+const startKey = 'corepilot.start';
+function readStart() {
+    try {
+        const value = Number(localStorage.getItem(startKey));
+        return [1, 2].includes(value) ? value : 0;
+    } catch {
+        return 0;
+    }
+}
+let startTab = readStart();
 function reset() {
     devices = [
         output('Sport X20', 'Sport X20'),
@@ -340,6 +350,9 @@ function library() {
 function options() {
     return (
         title('Mehr') +
+        card('<h3>Startansicht</h3><div class="space">' +
+            seg('start', ['Übersicht', 'Klang', 'Geräte'], startTab) +
+            '</div><p>Gilt ab dem nächsten App-Start.</p>') +
         label('Steuerung') +
         card(
             (!d.box ? row('keys', 'tap', 'Tastenbelegung') : '') +
@@ -879,6 +892,15 @@ const actions = {
         hideToast();
         fn?.();
     },
+    start: (i) => {
+        startTab = i;
+        draw();
+        try {
+            localStorage.setItem(startKey, String(i));
+        } catch {
+            toast('Speichern im Browser nicht möglich');
+        }
+    },
     tab: (i) => {
         tab = i;
         draw(true);
@@ -1259,6 +1281,12 @@ const actions = {
         ),
     reset: () =>
         ask('Demo zurücksetzen?', 'Alle Änderungen dieser Sitzung werden verworfen.', 'Neu starten', () => {
+            startTab = 0;
+            try {
+                localStorage.removeItem(startKey);
+            } catch {
+                // Storage may be disabled for local files.
+            }
             reset();
             draw(true);
         }),
@@ -1421,6 +1449,7 @@ phone.addEventListener('pointercancel', () => finishDrag(null));
 phone.addEventListener('lostpointercapture', () => finishDrag(null));
 window.addEventListener('blur', () => finishDrag(null));
 reset();
+tab = startTab;
 draw(true);
 
 // Desktop dragging mirrors a vertical swipe. Keep native touch inertia and range controls.

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import com.oppzippy.openscq30.actions.addAndConnectToDemoDevice
 import com.oppzippy.openscq30.extensions.assertRangeValueApproxEquals
@@ -40,6 +42,22 @@ class SettingTest : OpenSCQ30RootTestBase() {
     @BindValue
     val session: OpenScq30Session = runBlocking { newSessionWithInMemoryDb() }
 
+    @Test
+    fun dragSecondConnection() {
+        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3968"), openCategories = false)
+        fun connected(i: Int) =
+            composeRule.onAllNodes(hasTestTag("source-$i") and isSelected()).fetchSemanticsNodes().isNotEmpty()
+        composeRule.waitUntil(8000) { connected(1) }
+        val laptop = composeRule.onNodeWithTag("source-1")
+        val tablet = composeRule.onNodeWithTag("source-2")
+        val delta = tablet.fetchSemanticsNode().boundsInRoot.center - laptop.fetchSemanticsNode().boundsInRoot.center
+        laptop.performTouchInput { swipe(center, center + delta, 400) }
+        composeRule.waitUntil(8000) { connected(0) && connected(2) && !connected(1) }
+        awaitText("Rückgängig")
+        composeRule.onNodeWithText("Rückgängig").performClick()
+        composeRule.waitUntil(8000) { connected(0) && connected(1) && !connected(2) }
+    }
+
     private fun openCategory(id: String) {
         val label = translateCategoryId(id)
         awaitText(label)
@@ -51,18 +69,18 @@ class SettingTest : OpenSCQ30RootTestBase() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3968"))
         openCategory("dualConnections")
         composeRule.onNodeWithText("Phone").assertIsOn()
-        composeRule.onNodeWithText("Tablet").assertIsOn().performClick()
+        composeRule.onNodeWithText("Computer").assertIsOn().performClick()
         composeRule.waitUntil(5000) {
-            composeRule.onAllNodes(hasTextExactly("Tablet") and androidx.compose.ui.test.isOff())
+            composeRule.onAllNodes(hasTextExactly("Computer") and androidx.compose.ui.test.isOff())
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Computer").assertIsOff().performClick()
+        composeRule.onNodeWithText("Tablet").assertIsOff().performClick()
         composeRule.waitUntil(5000) {
-            composeRule.onAllNodes(hasTextExactly("Computer") and androidx.compose.ui.test.isOn())
+            composeRule.onAllNodes(hasTextExactly("Tablet") and androidx.compose.ui.test.isOn())
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Phone").assertIsOn()
-        composeRule.onNodeWithText("Tablet").assertIsOff()
+        composeRule.onNodeWithText("Computer").assertIsOff()
     }
 
     @Test

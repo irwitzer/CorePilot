@@ -28,6 +28,13 @@ const { pathToFileURL } = require('url'),
             };
         page.setDefaultTimeout(2800);
         await open();
+        for (const i of [1, 2, 0]) {
+            await click('tab:3');
+            await click('start:' + i);
+            assert.equal(await page.evaluate(() => tab), 3);
+            await open();
+            assert.equal(await page.evaluate(() => tab), i);
+        }
         const state = () => page.evaluate(() => [d.pin, d.other, flight?.target ?? -1]);
         const seq = async (...args) => {
             for (const a of args) {

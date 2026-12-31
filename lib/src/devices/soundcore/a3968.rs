@@ -70,11 +70,17 @@ soundcore_device!(
         for (peer, name) in peers
             .devices
             .iter_mut()
-            .zip(["Phone", "Tablet", "Computer"])
+            .zip(["Phone", "Computer", "Tablet"])
         {
             peer.name = name.to_string();
         }
         peers.devices[1].is_connected = true;
+        for (index, label) in [(3, "PC"), (4, "TV")] {
+            let mut peer = peers.devices[2].clone();
+            peer.name = label.to_owned();
+            peer.mac_address = macaddr::MacAddr6::new(0, 0, 0, 0, 0, index);
+            peers.devices.push(peer);
+        }
         HashMap::from([
             (RequestState::COMMAND, state.to_packet()),
             (DualConnectionsDevicePacket::COMMAND, peers.to_packet()),

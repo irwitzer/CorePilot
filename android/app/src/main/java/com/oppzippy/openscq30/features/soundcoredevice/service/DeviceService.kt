@@ -287,7 +287,7 @@ class DeviceService : LifecycleService() {
                 )
                 try {
                     ensureActive()
-                    val manager = DeviceConnectionManager(device, trace)
+                    val manager = DeviceConnectionManager(device, trace, address)
                     active = manager
                     trace.mark(Event.CONNECTED)
                     connectionStatusFlow.value = ConnectionStatus.Connected(manager)

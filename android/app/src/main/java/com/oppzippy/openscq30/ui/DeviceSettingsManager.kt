@@ -21,16 +21,20 @@ import com.oppzippy.openscq30.lib.wrapper.Value
 import com.oppzippy.openscq30.lib.wrapper.toValue
 import com.oppzippy.openscq30.ui.utils.ToastHandler
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class DeviceSettingsManager(
     session: OpenScq30Session,
@@ -79,6 +83,56 @@ class DeviceSettingsManager(
                 Log.w(TAG, "device was closed, not setting values", ex)
             }
         }
+    }
+
+    internal val address = deviceManager.address
+    internal val model = device.model()
+
+    // Keep a switch alive across recompositions, but never across device sessions.
+    internal data class Switch(val target: String, val keep: String, val previous: String?, val result: Boolean? = null)
+    private val currentSwitch = MutableStateFlow<Switch?>(null)
+    internal val switching = currentSwitch.asStateFlow()
+
+    internal fun switchTo(target: String, keep: String, previous: String?) {
+        val request = Switch(target, keep, previous)
+        if (!currentSwitch.compareAndSet(null, request)) return
+        val changes = getSettingsInCategoryFlow("dualConnections")
+        coroutineScope.launch(Dispatchers.Main.immediate) {
+            val confirmed = try {
+                withTimeoutOrNull(6500L) {
+                    val list = changes.first().toMap()
+                    val peers = list["dualConnectionsDevices"] as? Setting.MultiSelectWithRemoveSetting
+                        ?: return@withTimeoutOrNull false
+                    if ((list["dualConnections"] as? Setting.ToggleSetting)?.value != true ||
+                        !canSwitch(peers.setting.options, peers.values, keep, target, previous)
+                    ) {
+                        return@withTimeoutOrNull false
+                    }
+                    val desired = listOf(keep, target)
+                    deviceManager.trace.mark(Event.SETTINGS_REQUESTED)
+                    device.setSettingValues(listOf(SettingIdValuePair("dualConnectionsDevices", desired.toValue())))
+                    deviceManager.trace.mark(Event.SETTINGS_SENT)
+                    // The initial StateFlow emission also covers an immediate demo reply.
+                    changes.first { items ->
+                        val state = items.toMap()["dualConnectionsDevices"] as? Setting.MultiSelectWithRemoveSetting
+                        state?.values?.toSet() == desired.toSet()
+                    }
+                    true
+                } == true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: OpenScq30Exception) {
+                false
+            } catch (_: IllegalStateException) {
+                false
+            }
+            if (!confirmed) deviceManager.trace.mark(Event.SETTINGS_FAILED)
+            currentSwitch.value = request.copy(result = confirmed)
+        }
+    }
+
+    internal fun clearSwitch(request: Switch) {
+        if (request.result != null) currentSwitch.compareAndSet(request, null)
     }
 
     val categoryIdsFlow = deviceManager.watchForChangeNotification.map {
@@ -217,3 +271,13 @@ class DeviceSettingsManager(
         }
     }
 }
+
+// Names and list positions are deliberately excluded from routing decisions.
+internal fun canSwitch(
+    options: List<String>,
+    active: List<String>,
+    keep: String,
+    target: String,
+    previous: String?,
+): Boolean = target != keep && target in options && keep in options && target !in active &&
+    active.toSet() == listOfNotNull(keep, previous).toSet()

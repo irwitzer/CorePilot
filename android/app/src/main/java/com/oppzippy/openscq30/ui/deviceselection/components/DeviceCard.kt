@@ -1,6 +1,6 @@
 package com.oppzippy.openscq30.ui.deviceselection.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,10 +26,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.oppzippy.openscq30.R
+import com.oppzippy.openscq30.ui.paper
+import com.oppzippy.openscq30.ui.pilotPreferences
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
+import com.oppzippy.openscq30.ui.tint
 
 @Composable
 fun ConnectToDeviceCard(
@@ -39,14 +43,23 @@ fun ConnectToDeviceCard(
     macAddress: String,
     isDemo: Boolean,
 ) {
+    val alias = pilotPreferences().getString("name-$macAddress", null)
     DeviceCardContainer(
         modifier,
         icon = { DeviceModelIcon(Modifier.size(50.dp), model) },
     ) {
-        Text(name)
+        Text(alias ?: name, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(macAddress)
+            Text(
+                if (alias != null) {
+                    name
+                } else if (isDemo) {
+                    "CorePilot"
+                } else {
+                    "•• " + macAddress.takeLast(5)
+                },
+            )
             if (isDemo) {
                 Text(text = stringResource(R.string.demo))
             }
@@ -93,11 +106,11 @@ private fun DeviceCardContainer(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(20.dp))
             .then(modifier),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = paper,
         ),
     ) {
         Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
@@ -105,7 +118,7 @@ private fun DeviceCardContainer(
                 Modifier
                     .width(80.dp)
                     .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    .background(tint),
                 contentAlignment = Alignment.Center,
             ) {
                 icon(Modifier.size(50.dp))
@@ -122,6 +135,7 @@ private fun DeviceModelIcon(modifier: Modifier, model: String) {
     // TODO lint that checks DeviceModel rust enum and ensures all variants are listed here
     // or even better, generate a kotlin sealed class from the rust enum
     when (model) {
+        "SoundcoreA3968" -> Image(painterResource(R.drawable.sport_x20), null, modifier)
         "SoundcoreA3004" -> HeadphonesIcon(modifier)
         "SoundcoreA3027" -> HeadphonesIcon(modifier)
         "SoundcoreA3028" -> HeadphonesIcon(modifier)

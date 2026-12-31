@@ -1,10 +1,18 @@
 # CorePilot
 
-CorePilot is an Android development fork of [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30) by Kyle Scheuing and contributors. See the [license](LICENSE.txt) (GPL-3.0-or-later). The app still uses the upstream name and package namespace. Upstream links, screenshots and downloads below describe OpenSCQ30.
+CorePilot is an Android development fork of [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30) by Kyle Scheuing and contributors. See the [license](LICENSE.txt) (GPL-3.0-or-later). The launcher uses CorePilot and retains the upstream package namespace. Upstream links, screenshots and downloads below describe OpenSCQ30.
+
+### Android controls
+
+Choose **Mehr → Startansicht** to open **Übersicht** (default), **Klang** or **Geräte** on a fresh launch. The fixed tab order keeps **Mehr** on the right. Returning to an existing activity preserves its current view.
+
+Choose **Sport X20 ausprobieren** for a local simulation with five sources and illustrative battery gauges. On the dashboard, tap an inactive source or drag the headset or the active secondary source to it. When two real sources are active, select the one to keep under **Multipoint → Fixieren** first. The app checks the reported pair before offering undo. Source aliases and icons stay on this installation. The overview shows up to five sources. Tap **Multipoint** for the complete list.
+
+The new shell is in German. **Alle Einstellungen** and category headings open the existing localized editors. Supported modes, bands and presets depend on the connected model. Physical radio behavior still needs verification on a phone.
 
 ### Interactive interface prototype
 
-Open [interface/index.html](interface/index.html) locally in a modern browser. Drag the headphones or the active source onto a destination, or select it directly. The pinned source stays connected. Use the desktop controls or **Mehr → Verbindung simulieren** to try a slow response or the next connection failing. **Mehr → Ersteinrichtung testen** opens the simulated permission flow. Reload to reset the demo.
+Open [interface/index.html](interface/index.html) locally in a modern browser. Drag the headphones or the active source onto a destination, or select it directly. The pinned source stays connected. Use the desktop controls or **Mehr → Verbindung simulieren** to try a slow response or the next connection failing. **Mehr → Ersteinrichtung testen** opens the simulated permission flow. Reload to reset simulated state. The browser remembers **Mehr → Startansicht** when local storage is available. **Demo zurücksetzen** clears this preference too.
 
 The German prototype uses sample data and an illustrative product rendering. It never requests Bluetooth or changes system audio. The X20 curves come from the Rust module. The other models illustrate the navigation and do not claim hardware parity. To make a self-contained copy, run `python -I -B tools/package_interface.py ../CorePilot.html` with a new output path.
 

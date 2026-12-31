@@ -39,6 +39,8 @@ import kotlinx.serialization.Serializable
 fun DeviceSelectionScreen(
     onDeviceSelected: (device: PairedDevice) -> Unit,
     viewModel: DeviceSelectionViewModel = hiltViewModel(),
+    activeAddress: String? = null,
+    onActiveRemoved: () -> Unit = {},
 ) {
     val bluetoothPermission = if (Build.VERSION.SDK_INT >= 31) {
         Manifest.permission.BLUETOOTH_CONNECT
@@ -59,10 +61,10 @@ fun DeviceSelectionScreen(
                 permission = Manifest.permission.ACCESS_FINE_LOCATION,
                 prompt = stringResource(R.string.location_permission_is_required),
             ) {
-                DeviceSelectionContent(navController, viewModel, onDeviceSelected)
+                DeviceSelectionContent(navController, viewModel, onDeviceSelected, activeAddress, onActiveRemoved)
             }
         } else {
-            DeviceSelectionContent(navController, viewModel, onDeviceSelected)
+            DeviceSelectionContent(navController, viewModel, onDeviceSelected, activeAddress, onActiveRemoved)
         }
     }
 }
@@ -72,6 +74,8 @@ private fun DeviceSelectionContent(
     navController: NavHostController,
     viewModel: DeviceSelectionViewModel,
     onDeviceSelected: (device: PairedDevice) -> Unit,
+    activeAddress: String?,
+    onActiveRemoved: () -> Unit,
 ) {
     LaunchedEffect(viewModel) { viewModel.refreshPairedDevices() }
     NavHost(
@@ -96,7 +100,10 @@ private fun DeviceSelectionContent(
             DeviceListingScreen(
                 devices = viewModel.pairedDevices.collectAsState().value,
                 onDeviceClick = { onDeviceSelected(it) },
-                onUnpair = { viewModel.unpair(activity, it) },
+                onUnpair = {
+                    if (it.macAddress == activeAddress) onActiveRemoved()
+                    viewModel.unpair(activity, it)
+                },
                 onAddDeviceClick = { navController.navigate(Screen.SelectModelForPairing) },
                 onRefreshClick = { viewModel.refreshPairedDevices() },
                 onSettingsClick = { navController.navigate(Screen.Settings) },

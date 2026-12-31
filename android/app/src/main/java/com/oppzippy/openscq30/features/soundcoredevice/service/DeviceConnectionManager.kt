@@ -8,8 +8,11 @@ import com.oppzippy.openscq30.lib.wrapper.ConnectionStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-class DeviceConnectionManager internal constructor(val device: OpenScq30Device, internal val trace: ConnectionTrace) :
-    AutoCloseable {
+class DeviceConnectionManager internal constructor(
+    val device: OpenScq30Device,
+    internal val trace: ConnectionTrace,
+    internal val address: String = "",
+) : AutoCloseable {
     val connectionStatusFlow = MutableStateFlow(ConnectionStatus.Connected)
 
     val watchForChangeNotification = MutableStateFlow(0)

@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.Flow
 @Composable
 fun DeviceSettingsScreen(
     onBack: () -> Unit = {},
+    initial: Screen? = null,
     connectionStatus: ConnectionStatus,
     setSettingValues: (settingValues: List<Pair<String, Value>>) -> Unit,
     allSettingsFlow: Flow<List<Pair<String, Setting>>>,
@@ -68,6 +69,7 @@ fun DeviceSettingsScreen(
             DeviceSettingsNavigationScreen(
                 connectionStatus = connectionStatus,
                 onBack = onBack,
+                initial = initial,
                 setSettingValues = setSettingValues,
                 allSettingsFlow = allSettingsFlow,
                 categoryIdsFlow = categoryIdsFlow,
@@ -100,6 +102,7 @@ fun DeviceSettingsScreen(
 private fun DeviceSettingsNavigationScreen(
     connectionStatus: ConnectionStatus.Connected,
     onBack: () -> Unit = {},
+    initial: Screen? = null,
     setSettingValues: (settingValues: List<Pair<String, Value>>) -> Unit,
     categoryIdsFlow: Flow<List<String>>,
     allSettingsFlow: Flow<List<Pair<String, Setting>>>,
@@ -172,7 +175,7 @@ private fun DeviceSettingsNavigationScreen(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.ScreenSelection,
+            startDestination = initial ?: Screen.ScreenSelection,
             modifier = Modifier
                 .padding(innerPadding)
                 .padding(horizontal = 8.dp),

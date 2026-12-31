@@ -4,9 +4,13 @@
 
 ### Interface prototype
 
-- Try a standalone German browser demo with drag or tap switching, a pinned audio source, failure and retry, sound profiles, button assignments and simulated device setup. Changes last until the page reloads.
+- Try a standalone German browser demo with drag or tap switching, a pinned audio source, failure and retry, sound profiles, button assignments and simulated device setup. The browser remembers the chosen start tab across reloads when storage is available.
 
 ### CorePilot for Android
+
+- Choose a launch tab under **Mehr → Startansicht**. The default is **Übersicht**.
+- Switch the secondary audio source by drag or tap, pin the primary source and undo confirmed switches. Edit local names and icons.
+- Adjust sound modes and equalizer bands from the new dashboard and sound tab. Keep advanced editors accessible through **Alle Einstellungen**.
 
 - Activate the second notification preset even when the first slot is empty. Expose preset switches to accessibility services.
 - Test switching the second Sport X20 connection in demo mode.
