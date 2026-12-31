@@ -123,7 +123,9 @@ private fun DeviceSettingsNavigationScreen(
     val categoryIds by categoryIdsFlow.collectAsState(emptyList())
 
     val listedScreens: MutableList<ScreenInfo> =
-        categoryIds.map { Screen.SettingsCategory(it).screenInfo() }.toMutableList()
+        categoryIds.filterNot {
+            it == "dualConnections"
+        }.map { Screen.SettingsCategory(it).screenInfo() }.toMutableList()
     listedScreens.add(Screen.QuickPresets.screenInfo)
     listedScreens.add(Screen.StatusNotification.screenInfo)
     listedScreens.add(Screen.MigrateLegacyEqualizerProfiles.screenInfo)
@@ -144,7 +146,13 @@ private fun DeviceSettingsNavigationScreen(
                         val destination = backStackEntry.destination
                         val title = when {
                             destination.hasRoute<Screen.SettingsCategory>() ->
-                                translateCategoryId(backStackEntry.toRoute<Screen.SettingsCategory>().categoryId)
+                                when (val id = backStackEntry.toRoute<Screen.SettingsCategory>().categoryId) {
+                                    "deviceInformation" -> "Akku & Gerät"
+                                    "miscellaneous" -> "Energie & Verhalten"
+                                    "buttonConfiguration" -> "Tastenbelegung"
+                                    "soundModes" -> "Geräuschsteuerung"
+                                    else -> translateCategoryId(id)
+                                }
 
                             destination.hasRoute<Screen.EditQuickPreset>() ->
                                 backStackEntry.toRoute<Screen.EditQuickPreset>().name
@@ -152,7 +160,7 @@ private fun DeviceSettingsNavigationScreen(
                             else -> routeNames[destination.route]
                                 ?: translateDeviceModel(connectionStatus.deviceManager.device.model())
                         }
-                        Text(title)
+                        Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 2)
                     }
                 },
                 navigationIcon = {

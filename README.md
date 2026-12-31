@@ -6,9 +6,13 @@ CorePilot is an Android development fork of [OpenSCQ30](https://github.com/Oppzi
 
 Choose **Mehr → Startansicht** to open **Übersicht** (default), **Klang** or **Geräte** on a fresh launch. The fixed tab order keeps **Mehr** on the right. Returning to an existing activity preserves its current view.
 
-Choose **Sport X20 ausprobieren** for a local simulation with five sources and illustrative battery gauges. On the dashboard, tap an inactive source or drag the headset or the active secondary source to it. When two real sources are active, select the one to keep under **Multipoint → Fixieren** first. The app checks the reported pair before offering undo. Source aliases and icons stay on this installation. The overview shows up to five sources. Tap **Multipoint** for the complete list.
+After granting Bluetooth access in **Geräte**, look for an Android A2DP connection or choose a model manually. A name match is only a suggestion. The pairing list highlights connected devices. Choose **Sport X20 ausprobieren** to simulate five sources with illustrative battery gauges.
 
-The new shell is in German. **Alle Einstellungen** and category headings open the existing localized editors. Supported modes, bands and presets depend on the connected model. Physical radio behavior still needs verification on a phone.
+Tap a destination or drag the headset or active secondary source to it. Select the pin in **Multipoint** to protect a connected source, or hold its tile. Hold an inactive tile to edit the name and icon. The dashboard keeps the pinned tile visible and scrolls the remaining sources horizontally after the fourth tile. Names, icons, pin and order are local to this installation.
+
+CorePilot waits for a vacant slot before connecting. On failure it tries the previous source once if the slot is still free and recovery is enabled. A failed target remains marked until dismissed, superseded or a new switch succeeds. In **Mehr → App-Einstellungen**, configure recovery and short audio cues. Cues require a matching Bluetooth A2DP output on supported Android versions and normal ringer mode. The error tone is enabled by default and the success tone is optional. Headset firmware sounds are independent.
+
+The main controls are in German. **Gerätefunktionen** opens localized editors. Supported modes, bands and presets depend on the connected model. Physical radio behavior still needs verification on a phone.
 
 ### Interactive interface prototype
 

@@ -196,7 +196,7 @@ internal fun PilotSound(manager: DeviceSettingsManager, onOpen: (String) -> Unit
                 }
             }
         }
-        Block(Modifier.padding(horizontal = 15.dp)) { ActionRow("gear", "Alle Einstellungen") { onOpen("all") } }
+        Block(Modifier.padding(horizontal = 15.dp)) { ActionRow("gear", "Gerätefunktionen") { onOpen("all") } }
     }
 }
 

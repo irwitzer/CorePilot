@@ -21,7 +21,6 @@ import com.oppzippy.openscq30.lib.wrapper.Value
 import com.oppzippy.openscq30.lib.wrapper.toValue
 import com.oppzippy.openscq30.ui.utils.ToastHandler
 import kotlin.math.roundToInt
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,11 +29,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 class DeviceSettingsManager(
     session: OpenScq30Session,
@@ -89,45 +86,48 @@ class DeviceSettingsManager(
     internal val model = device.model()
 
     // Keep a switch alive across recompositions, but never across device sessions.
-    internal data class Switch(val target: String, val keep: String, val previous: String?, val result: Boolean? = null)
+    internal data class Switch(
+        val target: String,
+        val keep: String,
+        val previous: String?,
+        val result: Boolean? = null,
+        val restoring: Boolean = false,
+        val restored: Boolean = false,
+    )
     private val currentSwitch = MutableStateFlow<Switch?>(null)
     internal val switching = currentSwitch.asStateFlow()
+    private val failed = MutableStateFlow<Switch?>(null)
+    internal val lastFailure = failed.asStateFlow()
+    internal fun dismissFailure() {
+        failed.value = null
+    }
 
-    internal fun switchTo(target: String, keep: String, previous: String?) {
+    internal fun switchTo(target: String, keep: String, previous: String?, recover: Boolean) {
         val request = Switch(target, keep, previous)
         if (!currentSwitch.compareAndSet(null, request)) return
-        val changes = getSettingsInCategoryFlow("dualConnections")
-        coroutineScope.launch(Dispatchers.Main.immediate) {
-            val confirmed = try {
-                withTimeoutOrNull(6500L) {
-                    val list = changes.first().toMap()
-                    val peers = list["dualConnectionsDevices"] as? Setting.MultiSelectWithRemoveSetting
-                        ?: return@withTimeoutOrNull false
-                    if ((list["dualConnections"] as? Setting.ToggleSetting)?.value != true ||
-                        !canSwitch(peers.setting.options, peers.values, keep, target, previous)
-                    ) {
-                        return@withTimeoutOrNull false
-                    }
-                    val desired = listOf(keep, target)
-                    deviceManager.trace.mark(Event.SETTINGS_REQUESTED)
-                    device.setSettingValues(listOf(SettingIdValuePair("dualConnectionsDevices", desired.toValue())))
-                    deviceManager.trace.mark(Event.SETTINGS_SENT)
-                    // The initial StateFlow emission also covers an immediate demo reply.
-                    changes.first { items ->
-                        val state = items.toMap()["dualConnectionsDevices"] as? Setting.MultiSelectWithRemoveSetting
-                        state?.values?.toSet() == desired.toSet()
-                    }
-                    true
-                } == true
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: OpenScq30Exception) {
-                false
-            } catch (_: IllegalStateException) {
-                false
+        val changes = getSettingsInCategoryFlow("dualConnections").map { items ->
+            val list = items.toMap()
+            val peers = list["dualConnectionsDevices"] as? Setting.MultiSelectWithRemoveSetting
+            if ((list["dualConnections"] as? Setting.ToggleSetting)?.value == true && peers != null) {
+                PeerState(peers.setting.options, peers.values)
+            } else {
+                PeerState(emptyList(), emptyList())
             }
-            if (!confirmed) deviceManager.trace.mark(Event.SETTINGS_FAILED)
-            currentSwitch.value = request.copy(result = confirmed)
+        }
+        coroutineScope.launch(Dispatchers.Main.immediate) {
+            val result = switchPeers(changes, keep, target, previous, recover, { event ->
+                deviceManager.trace.mark(event)
+                if (event == Event.RESTORING) currentSwitch.value = request.copy(restoring = true)
+            }) { desired ->
+                deviceManager.trace.mark(Event.SETTINGS_REQUESTED)
+                device.setSettingValues(listOf(SettingIdValuePair("dualConnectionsDevices", desired.toValue())))
+                deviceManager.trace.mark(Event.SETTINGS_SENT)
+            }
+            val success = result == SwitchResult.CONNECTED
+            val completed = request.copy(result = success, restored = result == SwitchResult.RESTORED)
+            deviceManager.trace.mark(if (success) Event.SWITCH_CONFIRMED else Event.SETTINGS_FAILED)
+            failed.value = completed.takeUnless { success }
+            currentSwitch.value = completed
         }
     }
 

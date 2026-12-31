@@ -17,6 +17,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -40,7 +41,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.oppzippy.openscq30.R
+import com.oppzippy.openscq30.ui.Glyph
+import com.oppzippy.openscq30.ui.blue
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
+import com.oppzippy.openscq30.ui.tint
 
 @Composable
 fun Select(
@@ -100,16 +104,21 @@ fun Select(
                 modifier = Modifier
                     .weight(1f)
                     .testTag("$name select"),
+                colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = blue),
                 onClick = { isPickerOpen = true },
             ) {
-                Text(options.getOrElse(selectedIndex) { stringResource(R.string.unknown) })
+                Text(options.getOrElse(selectedIndex) { stringResource(R.string.unknown) }, Modifier.weight(1f))
+                Glyph("down", blue, 17)
             }
             buttons()
         }
     }
 
     if (showLabel) {
-        Labeled(modifier, label = name) { Inner() }
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(name, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+            Inner()
+        }
     } else {
         Inner()
     }

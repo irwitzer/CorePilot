@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -45,6 +44,8 @@ import com.oppzippy.openscq30.lib.wrapper.QuickPresetField
 import com.oppzippy.openscq30.lib.wrapper.Select
 import com.oppzippy.openscq30.lib.wrapper.Setting
 import com.oppzippy.openscq30.lib.wrapper.toValue
+import com.oppzippy.openscq30.ui.Block
+import com.oppzippy.openscq30.ui.dim
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
 
 @Composable
@@ -103,24 +104,23 @@ private fun QuickPresetsList(
     if (quickPresets.isNotEmpty()) {
         LazyColumn(Modifier.fillMaxSize()) {
             items(quickPresets) { preset ->
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Block {
                     Text(preset.name)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Button(onClick = { onActivate(preset.name) }) {
                             Text(stringResource(R.string.activate))
                         }
-                        Button(onClick = { onEdit(preset.name) }) { Text(stringResource(R.string.edit)) }
-                        Button(onClick = { deleteDialog = preset.name }) { Text(stringResource(R.string.delete)) }
+                        TextButton(onClick = { onEdit(preset.name) }) { Text(stringResource(R.string.edit)) }
+                        TextButton(onClick = { deleteDialog = preset.name }) { Text(stringResource(R.string.delete)) }
                     }
                 }
             }
         }
     } else {
-        Text(stringResource(R.string.no_quick_presets))
+        Block {
+            Text(stringResource(R.string.no_quick_presets))
+            Text("Tippe auf +, um deine aktuellen Einstellungen als Profil zu speichern.", color = dim)
+        }
     }
 }
 

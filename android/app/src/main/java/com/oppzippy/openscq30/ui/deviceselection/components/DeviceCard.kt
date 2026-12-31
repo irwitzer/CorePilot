@@ -75,12 +75,12 @@ fun AddDeviceModelCard(modifier: Modifier = Modifier, name: String, model: Strin
     ) {
         Text(name)
         Spacer(Modifier.height(4.dp))
-        Text(model)
+        Text(model.removePrefix("Soundcore"), color = com.oppzippy.openscq30.ui.dim)
     }
 }
 
 @Composable
-fun AddDeviceCard(modifier: Modifier = Modifier, name: String, macAddress: String) {
+fun AddDeviceCard(modifier: Modifier = Modifier, name: String, macAddress: String, connected: Boolean = false) {
     DeviceCardContainer(
         modifier,
         icon = {
@@ -93,7 +93,8 @@ fun AddDeviceCard(modifier: Modifier = Modifier, name: String, macAddress: Strin
     ) {
         Text(name)
         Spacer(Modifier.height(4.dp))
-        Text(macAddress)
+        if (connected) Text("●  Verbunden", color = com.oppzippy.openscq30.ui.mint)
+        Text("•• " + macAddress.takeLast(5), color = com.oppzippy.openscq30.ui.dim)
     }
 }
 

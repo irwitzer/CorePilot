@@ -30,6 +30,7 @@ fun SelectDeviceForPairingScreen(
     model: String,
     isDemoMode: Boolean,
     devices: List<ConnectionDescriptor>?,
+    connected: Set<String> = emptySet(),
     onDemoModeChange: (Boolean) -> Unit,
     onDescriptorSelected: (ConnectionDescriptor) -> Unit,
     onBackClick: () -> Unit,
@@ -66,11 +67,17 @@ fun SelectDeviceForPairingScreen(
                     )
                 }
                 if (devices != null) {
-                    items(devices) { descriptor ->
+                    if (devices.isEmpty()) {
+                        item {
+                            Text("Keine passenden Geräte. Prüfe die Bluetooth-Kopplung in Android.")
+                        }
+                    }
+                    items(devices.sortedByDescending { it.macAddress in connected }) { descriptor ->
                         AddDeviceCard(
                             modifier = Modifier.clickable { onDescriptorSelected(descriptor) },
                             name = descriptor.name,
                             macAddress = descriptor.macAddress,
+                            connected = descriptor.macAddress in connected,
                         )
                     }
                 } else {

@@ -6,14 +6,20 @@ import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
 import com.oppzippy.openscq30.lib.bindings.translateSettingId
+import com.oppzippy.openscq30.ui.Block
+import com.oppzippy.openscq30.ui.dim
 import com.oppzippy.openscq30.ui.utils.OptionalSelect
 import com.oppzippy.openscq30.ui.utils.PermissionCheck
 
@@ -70,25 +76,32 @@ private fun StatusNotificationInner(
     quickPresetSlots: List<String?>,
     onQuickPresetSlotChange: (Int, String?) -> Unit,
 ) {
-    Column {
-        featuredSettingSlots.forEachIndexed { index, settingId ->
-            OptionalSelect(
-                name = stringResource(R.string.featured_setting_x, index + 1),
-                options = settingIds.map { translateSettingId(it) },
-                onSelect = { onFeaturedSettingSlotChange(index, it?.let { settingIds[it] }) },
-                selectedIndex = settingIds.indexOf(settingId),
-            )
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        Block {
+            Text("Im Benachrichtigungsfeld", fontWeight = FontWeight.Bold)
+            Text("Zeige zwei Gerätewerte direkt in der Android-Benachrichtigung an.", color = dim)
+            featuredSettingSlots.forEachIndexed { index, settingId ->
+                OptionalSelect(
+                    name = stringResource(R.string.featured_setting_x, index + 1),
+                    options = settingIds.map { translateSettingId(it) },
+                    onSelect = { onFeaturedSettingSlotChange(index, it?.let { settingIds[it] }) },
+                    selectedIndex = settingIds.indexOf(settingId),
+                )
+            }
         }
+        Spacer(Modifier.height(12.dp))
+        Block {
+            Text("Schnellzugriff", fontWeight = FontWeight.Bold)
+            Text("Starte deine Profile, ohne CorePilot zu öffnen.", color = dim)
 
-        Spacer(Modifier.height(5.dp))
-
-        quickPresetSlots.forEachIndexed { index, slot ->
-            OptionalSelect(
-                name = stringResource(R.string.quick_preset_slot_x, index + 1),
-                options = quickPresets,
-                onSelect = { onQuickPresetSlotChange(index, it?.let { quickPresets[it] }) },
-                selectedIndex = quickPresets.indexOf(slot),
-            )
+            quickPresetSlots.forEachIndexed { index, slot ->
+                OptionalSelect(
+                    name = stringResource(R.string.quick_preset_slot_x, index + 1),
+                    options = quickPresets,
+                    onSelect = { onQuickPresetSlotChange(index, it?.let { quickPresets[it] }) },
+                    selectedIndex = quickPresets.indexOf(slot),
+                )
+            }
         }
     }
 }

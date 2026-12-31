@@ -31,9 +31,9 @@ fun <Rule : TestRule, A : ComponentActivity> addAndConnectToDemoDevice(
     composeRule.onNodeWithText(modelName).performClick()
     if (openCategories) {
         composeRule.waitUntil(8000) {
-            composeRule.onAllNodes(hasText("Alle Einstellungen")).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodes(hasText("Gerätefunktionen")).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Alle Einstellungen").performScrollTo().performClick()
+        composeRule.onNodeWithText("Gerätefunktionen").performScrollTo().performClick()
     }
 }
 

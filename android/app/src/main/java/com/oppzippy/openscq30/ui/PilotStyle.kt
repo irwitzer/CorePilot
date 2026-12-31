@@ -121,7 +121,17 @@ internal fun PilotColors(dark: Boolean, violet: Boolean, content: @Composable ()
             tertiary = Color(0xff008369),
         )
     }
-    MaterialTheme(colorScheme = palette, content = content)
+    val colors = if (com.oppzippy.openscq30.features.preferences.prefersDynamicColor()) {
+        palette.copy(
+            secondaryContainer = MaterialTheme.colorScheme.secondaryContainer,
+            onSecondaryContainer = MaterialTheme.colorScheme.onSecondaryContainer,
+            secondary = MaterialTheme.colorScheme.secondary,
+            onSecondary = MaterialTheme.colorScheme.onSecondary,
+        )
+    } else {
+        palette
+    }
+    MaterialTheme(colorScheme = colors, content = content)
 }
 
 @Composable

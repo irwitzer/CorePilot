@@ -8,6 +8,10 @@
 
 ### CorePilot for Android
 
+- Keep the main audio source visible while scrolling, remember tile order and offer pinning by long press. Replace the duplicate connection editor with inline actions.
+- Wait for a free audio slot before switching. Show persistent failures, offer one recovery attempt, and play optional short Bluetooth cues.
+- Highlight connected audio devices during setup. Refresh the launcher icon, settings, battery details, gestures, notification controls and preset cards.
+
 - Choose a launch tab under **Mehr → Startansicht**. The default is **Übersicht**.
 - Switch the secondary audio source by drag or tap, pin the primary source and undo confirmed switches. Edit local names and icons.
 - Adjust sound modes and equalizer bands from the new dashboard and sound tab. Keep advanced editors accessible through **Alle Einstellungen**.

@@ -1,0 +1,73 @@
+package com.oppzippy.openscq30.ui
+
+import com.oppzippy.openscq30.features.soundcoredevice.ConnectionTrace.Event
+import com.oppzippy.openscq30.lib.bindings.OpenScq30Exception
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+
+internal data class PeerState(val options: List<String>, val active: List<String>)
+internal enum class SwitchResult { CONNECTED, RESTORED, FAILED }
+
+// Serialize the two commands against reported device state. Never evict a third
+// party that acquired the slot during a timeout, retry or delayed response.
+internal suspend fun switchPeers(
+    changes: Flow<PeerState>,
+    keep: String,
+    target: String,
+    previous: String?,
+    recover: Boolean,
+    mark: (Event) -> Unit,
+    send: suspend (List<String>) -> Unit,
+): SwitchResult {
+    fun PeerState.isPair(peer: String) = active.size == 2 && keep in active && peer in active
+    fun PeerState.free() = active.singleOrNull() == keep && keep in options
+    suspend fun attempt(block: suspend () -> Boolean): Boolean = try {
+        block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: OpenScq30Exception) {
+        false
+    } catch (_: IllegalStateException) {
+        false
+    }
+    suspend fun connect(peer: String): Boolean {
+        val current = changes.first()
+        if (current.isPair(peer)) return true
+        if (!current.free() || peer !in current.options) return false
+        send(listOf(keep, peer))
+        return changes.first { !it.free() || peer !in it.options }.isPair(peer)
+    }
+    val start = changes.first()
+    if (!canSwitch(start.options, start.active, keep, target, previous)) return SwitchResult.FAILED
+    val switched = attempt {
+        if (previous != null) {
+            mark(Event.RELEASING)
+            val state = withTimeoutOrNull(4000L) {
+                send(listOf(keep))
+                changes.first { !it.isPair(previous) }
+            } ?: return@attempt false
+            if (state.isPair(target)) return@attempt true
+            if (!state.free()) return@attempt false
+            mark(Event.SLOT_FREE)
+        }
+        mark(Event.CONNECTING_PEER)
+        withTimeoutOrNull(9000L) { connect(target) } == true
+    }
+    if (switched || changes.first().isPair(target)) return SwitchResult.CONNECTED
+    if (previous != null && recover && changes.first().free()) {
+        mark(Event.RESTORING)
+        attempt { withTimeoutOrNull(7000L) { connect(previous) } == true }
+    }
+    val final = changes.first()
+    if (final.isPair(target)) return SwitchResult.CONNECTED
+    if (previous != null && final.isPair(previous)) {
+        mark(Event.RESTORED)
+        return SwitchResult.RESTORED
+    }
+    return SwitchResult.FAILED
+}
+
+internal fun orderedPeers(saved: List<String>, ids: List<String>, pin: String?): List<String> =
+    (listOfNotNull(pin) + saved + ids).filter { it in ids }.distinct()

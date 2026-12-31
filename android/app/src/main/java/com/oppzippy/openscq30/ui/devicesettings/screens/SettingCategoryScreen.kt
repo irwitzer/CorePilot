@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -44,7 +45,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.getSystemService
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.bindings.translateSettingId
@@ -54,10 +57,18 @@ import com.oppzippy.openscq30.lib.wrapper.Range
 import com.oppzippy.openscq30.lib.wrapper.Setting
 import com.oppzippy.openscq30.lib.wrapper.Value
 import com.oppzippy.openscq30.lib.wrapper.toValue
+import com.oppzippy.openscq30.ui.Block
+import com.oppzippy.openscq30.ui.Glyph
+import com.oppzippy.openscq30.ui.LocalDemoX20
+import com.oppzippy.openscq30.ui.Strip
+import com.oppzippy.openscq30.ui.batteryPercent
+import com.oppzippy.openscq30.ui.blue
 import com.oppzippy.openscq30.ui.devicesettings.composables.Equalizer
 import com.oppzippy.openscq30.ui.devicesettings.composables.ReadOnlyEqualizer
 import com.oppzippy.openscq30.ui.devicesettings.screens.categoryoverrides.categoryScreenOverrides
-import com.oppzippy.openscq30.ui.utils.Labeled
+import com.oppzippy.openscq30.ui.dim
+import com.oppzippy.openscq30.ui.mint
+import com.oppzippy.openscq30.ui.tint
 import com.oppzippy.openscq30.ui.utils.LabeledSwitch
 import com.oppzippy.openscq30.ui.utils.ModifiableSelect
 import com.oppzippy.openscq30.ui.utils.MultiSelect
@@ -80,104 +91,212 @@ fun SettingCategoryScreen(
     if (override != null) {
         override.Screen(settings, setSettings)
     } else {
-        FallbackSettingCategoryScreen(settings, setSettings)
+        FallbackSettingCategoryScreen(categoryId, settings, setSettings)
     }
 }
 
 @Composable
 private fun FallbackSettingCategoryScreen(
+    category: String,
     settings: List<Pair<String, Setting>>,
     setSettings: (List<Pair<String, Value>>) -> Unit,
 ) {
     fun setSetting(settingId: String, value: Value) {
         setSettings(listOf(Pair(settingId, value)))
     }
+    var side by remember { mutableStateOf(0) }
+    val sided = category == "buttonConfiguration" && settings.any { it.first.startsWith("left") } &&
+        settings.any { it.first.startsWith("right") }
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        settings.forEach { (settingId, setting) ->
-            val name = translateSettingId(settingId)
-            when (setting) {
-                is Setting.ToggleSetting -> Toggle(
-                    name = name,
-                    isEnabled = setting.value,
-                    onChange = { setSetting(settingId, it.toValue()) },
-                )
+        if (category == "buttonConfiguration") {
+            Block {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Glyph("tap", blue, 28)
+                    Text("Gesten & Aktionen", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                }
+                if (sided) {
+                    Strip(listOf("Links", "Rechts"), side, listOf("tap", "tap")) { side = it }
+                } else {
+                    Text("Wähle für jede Geste eine Aktion aus.", color = dim)
+                }
+            }
+        }
+        val values = settings.toMap()
+        val charging = mapOf(
+            "batteryLevelLeft" to "isChargingLeft",
+            "batteryLevelRight" to "isChargingRight",
+            "batteryLevel" to "isCharging",
+        )
+        val merged = charging.filter { (battery, status) ->
+            values[battery] is Setting.InformationSetting && values[status] is Setting.InformationSetting &&
+                batteryPercent(battery, (values[battery] as Setting.InformationSetting).value, false) != null
+        }.values
+        settings.sortedBy {
+            if (it.first == "autoPowerOff" ||
+                it.first.contains("batteryLevel", true)
+            ) {
+                0
+            } else {
+                1
+            }
+        }.forEach { (settingId, setting) ->
+            if (settingId in merged) return@forEach
+            if (sided && settingId.startsWith(if (side == 0) "right" else "left")) return@forEach
+            androidx.compose.runtime.key(settingId) {
+                Block {
+                    val name = if (sided) {
+                        when (settingId.removePrefix("left").removePrefix("right")) {
+                            "SinglePress" -> "Einmal drücken"
+                            "DoublePress" -> "Zweimal drücken"
+                            "TriplePress" -> "Dreimal drücken"
+                            "LongPress" -> "Gedrückt halten"
+                            else -> translateSettingId(settingId)
+                        }
+                    } else {
+                        translateSettingId(settingId)
+                    }
+                    when (setting) {
+                        is Setting.ToggleSetting -> Toggle(
+                            name = name,
+                            isEnabled = setting.value,
+                            onChange = { setSetting(settingId, it.toValue()) },
+                        )
 
-                is Setting.EqualizerSetting -> Equalizer(
-                    name = name,
-                    setting = setting,
-                    onChange = { setSetting(settingId, it.toValue()) },
-                )
+                        is Setting.EqualizerSetting -> Equalizer(
+                            name = name,
+                            setting = setting,
+                            onChange = { setSetting(settingId, it.toValue()) },
+                        )
 
-                is Setting.I32RangeSetting -> I32Range(
-                    name = name,
-                    range = setting.setting,
-                    value = setting.value,
-                    onChange = { setSetting(settingId, it.toValue()) },
-                )
+                        is Setting.I32RangeSetting -> I32Range(
+                            name = name,
+                            range = setting.setting,
+                            value = setting.value,
+                            onChange = { setSetting(settingId, it.toValue()) },
+                        )
 
-                is Setting.InformationSetting -> InformationSetting(name, setting.translatedValue)
+                        is Setting.InformationSetting -> {
+                            val percent = batteryPercent(settingId, setting.value, LocalDemoX20.current)
+                            if (settingId.contains("batteryLevel", true) && percent != null) {
+                                val ratio = percent / 100f
+                                val label = when (settingId) {
+                                    "batteryLevelLeft" -> "Links"
+                                    "batteryLevelRight" -> "Rechts"
+                                    "caseBatteryLevel" -> "Ladecase"
+                                    else -> name
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Glyph(if (settingId.startsWith("case")) "case" else "phones", blue)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(label, fontWeight = FontWeight.SemiBold)
+                                        val status =
+                                            values[charging[settingId].orEmpty()] as? Setting.InformationSetting
+                                        if (status != null) Text(status.translatedValue, color = dim, fontSize = 12.sp)
+                                    }
+                                    Text(
+                                        (ratio * 100).roundToInt().toString() + " %",
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { ratio },
+                                    modifier = Modifier.fillMaxWidth().height(8.dp),
+                                    color = if (ratio <= .15f) MaterialTheme.colorScheme.error else mint,
+                                    trackColor = tint,
+                                )
+                            } else {
+                                InformationSetting(
+                                    name,
+                                    setting.translatedValue,
+                                    settingId.contains("serial", true) || settingId.contains("firmware", true),
+                                )
+                            }
+                        }
 
-                is Setting.SelectSetting -> StandardSelect(
-                    name = name,
-                    setting = setting,
-                    onChange = { setSetting(settingId, it.toValue()) },
-                )
+                        is Setting.SelectSetting -> if (settingId == "autoPowerOff" &&
+                            setting.setting.options.size in 2..5
+                        ) {
+                            Text("Automatisch ausschalten", fontWeight = FontWeight.Bold)
+                            val options = setting.setting.options
+                            val labels = setting.setting.localizedOptions
+                            val selected = options.indexOf(setting.value)
+                            labels.indices.chunked(3).forEach { group ->
+                                Strip(group.map { labels[it] }, group.indexOf(selected)) {
+                                    setSetting(settingId, options[group[it]].toValue())
+                                }
+                            }
+                        } else {
+                            StandardSelect(
+                                name = name,
+                                setting = setting,
+                                onChange = { setSetting(settingId, it.toValue()) },
+                            )
+                        }
 
-                is Setting.OptionalSelectSetting -> OptionalSelect(
-                    name = name,
-                    setting = setting,
-                    onChange = { setSetting(settingId, it.toValue()) },
-                )
+                        is Setting.OptionalSelectSetting -> OptionalSelect(
+                            name = name,
+                            setting = setting,
+                            onChange = { setSetting(settingId, it.toValue()) },
+                        )
 
-                is Setting.PresetEqualizerProfileSelect -> OptionalSelect(
-                    name = name,
-                    setting = Setting.OptionalSelectSetting(setting = setting.select, value = setting.value),
-                    onChange = { setSetting(settingId, it.toValue()) },
-                )
+                        is Setting.PresetEqualizerProfileSelect -> OptionalSelect(
+                            name = name,
+                            setting = Setting.OptionalSelectSetting(setting = setting.select, value = setting.value),
+                            onChange = { setSetting(settingId, it.toValue()) },
+                        )
 
-                is Setting.ModifiableSelectSetting -> ModifiableSelect(
-                    name = name,
-                    setting = setting,
-                    onChange = { setSetting(settingId, it) },
-                )
+                        is Setting.ModifiableSelectSetting -> ModifiableSelect(
+                            name = name,
+                            setting = setting,
+                            onChange = { setSetting(settingId, it) },
+                        )
 
-                is Setting.MultiSelectSetting -> MultiSelect(
-                    name = name,
-                    setting = setting,
-                    onChange = { setSetting(settingId, it) },
-                )
+                        is Setting.MultiSelectSetting -> MultiSelect(
+                            name = name,
+                            setting = setting,
+                            onChange = { setSetting(settingId, it) },
+                        )
 
-                is Setting.HueColorPicker -> HueColorPicker(
-                    name = name,
-                    hue = setting.hue,
-                    onChange = { setSetting(settingId, it.toValue()) },
-                )
+                        is Setting.HueColorPicker -> HueColorPicker(
+                            name = name,
+                            hue = setting.hue,
+                            onChange = { setSetting(settingId, it.toValue()) },
+                        )
 
-                is Setting.MultiSelectWithRemoveSetting -> MultiSelectWithRemove(
-                    name = name,
-                    setting = setting,
-                    onChange = { setSetting(settingId, it) },
-                )
+                        is Setting.MultiSelectWithRemoveSetting -> MultiSelectWithRemove(
+                            name = name,
+                            setting = setting,
+                            onChange = { setSetting(settingId, it) },
+                        )
 
-                is Setting.ImportStringSetting -> ImportString(
-                    name = name,
-                    confirmationMessage = setting.confirmationMessage,
-                    onImport = { setSetting(settingId, it.toValue()) },
-                )
+                        is Setting.ImportStringSetting -> ImportString(
+                            name = name,
+                            confirmationMessage = setting.confirmationMessage,
+                            onImport = { setSetting(settingId, it.toValue()) },
+                        )
 
-                is Setting.Action -> Action(
-                    name = name,
-                    onExecute = { setSetting(settingId, true.toValue()) },
-                )
+                        is Setting.Action -> Action(
+                            name = name,
+                            onExecute = { setSetting(settingId, true.toValue()) },
+                        )
 
-                is Setting.TimeOfDay -> TimeOfDay(
-                    name = name,
-                    time = setting.getLocalTime(),
-                    onChange = { setSetting(settingId, (it.hour * 60 + it.minute).toValue()) },
-                )
+                        is Setting.TimeOfDay -> TimeOfDay(
+                            name = name,
+                            time = setting.getLocalTime(),
+                            onChange = { setSetting(settingId, (it.hour * 60 + it.minute).toValue()) },
+                        )
+                    }
+                }
             }
         }
     }
@@ -189,32 +308,33 @@ private fun Toggle(name: String, isEnabled: Boolean, onChange: (Boolean) -> Unit
 }
 
 @Composable
-private fun InformationSetting(name: String, text: String) {
+private fun InformationSetting(name: String, text: String, copyable: Boolean) {
     val context = LocalContext.current
-    Labeled(label = name) {
+    Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                modifier = Modifier.weight(1f, fill = false),
-
-                text = text,
-            )
-            IconButton(
-                onClick = {
-                    val clipboardManager = context.getSystemService<ClipboardManager>()
-                    if (clipboardManager != null) {
-                        clipboardManager.setPrimaryClip(ClipData.newPlainText(name, text))
-                    } else {
-                        Log.w("InformationSetting", "failed to acquire ClipboardManager")
-                    }
-                },
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.content_copy_24px),
-                    contentDescription = stringResource(
-                        R.string.copy_x_to_clipboard,
-                        name,
-                    ),
-                )
+            Column(Modifier.weight(1f)) {
+                Text(name, color = dim, fontSize = 13.sp)
+                Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            }
+            if (copyable) {
+                IconButton(
+                    onClick = {
+                        val clipboardManager = context.getSystemService<ClipboardManager>()
+                        if (clipboardManager != null) {
+                            clipboardManager.setPrimaryClip(ClipData.newPlainText(name, text))
+                        } else {
+                            Log.w("InformationSetting", "failed to acquire ClipboardManager")
+                        }
+                    },
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.content_copy_24px),
+                        contentDescription = stringResource(
+                            R.string.copy_x_to_clipboard,
+                            name,
+                        ),
+                    )
+                }
             }
         }
     }

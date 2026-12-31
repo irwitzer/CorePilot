@@ -2,6 +2,7 @@ package com.oppzippy.openscq30
 
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
@@ -66,21 +67,20 @@ class SettingTest : OpenSCQ30RootTestBase() {
 
     @Test
     fun switchSecondSportX20Peer() {
-        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3968"))
-        openCategory("dualConnections")
-        composeRule.onNodeWithText("Phone").assertIsOn()
-        composeRule.onNodeWithText("Computer").assertIsOn().performClick()
+        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3968"), openCategories = false)
+        awaitText("Multipoint")
+        composeRule.onNodeWithText("Multipoint").performClick()
+        composeRule.onNodeWithContentDescription("Laptop trennen").performClick()
         composeRule.waitUntil(5000) {
-            composeRule.onAllNodes(hasTextExactly("Computer") and androidx.compose.ui.test.isOff())
-                .fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodes(
+                androidx.compose.ui.test.hasContentDescription("Laptop verbinden"),
+            ).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Tablet").assertIsOff().performClick()
+        composeRule.onNodeWithContentDescription("Tablet verbinden").performClick()
         composeRule.waitUntil(5000) {
-            composeRule.onAllNodes(hasTextExactly("Tablet") and androidx.compose.ui.test.isOn())
-                .fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodes(hasTestTag("source-2") and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Phone").assertIsOn()
-        composeRule.onNodeWithText("Computer").assertIsOff()
+        composeRule.onNodeWithTag("source-0").assertIsSelected()
     }
 
     @Test
@@ -99,7 +99,9 @@ class SettingTest : OpenSCQ30RootTestBase() {
         openCategory("soundModes")
         composeRule.onNodeWithTag(translateSettingId("customNoiseCanceling") + " slider")
             .assertRangeValueApproxEquals(0f)
-            .performTouchInput { click(centerRight) }
+            // Material expands the accessibility bounds beyond the visible
+            // track. Tap the final detent inside the card, not the outer margin.
+            .performTouchInput { click(centerRight.copy(x = width * .97f)) }
             .assertRangeValueApproxEquals(10f)
     }
 

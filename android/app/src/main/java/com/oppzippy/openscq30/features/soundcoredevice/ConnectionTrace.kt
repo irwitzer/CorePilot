@@ -22,6 +22,12 @@ internal class ConnectionTrace {
         READ_ERROR,
         WRITE_ERROR,
         END_OF_STREAM,
+        RELEASING,
+        SLOT_FREE,
+        CONNECTING_PEER,
+        RESTORING,
+        RESTORED,
+        SWITCH_CONFIRMED,
         SETTINGS_SENT,
         SETTINGS_FAILED,
         PEERS_UPDATED,
@@ -33,7 +39,7 @@ internal class ConnectionTrace {
 
     fun mark(event: Event) {
         if (BuildConfig.DEBUG) {
-            Log.d("CorePilotBT", "id=$id event=$event ms=${start.elapsedNow().inWholeMilliseconds}")
+            Log.i("CorePilotBT", "id=$id event=$event ms=${start.elapsedNow().inWholeMilliseconds}")
         }
     }
 

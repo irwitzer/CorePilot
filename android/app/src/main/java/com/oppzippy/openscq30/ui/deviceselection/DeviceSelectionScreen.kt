@@ -78,6 +78,8 @@ private fun DeviceSelectionContent(
     onActiveRemoved: () -> Unit,
 ) {
     LaunchedEffect(viewModel) { viewModel.refreshPairedDevices() }
+    var refresh by remember { mutableStateOf(0) }
+    val connected = connectedAudio(refresh)
     NavHost(
         navController = navController,
         startDestination = Screen.Connect,
@@ -99,13 +101,21 @@ private fun DeviceSelectionContent(
 
             DeviceListingScreen(
                 devices = viewModel.pairedDevices.collectAsState().value,
+                connected = connected,
+                onSuggested = { source, model ->
+                    val paired = PairedDevice(source.macAddress, model, false)
+                    viewModel.pair(activity, paired) { onDeviceSelected(paired) }
+                },
                 onDeviceClick = { onDeviceSelected(it) },
                 onUnpair = {
                     if (it.macAddress == activeAddress) onActiveRemoved()
                     viewModel.unpair(activity, it)
                 },
                 onAddDeviceClick = { navController.navigate(Screen.SelectModelForPairing) },
-                onRefreshClick = { viewModel.refreshPairedDevices() },
+                onRefreshClick = {
+                    refresh++
+                    viewModel.refreshPairedDevices()
+                },
                 onSettingsClick = { navController.navigate(Screen.Settings) },
                 onInfoClick = { navController.navigate(Screen.Info) },
             )
@@ -116,7 +126,7 @@ private fun DeviceSelectionContent(
             val activity = LocalActivity.current!!
 
             var isDemoMode by remember { mutableStateOf(false) }
-            val devices = remember { mutableStateOf<List<ConnectionDescriptor>?>(null) }
+            val devices = remember(isDemoMode, screen.model) { mutableStateOf<List<ConnectionDescriptor>?>(null) }
             LaunchedEffect(screen.model, isDemoMode) {
                 devices.value = viewModel.listDevices(screen.model, isDemoMode)
             }
@@ -126,6 +136,7 @@ private fun DeviceSelectionContent(
                 model = screen.model,
                 isDemoMode = isDemoMode,
                 devices = devicesValue,
+                connected = if (isDemoMode) emptySet() else connected.map { it.macAddress }.toSet(),
                 onDemoModeChange = { isDemoMode = it },
                 onDescriptorSelected = {
                     viewModel.pair(
@@ -137,6 +148,7 @@ private fun DeviceSelectionContent(
                         ),
                         onPaired = {
                             navController.popBackStack<Screen.Connect>(false)
+                            if (!isDemoMode) onDeviceSelected(PairedDevice(it.macAddress, screen.model, false))
                         },
                     )
                 },

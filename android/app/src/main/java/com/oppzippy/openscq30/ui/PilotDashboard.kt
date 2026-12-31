@@ -9,10 +9,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -36,6 +38,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -62,6 +65,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -116,6 +120,8 @@ private class DragTargets {
 internal fun Dashboard(
     manager: DeviceSettingsManager,
     demo: Boolean,
+    showPeers: Boolean,
+    onPeersOpened: () -> Unit,
     onDevices: () -> Unit,
     onOpen: (String) -> Unit,
     disconnect: () -> Unit,
@@ -142,6 +148,12 @@ internal fun Dashboard(
     var path by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
     var flight by remember { mutableStateOf<String?>(null) }
     var panel by remember { mutableStateOf("") }
+    LaunchedEffect(showPeers) {
+        if (showPeers) {
+            panel = "peers"
+            onPeersOpened()
+        }
+    }
     var editing by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<String?>(null) }
     val deviceName = translateDeviceModel(model).removePrefix("Soundcore ")
@@ -162,9 +174,9 @@ internal fun Dashboard(
     fun symbol(id: String): String {
         val name = source(id).lowercase()
         val fallback = when {
-            "phone" in name || "handy" in name || "pixel" in name -> "phone"
-            "tablet" in name || "ipad" in name -> "tablet"
-            "laptop" in name || "book" in name -> "laptop"
+            "phone" in name || "handy" in name || "pixel" in name || "poco" in name -> "phone"
+            "tablet" in name || "ipad" in name || "galaxy tab" in name -> "tablet"
+            "laptop" in name || "book" in name || "fujitsu" in name -> "laptop"
             "tv" in name -> "tv"
             "pc" in name || "computer" in name -> "pc"
             else -> "music"
@@ -184,7 +196,7 @@ internal fun Dashboard(
             fixed = pin
             prefs.edit { putString("pin-$address", pin) }
         }
-        manager.switchTo(id, pin, second)
+        manager.switchTo(id, pin, second, prefs.getBoolean("recover", true))
         val from = second?.let { drag.bounds[it]?.center }
         val endPoint = drag.bounds[id]?.center
         scope.launch {
@@ -199,18 +211,22 @@ internal fun Dashboard(
             flight = null
         }
     }
-    val shown = buildList {
-        pin?.let { add(it) }
-        second?.let { add(it) }
-        addAll(ids.filterNot { it in this })
-    }.take(5)
-    val visible = if (ids.size <= 5 && pin != null) {
-        listOf(pin) + ids.filterNot { it == pin }.sortedBy {
-            if (demo) deviceIcons.indexOf(symbol(it)) else 0
-        }
-    } else {
-        shown
+    val ordered = remember(ids, pin, address) {
+        orderedPeers(prefs.getString("order-$address", null).orEmpty().split(","), ids, pin)
     }
+    LaunchedEffect(ordered) {
+        if (ordered.isNotEmpty()) prefs.edit { putString("order-$address", ordered.joinToString(",")) }
+        drag.bounds.keys.retainAll(ordered.toSet())
+    }
+    val failure by manager.lastFailure.collectAsState()
+    fun fix(id: String) {
+        if (!waiting && id in active) {
+            fixed = id
+            prefs.edit { putString("pin-$address", id) }
+        }
+    }
+    val restoring = switching?.restoring == true
+    val destination = if (restoring) switching?.previous else flight ?: switching?.target
     val hovering by remember(drag) { androidx.compose.runtime.derivedStateOf { drag.over } }
     val dragging by remember(drag) { androidx.compose.runtime.derivedStateOf { drag.pointer != null } }
     val profiles by manager.quickPresetsFlow.collectAsState()
@@ -318,21 +334,8 @@ internal fun Dashboard(
                         "batteryLevel" to "Akku",
                     ).forEach { (key, name) ->
                         val v = info[key] as? Setting.InformationSetting
-                        val preview = if (demo &&
-                            model == "SoundcoreA3968"
-                        ) {
-                            mapOf("L" to 95, "R" to 90, "Case" to 75)[name]
-                        } else {
-                            null
-                        }
-                        val fraction = v?.value?.split("/")
-                        val pct =
-                            preview ?: fraction?.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 }?.let { max ->
-                                fraction[0].toIntOrNull()?.let {
-                                    it * 100 / max
-                                }
-                            }
-                        if (v != null || preview != null) {
+                        val pct = batteryPercent(key, v?.value, demo && model == "SoundcoreA3968")
+                        if (v != null || pct != null) {
                             Row(
                                 Modifier.clip(CircleShape).background(paper.copy(alpha = .8f)).clickable {
                                     onOpen("deviceInformation")
@@ -371,26 +374,36 @@ internal fun Dashboard(
                 Block(Modifier.padding(horizontal = 15.dp)) {
                     Heading("Multipoint", if (enabled) "${active.size} / 2" else "Aus") { panel = "peers" }
                     if (enabled && ids.isNotEmpty()) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            visible.forEach { id ->
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val cell = maxWidth / ordered.size.coerceIn(1, 4)
+
+                            @Composable fun SourceTile(id: String) {
                                 val pinned = id == pin
                                 val live = id in active && !pinned
-                                val pending = id == (flight ?: switching?.target)
+                                val pending = id == destination
                                 val over = hovering == id && id !in active
                                 val color = when {
+                                    !waiting && id !in active && failure?.target == id ->
+                                        MaterialTheme.colorScheme.error
+
                                     pinned -> mint
+
                                     live -> blue
+
                                     else -> dim
                                 }
                                 Column(
-                                    Modifier.weight(1f).semantics {
+                                    Modifier.width(cell).semantics {
                                         selected = id in active
                                     }.testTag("source-" + ids.indexOf(id)).onGloballyPositioned {
                                         drag.bounds[id] = it.boundsInRoot()
                                     }
-                                        .then(if (live) drag.source(::route) else Modifier).clickable {
-                                            route(id)
-                                        }.padding(vertical = 5.dp),
+                                        .then(if (live) drag.source(::route) else Modifier).combinedClickable(
+                                            onClick = { route(id) },
+                                            onLongClickLabel = if (live) "Fixieren" else "Bearbeiten",
+                                            onLongClick = { if (live) fix(id) else editing = id },
+                                            role = Role.Button,
+                                        ).padding(vertical = 5.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
@@ -461,8 +474,45 @@ internal fun Dashboard(
                                     )
                                 }
                             }
+                            Row(Modifier.fillMaxWidth()) {
+                                if (pin != null) SourceTile(pin)
+                                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                                    ordered.filterNot { it == pin }.forEach { id -> key(id) { SourceTile(id) } }
+                                }
+                            }
                         }
-                        val target = flight ?: switching?.target
+                        val target = destination
+                        failure?.takeIf { !waiting }?.let { problem ->
+                            val error = MaterialTheme.colorScheme.error
+                            Row(
+                                Modifier.fillMaxWidth().background(
+                                    error.copy(alpha = .09f),
+                                    RoundedCornerShape(15.dp),
+                                ).padding(start = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f).padding(vertical = 9.dp)) {
+                                    Text(
+                                        source(problem.target) + " · Wechsel nicht bestätigt",
+                                        color = error,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    val old = problem.previous
+                                    val note = when {
+                                        problem.target in active -> "Inzwischen verbunden"
+                                        old != null && old in active -> source(old) + " ist verbunden"
+                                        switching == null && active.size == 1 -> "Nur eine Verbindung aktiv"
+                                        else -> "Verbindungen prüfen"
+                                    }
+                                    Text(note, fontSize = 12.sp, color = dim)
+                                }
+                                if (problem.target in ids && problem.target !in active && pin != null) {
+                                    PeerAction("reset", "Erneut versuchen", true) { route(problem.target) }
+                                }
+                                PeerAction("close", "Hinweis schließen", true) { manager.dismissFailure() }
+                            }
+                        }
                         Row(
                             Modifier.align(Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically,
@@ -471,6 +521,7 @@ internal fun Dashboard(
                             Glyph("move", dim, 16)
                             Text(
                                 when {
+                                    restoring && target != null -> "Zurück zu " + source(target) + " …"
                                     target != null -> "Verbinde mit " + source(target) + " …"
                                     pin == null -> "Hauptgerät auswählen"
                                     else -> "Kopfhörer ziehen oder Ziel antippen"
@@ -516,7 +567,7 @@ internal fun Dashboard(
                         onOpen("buttonConfiguration")
                     }
                 }
-                ActionRow("list", "Alle Einstellungen") { onOpen("all") }
+                ActionRow("list", "Gerätefunktionen") { onOpen("all") }
             }
         }
         path?.let { (start, end) ->
@@ -566,7 +617,12 @@ internal fun Dashboard(
                     ) {
                         ActionRow("list", "Geräteinformationen") { onOpen("deviceInformation") }
                     }
-                    ActionRow("gear", "Alle Einstellungen") { onOpen("all") }
+                    if ("miscellaneous" in categories) {
+                        ActionRow("power", "Energie & Verhalten") {
+                            onOpen("miscellaneous")
+                        }
+                    }
+                    ActionRow("gear", "Gerätefunktionen") { onOpen("all") }
                     TextButton(onClick = disconnect) { Text("Trennen") }
                 } else {
                     Text("Multipoint", fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -577,7 +633,9 @@ internal fun Dashboard(
                     }
                     if (enabled) {
                         Text(
-                            if (pin == null) {
+                            if (active.isEmpty()) {
+                                "Tippe auf Bluetooth, um die erste Quelle zu verbinden."
+                            } else if (pin == null) {
                                 "Wähle die Verbindung, die beim Wechsel bleiben soll."
                             } else {
                                 "Beim Wechsel bleibt " +
@@ -586,7 +644,7 @@ internal fun Dashboard(
                             },
                             color = dim,
                         )
-                        ids.forEach { id ->
+                        ordered.forEach { id ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val live = id in active
                                 val label = source(id)
@@ -614,41 +672,40 @@ internal fun Dashboard(
                                         fontSize = 12.sp,
                                     )
                                 }
-                                if (!waiting && id != pin) {
-                                    if (live) {
-                                        TextButton(onClick = {
-                                            fixed = id
-                                            prefs.edit { putString("pin-$address", id) }
-                                        }) { Text("Fixieren") }
-                                    } else if (pin != null) {
-                                        TextButton(onClick = { route(id) }) { Text("Verbinden") }
+                                PeerAction("pin", "$label fixieren", live && !waiting && id != pin, id == pin) {
+                                    fix(id)
+                                }
+                                if (live) {
+                                    PeerAction("power", "$label trennen", !waiting && pin != null && id != pin) {
+                                        if (pin !=
+                                            null
+                                        ) {
+                                            manager.setSettingValues(
+                                                listOf("dualConnectionsDevices" to listOf(pin).toValue()),
+                                            )
+                                        }
                                     }
-                                    if (!live) {
-                                        IconButton(
-                                            onClick = { deleting = id },
-                                            modifier = Modifier.semantics {
-                                                contentDescription =
-                                                    "$label entfernen"
-                                            },
-                                        ) { Glyph("trash") }
+                                } else {
+                                    PeerAction(
+                                        "bt",
+                                        "$label verbinden",
+                                        !waiting && (pin != null || active.isEmpty()),
+                                    ) {
+                                        if (active.isEmpty()) {
+                                            manager.setSettingValues(
+                                                listOf("dualConnectionsDevices" to listOf(id).toValue()),
+                                            )
+                                        } else {
+                                            route(id)
+                                        }
                                     }
                                 }
-                                IconButton(
-                                    onClick = { editing = id },
-                                    modifier = Modifier.semantics {
-                                        contentDescription =
-                                            "$label bearbeiten"
-                                    },
-                                ) { Glyph("edit") }
+                                PeerAction("trash", "$label entfernen", !live && !waiting) { deleting = id }
+                                PeerAction("edit", "$label bearbeiten", true) { editing = id }
                             }
                         }
-                        if (pin != null && second != null && !waiting) {
-                            TextButton(onClick = {
-                                manager.setSettingValues(listOf("dualConnectionsDevices" to listOf(pin).toValue()))
-                            }) { Text(source(second) + " trennen") }
-                        }
                     }
-                    ActionRow("gear", "Verbindungen verwalten") { onOpen("dualConnections") }
+                    FeedbackSettings()
                 }
             }
         }
@@ -738,5 +795,51 @@ private fun DeviceSettingsManager.demoPreset(index: Int) {
             "ambientSoundMode" to listOf("NoiseCanceling", "Transparency", "Normal")[index].toValue(),
             "presetEqualizerProfile" to listOf("SoundcoreSignature", "BassBooster", "Classical")[index].toValue(),
         ),
+    )
+}
+
+@Composable
+private fun PeerAction(icon: String, label: String, enabled: Boolean, pinned: Boolean = false, action: () -> Unit) {
+    IconButton(
+        onClick = action,
+        enabled = enabled,
+        modifier = Modifier.size(44.dp).semantics {
+            contentDescription = label
+        },
+    ) {
+        Glyph(
+            icon,
+            when {
+                pinned -> mint
+                enabled -> blue
+                else -> dim.copy(alpha = .28f)
+            },
+            19,
+        )
+    }
+}
+
+@Composable
+internal fun FeedbackSettings() {
+    val prefs = pilotPreferences()
+    var recover by remember { mutableStateOf(prefs.getBoolean("recover", true)) }
+    var tones by remember { mutableStateOf(prefs.getBoolean("tones", true)) }
+    var success by remember { mutableStateOf(prefs.getBoolean("success", false)) }
+    PilotToggle("Bei Fehler zurückverbinden", recover) {
+        recover = it
+        prefs.edit { putBoolean("recover", it) }
+    }
+    PilotToggle("Dezenter Fehlerton", tones) {
+        tones = it
+        prefs.edit { putBoolean("tones", it) }
+    }
+    PilotToggle("Bestätigungston", success) {
+        success = it
+        prefs.edit { putBoolean("success", it) }
+    }
+    Text(
+        "Töne nur bei passender Bluetooth-Audioausgabe. Halte eine verbundene Quelle gedrückt, um sie zu fixieren.",
+        fontSize = 12.sp,
+        color = dim,
     )
 }

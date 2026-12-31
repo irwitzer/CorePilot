@@ -3,6 +3,7 @@ package com.oppzippy.openscq30.ui.deviceselection.screens
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,8 +35,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
+import com.oppzippy.openscq30.lib.wrapper.ConnectionDescriptor
 import com.oppzippy.openscq30.lib.wrapper.PairedDevice
+import com.oppzippy.openscq30.ui.ActionRow
+import com.oppzippy.openscq30.ui.Block
 import com.oppzippy.openscq30.ui.deviceselection.components.ConnectToDeviceCard
+import com.oppzippy.openscq30.ui.deviceselection.matchedModel
+import com.oppzippy.openscq30.ui.dim
+import com.oppzippy.openscq30.ui.mint
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
 import com.oppzippy.openscq30.ui.utils.Loading
 import kotlinx.coroutines.launch
@@ -44,6 +51,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun DeviceListingScreen(
     devices: List<PairedDevice>?,
+    connected: List<ConnectionDescriptor> = emptyList(),
+    onSuggested: (ConnectionDescriptor, String) -> Unit = { _, _ -> },
     onRefreshClick: () -> Unit = {},
     onInfoClick: () -> Unit = {},
     onDeviceClick: (PairedDevice) -> Unit = {},
@@ -103,7 +112,32 @@ fun DeviceListingScreen(
                     Loading()
                 } else if (devices.isEmpty()) {
                     CenteredScrollableBox {
-                        Text(stringResource(R.string.no_devices_found))
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            connected.forEach { source ->
+                                val model = remember(source.name) { matchedModel(source.name) }
+                                Block {
+                                    Text("●  Mit diesem Handy verbunden", color = mint)
+                                    ActionRow(
+                                        "phones",
+                                        source.name,
+                                        if (model != null) "Hinzufügen" else "Modell wählen",
+                                    ) {
+                                        if (model != null) onSuggested(source, model) else onAddDeviceClick()
+                                    }
+                                }
+                            }
+                            Block {
+                                Text(
+                                    "Noch kein Gerät in CorePilot",
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                )
+                                Text(
+                                    "Ist dein Gerät schon mit Android gekoppelt? Wähle das passende Modell aus.",
+                                    color = dim,
+                                )
+                                ActionRow("plus", "Modell auswählen", go = onAddDeviceClick)
+                            }
+                        }
                     }
                 } else {
                     DeviceList(

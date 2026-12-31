@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.SnackbarDuration
@@ -80,6 +82,7 @@ internal fun PilotRoot(
     val connected = status as? ConnectionStatus.Connected
     val current = manager?.takeIf { connected?.deviceManager?.address == it.address }
     var detail by remember(current) { mutableStateOf<String?>(null) }
+    var openPeers by remember(current) { mutableStateOf(false) }
     var firstLaunch by rememberSaveable { mutableStateOf(true) }
     var hadConnection by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -127,24 +130,29 @@ internal fun PilotRoot(
             launch {
                 val success = done.result == true
                 snack.currentSnackbarData?.dismiss()
-                val action = if (success && done.previous != null) {
-                    "Rückgängig"
-                } else if (!success) {
-                    "Erneut"
-                } else {
-                    null
-                }
-                val result = snack.showSnackbar(
-                    if (success) "Verbindung bestätigt" else "Wechsel nicht bestätigt",
-                    action,
-                    duration = SnackbarDuration.Short,
-                )
-                if (result == SnackbarResult.ActionPerformed) {
-                    if (success && done.previous != null) {
-                        session.switchTo(done.previous, done.keep, done.target)
-                    } else {
-                        session.switchTo(done.target, done.keep, done.previous)
+                val notify = prefs.getBoolean(if (success) "success" else "tones", !success)
+                if (notify) launch { playHint(activity.applicationContext, session.address, success) }
+                if (success) {
+                    val result = snack.showSnackbar(
+                        "Verbindung bestätigt",
+                        if (done.previous != null) {
+                            "Rückgängig"
+                        } else {
+                            null
+                        },
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (result == SnackbarResult.ActionPerformed && done.previous != null) {
+                        session.switchTo(done.previous, done.keep, done.target, prefs.getBoolean("recover", true))
                     }
+                } else {
+                    snack.showSnackbar(
+                        if (done.restored) {
+                            "Wechsel fehlgeschlagen · Voriges Gerät verbunden"
+                        } else {
+                            "Wechsel nicht bestätigt"
+                        },
+                    )
                 }
             }
         }
@@ -159,15 +167,22 @@ internal fun PilotRoot(
                     val page = detail
                     when {
                         page == "app" -> Column {
-                            TextButton(onClick = { detail = null }) {
-                                Glyph("back")
-                                Text("Zurück")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { detail = null }) {
+                                    Glyph("back")
+                                    Text("Zurück")
+                                }
+                                Text("App-Einstellungen", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             }
                             Settings()
                         }
 
                         page != null && current != null && connected != null -> key(current, page) {
-                            DeviceDetails(current, connected, page) { detail = null }
+                            val preview = current.model == "SoundcoreA3968" &&
+                                paired.orEmpty().any { it.macAddress == current.address && it.isDemo }
+                            CompositionLocalProvider(LocalDemoX20 provides preview) {
+                                DeviceDetails(current, connected, page) { detail = null }
+                            }
                         }
 
                         tab == PilotTab.Devices -> DeviceSelectionScreen(
@@ -193,6 +208,19 @@ internal fun PilotRoot(
                             if (current != null) {
                                 val categories by current.categoryIdsFlow.collectAsState(emptyList())
                                 Block {
+                                    if ("dualConnections" in
+                                        categories
+                                    ) {
+                                        ActionRow("bt", "Multipoint") {
+                                            openPeers = true
+                                            tab = PilotTab.Home
+                                        }
+                                    }
+                                    if ("miscellaneous" in
+                                        categories
+                                    ) {
+                                        ActionRow("power", "Energie & Verhalten") { detail = "miscellaneous" }
+                                    }
                                     if ("buttonConfiguration" in
                                         categories
                                     ) {
@@ -208,7 +236,7 @@ internal fun PilotRoot(
                                                 "equalizerImportExport"
                                         }
                                     }
-                                    ActionRow("list", "Alle Einstellungen") { detail = "all" }
+                                    ActionRow("list", "Gerätefunktionen") { detail = "all" }
                                 }
                             }
                             Block {
@@ -235,6 +263,8 @@ internal fun PilotRoot(
                                     paired.orEmpty().any {
                                         it.macAddress == current.address && it.isDemo
                                     },
+                                    showPeers = openPeers,
+                                    onPeersOpened = { openPeers = false },
                                     onDevices = { tab = PilotTab.Devices },
                                     onOpen = {
                                         if (it ==
@@ -266,14 +296,17 @@ internal fun PilotRoot(
                                 fontWeight = FontWeight.Bold,
                             )
                             val recent = paired?.find { it.macAddress == prefs.getString("last", null) }
-                            if (recent == null ||
-                                recent.model == "SoundcoreA3968"
-                            ) {
-                                Image(
-                                    painterResource(R.drawable.sport_x20),
-                                    null,
-                                    Modifier.fillMaxWidth().height(170.dp),
-                                )
+                            Box(Modifier.fillMaxWidth().height(162.dp), contentAlignment = Alignment.Center) {
+                                Box(
+                                    Modifier.size(
+                                        122.dp,
+                                    ).background(
+                                        androidx.compose.ui.graphics.Color(0xff061530),
+                                        RoundedCornerShape(38.dp),
+                                    ),
+                                ) {
+                                    Image(painterResource(R.drawable.pilot_wave), null, Modifier.fillMaxSize())
+                                }
                             }
                             Block {
                                 Text(
@@ -282,7 +315,7 @@ internal fun PilotRoot(
                                     ) {
                                         "Für die Klangeinstellungen ein Gerät verbinden."
                                     } else {
-                                        "Wähle ein Gerät für deine Übersicht."
+                                        "Verbinde deine Kopfhörer oder deinen Lautsprecher mit CorePilot."
                                     },
                                 )
                                 if (recent !=
@@ -292,7 +325,13 @@ internal fun PilotRoot(
                                         choose(recent)
                                     }
                                 }
-                                ActionRow("devices", "Meine Geräte") { tab = PilotTab.Devices }
+                                ActionRow(
+                                    "devices",
+                                    if (paired.isNullOrEmpty()) "Gerät hinzufügen" else "Meine Geräte",
+                                ) {
+                                    tab =
+                                        PilotTab.Devices
+                                }
                                 if (paired != null) {
                                     ActionRow("bt", "Sport X20 ausprobieren", "Demo") {
                                         scope.launch {
@@ -360,4 +399,20 @@ private fun DeviceDetails(
             onMigrateLegacyEqualizerProfile = ::migrateLegacyEqualizerProfile,
         )
     }
+}
+
+internal val LocalDemoX20 = androidx.compose.runtime.compositionLocalOf { false }
+
+internal fun batteryPercent(key: String, raw: String?, demo: Boolean): Int? {
+    if (demo) {
+        when (key) {
+            "batteryLevelLeft" -> return 95
+            "batteryLevelRight" -> return 90
+            "caseBatteryLevel" -> return 75
+        }
+    }
+    val parts = raw?.split("/") ?: return null
+    val level = parts.first().toIntOrNull() ?: return null
+    val maximum = parts.getOrNull(1)?.toIntOrNull() ?: return null
+    return if (maximum > 0 && level in 0..maximum) (level.toLong() * 100 / maximum).toInt() else null
 }
