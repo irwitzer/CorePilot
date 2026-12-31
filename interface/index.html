@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+        <title>CorePilot · Interaktive Demo</title>
+        <link rel="stylesheet" href="style.css" />
+    </head>
+    <body>
+        <div class="studio">
+            <section id="phone" aria-label="CorePilot">
+                <main id="view" tabindex="-1"></main>
+                <nav id="nav" aria-label="Hauptmenü"></nav>
+                <div id="toast" role="status"></div>
+                <dialog id="sheet" aria-labelledby="heading"></dialog>
+                <div id="ghost" hidden></div>
+            </section>
+            <aside>
+                <div class="brand">
+                    <svg width="35" height="35" viewBox="0 0 36 36">
+                        <rect width="36" height="36" rx="12" fill="var(--blue)" />
+                        <path
+                            d="M8 19v-2m5 7V12m5 16V8m5 15V13m5 6v-2"
+                            stroke="white"
+                            stroke-width="3"
+                            stroke-linecap="round"
+                        /></svg
+                    >CorePilot <small>DEMO</small>
+                </div>
+                <div id="guide"></div>
+                <div id="controls"></div>
+                <footer>Lokale Simulation · Kein Bluetooth-Zugriff</footer>
+            </aside>
+        </div>
+        <script src="presets.js"></script>
+        <script src="app.js"></script>
+    </body>
+</html>

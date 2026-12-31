@@ -2,6 +2,16 @@
 
 CorePilot is an Android development fork of [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30) by Kyle Scheuing and contributors. See the [license](LICENSE.txt) (GPL-3.0-or-later). The app still uses the upstream name and package namespace. Upstream links, screenshots and downloads below describe OpenSCQ30.
 
+### Interactive interface prototype
+
+Open [interface/index.html](interface/index.html) locally in a modern browser. Drag the headphones or the active source onto a destination, or select it directly. The pinned source stays connected. Use the desktop controls or **Mehr → Verbindung simulieren** to try a slow response or the next connection failing. **Mehr → Ersteinrichtung testen** opens the simulated permission flow. Reload to reset the demo.
+
+The German prototype uses sample data and an illustrative product rendering. It never requests Bluetooth or changes system audio. The X20 curves come from the Rust module. The other models illustrate the navigation and do not claim hardware parity. To make a self-contained copy, run `python -I -B tools/package_interface.py ../CorePilot.html` with a new output path.
+
+With Chrome and the Playwright package available to Node, run `node tests/interface.cjs` to exercise the prototype. Pass a standalone HTML path as an optional argument to test the packaged copy.
+
+### Android development
+
 Follow the [Android build instructions](docs/build-android.md). From `android`, run `./gradlew :app:assembleX86_64Debug :app:testX86_64DebugUnitTest :app:assembleX86_64DebugAndroidTest` for the emulator. Use a disposable test emulator for instrumentation. In the local Windows project layout, `python -I -B tests/check.py` checks the surrounding folders. Recreate the shortcut with `python -I -B tools/setup.py --shortcut` after installing the launcher. Android slots start the debug app in the dedicated headless emulator.
 
 For a verified emulator build in that layout, run `python -I -B tools/install_android.py APK SHA256` with the tested file and its digest. The installer uses a shared start lock and prefers a free slot, then the oldest inactive Android copy. The initial project check stays available. If all slots are blocked, inspect `pending-android.json` and retry after the lock clears. The launcher checks the emulator name and APK digest. Android stores app data separately in the emulator.

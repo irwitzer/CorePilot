@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Interface prototype
+
+- Try a standalone German browser demo with drag or tap switching, a pinned audio source, failure and retry, sound profiles, button assignments and simulated device setup. Changes last until the page reloads.
+
 ### CorePilot for Android
 
 - Activate the second notification preset even when the first slot is empty. Expose preset switches to accessibility services.
