@@ -1,0 +1,7 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.env
+desktop.ini
+Thumbs.db
