@@ -44,6 +44,7 @@ import com.oppzippy.openscq30.ui.deviceselection.matchedModel
 import com.oppzippy.openscq30.ui.dim
 import com.oppzippy.openscq30.ui.mint
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
+import com.oppzippy.openscq30.ui.tr
 import com.oppzippy.openscq30.ui.utils.Loading
 import kotlinx.coroutines.launch
 
@@ -64,7 +65,7 @@ fun DeviceListingScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text("Geräte", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text(tr("Geräte", "Devices"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 },
                 actions = {
                     IconButton(onClick = onInfoClick) {
@@ -116,11 +117,20 @@ fun DeviceListingScreen(
                             connected.forEach { source ->
                                 val model = remember(source.name) { matchedModel(source.name) }
                                 Block {
-                                    Text("●  Mit diesem Handy verbunden", color = mint)
+                                    Text(
+                                        tr("●  Mit diesem Handy verbunden", "●  Connected to this phone"),
+                                        color = mint,
+                                    )
                                     ActionRow(
                                         "phones",
                                         source.name,
-                                        if (model != null) "Hinzufügen" else "Modell wählen",
+                                        if (model !=
+                                            null
+                                        ) {
+                                            tr("Hinzufügen", "Add")
+                                        } else {
+                                            tr("Modell wählen", "Choose model")
+                                        },
                                     ) {
                                         if (model != null) onSuggested(source, model) else onAddDeviceClick()
                                     }
@@ -128,14 +138,17 @@ fun DeviceListingScreen(
                             }
                             Block {
                                 Text(
-                                    "Noch kein Gerät in CorePilot",
+                                    tr("Noch kein Gerät in CorePilot", "No devices in CorePilot yet"),
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                                 )
                                 Text(
-                                    "Ist dein Gerät schon mit Android gekoppelt? Wähle das passende Modell aus.",
+                                    tr(
+                                        "Ist dein Gerät schon mit Android gekoppelt? Wähle das passende Modell aus.",
+                                        "Already paired with Android? Choose your model.",
+                                    ),
                                     color = dim,
                                 )
-                                ActionRow("plus", "Modell auswählen", go = onAddDeviceClick)
+                                ActionRow("plus", tr("Modell auswählen", "Select model"), go = onAddDeviceClick)
                             }
                         }
                     }

@@ -39,6 +39,7 @@ import com.oppzippy.openscq30.ui.devicesettings.screens.MigrateLegacyEqualizerPr
 import com.oppzippy.openscq30.ui.devicesettings.screens.QuickPresetsScreen
 import com.oppzippy.openscq30.ui.devicesettings.screens.SettingCategoryScreen
 import com.oppzippy.openscq30.ui.devicesettings.screens.StatusNotificationScreen
+import com.oppzippy.openscq30.ui.tr
 import com.oppzippy.openscq30.ui.utils.Loading
 import kotlinx.coroutines.flow.Flow
 
@@ -147,12 +148,16 @@ private fun DeviceSettingsNavigationScreen(
                         val title = when {
                             destination.hasRoute<Screen.SettingsCategory>() ->
                                 when (val id = backStackEntry.toRoute<Screen.SettingsCategory>().categoryId) {
-                                    "deviceInformation" -> "Akku & Gerät"
-                                    "miscellaneous" -> "Energie & Verhalten"
-                                    "buttonConfiguration" -> "Tastenbelegung"
-                                    "soundModes" -> "Geräuschsteuerung"
+                                    "deviceInformation" -> tr("Akku & Gerät", "Battery & device")
+                                    "miscellaneous" -> tr("Energie & Verhalten", "Power & behavior")
+                                    "buttonConfiguration" -> tr("Tastenbelegung", "Button controls")
+                                    "soundModes" -> tr("Geräuschsteuerung", "Noise control")
                                     else -> translateCategoryId(id)
                                 }
+
+                            destination.hasRoute<Screen.QuickPresets>() -> tr("Schnellprofile", "Quick presets")
+
+                            destination.hasRoute<Screen.StatusNotification>() -> tr("Benachrichtigung", "Notification")
 
                             destination.hasRoute<Screen.EditQuickPreset>() ->
                                 backStackEntry.toRoute<Screen.EditQuickPreset>().name
@@ -257,7 +262,7 @@ private fun DeviceSettingsNavigationScreen(
                     settingIds = settings.map { it.first },
                     featuredSettingSlots = featuredSettingSlots,
                     onFeaturedSettingSlotChange = onFeaturedSettingSlotChange,
-                    quickPresets = quickPresets.map { it.name },
+                    quickPresets = quickPresets.filter { com.oppzippy.openscq30.ui.canActivate(it) }.map { it.name },
                     quickPresetSlots = quickPresetSlots,
                     onQuickPresetSlotChange = onQuickPresetSlotChange,
                 )

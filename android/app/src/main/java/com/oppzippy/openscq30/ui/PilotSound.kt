@@ -61,7 +61,7 @@ internal fun ModeCard(manager: DeviceSettingsManager, open: () -> Unit) {
     val items by manager.getSettingsInCategoryFlow("soundModes").collectAsState(emptyList())
     val mode = items.toMap()["ambientSoundMode"] as? Setting.SelectSetting
     Block(Modifier.padding(horizontal = 15.dp)) {
-        Heading("Geräuschsteuerung", go = open)
+        Heading(tr("Geräuschsteuerung", "Noise control"), go = open)
         if (mode != null) {
             val order = listOf("NoiseCanceling", "Normal", "Transparency")
             val options = mode.setting.options.sortedBy { order.indexOf(it) }
@@ -69,7 +69,7 @@ internal fun ModeCard(manager: DeviceSettingsManager, open: () -> Unit) {
                 when (it) {
                     "NoiseCanceling" -> "ANC"
                     "Normal" -> "Normal"
-                    "Transparency" -> "Transparenz"
+                    "Transparency" -> tr("Transparenz", "Transparency")
                     else -> mode.setting.localizedOptions[mode.setting.options.indexOf(it)]
                 }
             }
@@ -101,20 +101,12 @@ internal fun PilotSound(manager: DeviceSettingsManager, onOpen: (String) -> Unit
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 19.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Klang", Modifier.weight(1f), fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            if ("equalizerImportExport" in cats) {
-                IconButton(
-                    onClick = { onOpen("equalizerImportExport") },
-                    modifier = Modifier.background(paper, CircleShape).semantics {
-                        contentDescription = "Profile übertragen"
-                    },
-                ) { Glyph("transfer") }
-            }
+            Text(tr("Klang", "Sound"), Modifier.weight(1f), fontSize = 28.sp, fontWeight = FontWeight.Bold)
         }
         if ("soundModes" in cats) ModeCard(manager) { onOpen("soundModes") }
         if ("equalizer" in cats) {
             Block(Modifier.padding(horizontal = 15.dp)) {
-                Heading("Equalizer", "Profile") { onOpen("equalizer") }
+                Heading("Equalizer", tr("Profile", "Profiles")) { onOpen("equalizer") }
                 if (eq != null && eq.value.size >= 2 && eq.value.size == eq.setting.bandHz.size &&
                     eq.setting.max > eq.setting.min
                 ) {
@@ -123,7 +115,9 @@ internal fun PilotSound(manager: DeviceSettingsManager, onOpen: (String) -> Unit
                     }
                     val custom = settings["customEqualizerProfile"] as? Setting.ModifiableSelectSetting
                     val active = presets?.select?.options?.indexOf(presets.value) ?: -1
-                    val name = presets?.select?.localizedOptions?.getOrNull(active) ?: custom?.value ?: "Eigene Kurve"
+                    val name =
+                        presets?.select?.localizedOptions?.getOrNull(active) ?: custom?.value
+                            ?: tr("Eigene Kurve", "Custom curve")
                     Text("$name · dB", color = dim, fontSize = 13.sp)
                     Bands(eq, ::update)
                     if (!eq.readOnly) {
@@ -154,13 +148,18 @@ internal fun PilotSound(manager: DeviceSettingsManager, onOpen: (String) -> Unit
         val surround = misc["surroundSound"] as? Setting.ToggleSetting
         if (surround != null) {
             Block(Modifier.padding(horizontal = 15.dp)) {
-                PilotToggle("3D-Sound", surround.value) {
+                PilotToggle(tr("3D-Sound", "3D sound"), surround.value) {
                     manager.setSettingValues(listOf("surroundSound" to it.toValue()))
                 }
             }
         }
         if (presets != null) {
-            Text("Klangprofile", Modifier.padding(horizontal = 18.dp), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(
+                tr("Klangprofile", "Sound presets"),
+                Modifier.padding(horizontal = 18.dp),
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+            )
             presets.select.options.indices.chunked(2).forEach { indices ->
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 15.dp),
@@ -196,7 +195,6 @@ internal fun PilotSound(manager: DeviceSettingsManager, onOpen: (String) -> Unit
                 }
             }
         }
-        Block(Modifier.padding(horizontal = 15.dp)) { ActionRow("gear", "Gerätefunktionen") { onOpen("all") } }
     }
 }
 
@@ -293,15 +291,17 @@ private fun Bands(eq: Setting.EqualizerSetting, send: (List<Short>) -> Unit) {
 @Composable
 private fun SaveCurve(existing: List<String>, save: (String) -> Unit) {
     var editing by remember { mutableStateOf(false) }
-    TextButton(onClick = { editing = true }) { Text("Kurve speichern") }
+    TextButton(onClick = { editing = true }) { Text(tr("Kurve speichern", "Save curve")) }
     if (editing) {
         var name by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { editing = false }, title = { Text("Kurve speichern") }, text = {
+        AlertDialog(onDismissRequest = {
+            editing = false
+        }, title = { Text(tr("Kurve speichern", "Save curve")) }, text = {
             OutlinedTextField(
                 name,
                 { name = it.take(36) },
                 singleLine = true,
-                label = { Text("Profilname") },
+                label = { Text(tr("Profilname", "Preset name")) },
                 isError =
                     name.trim() in existing,
             )
@@ -309,7 +309,7 @@ private fun SaveCurve(existing: List<String>, save: (String) -> Unit) {
             TextButton(enabled = name.isNotBlank() && name.trim() !in existing, onClick = {
                 save(name.trim())
                 editing = false
-            }) { Text("Speichern") }
-        }, dismissButton = { TextButton(onClick = { editing = false }) { Text("Abbrechen") } })
+            }) { Text(tr("Speichern", "Save")) }
+        }, dismissButton = { TextButton(onClick = { editing = false }) { Text(tr("Abbrechen", "Cancel")) } })
     }
 }

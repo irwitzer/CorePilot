@@ -39,11 +39,19 @@ internal class ConnectionTrace {
 
     fun mark(event: Event) {
         if (BuildConfig.DEBUG) {
-            Log.i("CorePilotBT", "id=$id event=$event ms=${start.elapsedNow().inWholeMilliseconds}")
+            val line = "id=$id event=$event ms=${start.elapsedNow().inWholeMilliseconds}"
+            synchronized(history) {
+                if (history.size == 320) history.removeFirst()
+                history.addLast(line)
+            }
+            Log.i("CorePilotBT", line)
         }
     }
 
-    private companion object {
-        val next = AtomicLong()
+    companion object {
+        // Keep a small process-local trace even if noisy system logs roll over.
+        private val history = ArrayDeque<String>()
+        fun snapshot(): String = synchronized(history) { history.joinToString("\n") }
+        private val next = AtomicLong()
     }
 }

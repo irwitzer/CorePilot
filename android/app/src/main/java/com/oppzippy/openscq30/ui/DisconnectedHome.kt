@@ -51,20 +51,41 @@ internal fun DisconnectedHome(
     connect: (PairedDevice) -> Unit,
     add: () -> Unit,
     demo: () -> Unit,
+    audio: Set<String> = emptySet(),
+    failed: String? = null,
 ) {
     val prefs = pilotPreferences()
     val saved = savedAudio(devices.orEmpty(), prefs.getString("last", null))
     val counts = saved.groupingBy { it.model }.eachCount()
     val dark = base.luminance() < .5f
-    val sky = if (dark) Color(0xff183c53) else Color(0xffd8f6f7)
+    val violet = prefs.getBoolean("violet", false)
+    val sky = if (violet) {
+        tint
+    } else if (dark) {
+        Color(0xff183c53)
+    } else {
+        Color(0xffd8f6f7)
+    }
     Column(
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(sky, base, base)))
             .verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Keine Verbindung", fontWeight = FontWeight.Bold, fontSize = 26.sp, textAlign = TextAlign.Center)
+        val hasAudio = saved.any { it.macAddress.uppercase() in audio }
+        Text(
+            if (hasAudio) tr("Audio verbunden", "Audio connected") else tr("Keine Verbindung", "Not connected"),
+            fontWeight = FontWeight.Bold,
+            fontSize = 26.sp,
+            textAlign = TextAlign.Center,
+        )
         Box(Modifier.fillMaxWidth().height(162.dp), contentAlignment = Alignment.Center) {
-            val accent = if (dark) Color(0xff41ebd2) else Color(0xff008983)
+            val accent = if (violet) {
+                blue
+            } else if (dark) {
+                Color(0xff41ebd2)
+            } else {
+                Color(0xff008983)
+            }
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
@@ -85,9 +106,19 @@ internal fun DisconnectedHome(
         }
         Text(
             when {
-                sound -> "Verbinde dein Gerät, um den Klang anzupassen."
-                saved.isEmpty() -> "Füge deine Kopfhörer oder deinen Lautsprecher hinzu."
-                else -> "Mit welchem Gerät möchtest du dich verbinden?"
+                hasAudio -> tr("Öffne die Steuerung für dein Gerät.", "Open controls for your device.")
+
+                sound -> tr("Verbinde dein Gerät, um den Klang anzupassen.", "Connect your device to adjust its sound.")
+
+                saved.isEmpty() -> tr(
+                    "Füge deine Kopfhörer oder deinen Lautsprecher hinzu.",
+                    "Add your headphones or speaker.",
+                )
+
+                else -> tr(
+                    "Mit welchem Gerät möchtest du dich verbinden?",
+                    "Which device would you like to connect to?",
+                )
             },
             Modifier.padding(horizontal = 32.dp),
             textAlign = TextAlign.Center,
@@ -100,6 +131,8 @@ internal fun DisconnectedHome(
                 val alias = prefs.getString("name-" + device.macAddress, null)
                 val duplicate = counts.getValue(device.model) > 1
                 val subtitle = when {
+                    failed == device.macAddress -> tr("Steuerung fehlgeschlagen", "Controls unavailable")
+                    device.macAddress.uppercase() in audio -> tr("Audio verbunden", "Audio connected")
                     duplicate -> model + " · •• " + device.macAddress.takeLast(5)
                     alias != null -> model
                     else -> "Soundcore"
@@ -131,7 +164,16 @@ internal fun DisconnectedHome(
                         )
                         Text(subtitle, color = dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    Text("Verbinden", color = blue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        when {
+                            failed == device.macAddress -> tr("Erneut versuchen", "Try again")
+                            device.macAddress.uppercase() in audio -> tr("Steuern", "Controls")
+                            else -> tr("Verbinden", "Connect")
+                        },
+                        color = blue,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
             Button(
@@ -140,11 +182,19 @@ internal fun DisconnectedHome(
                 shape = RoundedCornerShape(18.dp),
             ) {
                 Glyph("plus", MaterialTheme.colorScheme.onPrimary, 20)
-                Text("Gerät hinzufügen", Modifier.padding(start = 8.dp), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(
+                    tr("Gerät hinzufügen", "Add device"),
+                    Modifier.padding(start = 8.dp),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                )
             }
             if (saved.isEmpty()) {
                 Text(
-                    "Schon per Bluetooth gekoppelt? Erlaube CorePilot den Zugriff und wähle dein Modell aus.",
+                    tr(
+                        "Schon per Bluetooth gekoppelt? Erlaube CorePilot den Zugriff und wähle dein Modell aus.",
+                        "Already paired? Allow Bluetooth access and choose your model.",
+                    ),
                     Modifier.padding(horizontal = 15.dp),
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center,
@@ -160,9 +210,14 @@ internal fun DisconnectedHome(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Glyph("play", blue, 19)
-                Text("Demo starten", color = blue, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(tr("Demo starten", "Start demo"), color = blue, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
-            Text("Sport X20 ohne Kopfhörer ausprobieren", color = dim, fontSize = 12.sp, textAlign = TextAlign.Center)
+            Text(
+                tr("Sport X20 ohne Kopfhörer ausprobieren", "Try Sport X20 without headphones"),
+                color = dim,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }

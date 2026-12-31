@@ -14,12 +14,12 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -43,10 +43,14 @@ import com.oppzippy.openscq30.lib.wrapper.QuickPreset
 import com.oppzippy.openscq30.lib.wrapper.QuickPresetField
 import com.oppzippy.openscq30.lib.wrapper.Select
 import com.oppzippy.openscq30.lib.wrapper.Setting
+import com.oppzippy.openscq30.lib.wrapper.Value
 import com.oppzippy.openscq30.lib.wrapper.toValue
 import com.oppzippy.openscq30.ui.Block
+import com.oppzippy.openscq30.ui.canActivate
 import com.oppzippy.openscq30.ui.dim
+import com.oppzippy.openscq30.ui.eligibleFields
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
+import com.oppzippy.openscq30.ui.tr
 
 @Composable
 fun QuickPresetsScreen(
@@ -105,9 +109,10 @@ private fun QuickPresetsList(
         LazyColumn(Modifier.fillMaxSize()) {
             items(quickPresets) { preset ->
                 Block {
-                    Text(preset.name)
+                    Text(preset.name, fontWeight = FontWeight.Bold)
+                    Text(tr("Ausgewählt: ", "Selected: ") + preset.fields.count { it.isEnabled }, color = dim)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Button(onClick = { onActivate(preset.name) }) {
+                        Button(enabled = canActivate(preset), onClick = { onActivate(preset.name) }) {
                             Text(stringResource(R.string.activate))
                         }
                         TextButton(onClick = { onEdit(preset.name) }) { Text(stringResource(R.string.edit)) }
@@ -119,7 +124,13 @@ private fun QuickPresetsList(
     } else {
         Block {
             Text(stringResource(R.string.no_quick_presets))
-            Text("Tippe auf +, um deine aktuellen Einstellungen als Profil zu speichern.", color = dim)
+            Text(
+                tr(
+                    "Tippe auf +, um deine aktuellen Einstellungen als Profil zu speichern.",
+                    "Tap + to save your current settings as a preset.",
+                ),
+                color = dim,
+            )
         }
     }
 }
@@ -133,9 +144,10 @@ private fun CreateQuickPresetFloatingButton(onCreate: (String) -> Unit) {
             onDismissRequest = { isDialogShown = false },
             confirmButton = {
                 Button(
+                    enabled = name.isNotBlank(),
                     onClick = {
                         isDialogShown = false
-                        onCreate(name)
+                        onCreate(name.trim())
                     },
                 ) {
                     Text(stringResource(R.string.create))
@@ -183,7 +195,51 @@ fun EditQuickPresetPage(
         )
     }
 
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    val allowed = eligibleFields(quickPreset)
+    val groups = quickPreset.fields.filter { it.isEnabled || it.settingId in allowed }.groupBy {
+        val id = it.settingId
+        when {
+            id !in allowed -> tr("Auswahl prüfen", "Review selection")
+
+            id == "ambientSoundMode" || id == "transparencyMode" || id.contains(
+                "Noise",
+                true,
+            ) -> tr("Geräuschsteuerung", "Noise control")
+
+            id.startsWith(
+                "left",
+            ) || id.startsWith("right") || id == "touchTone" -> tr("Tastenbelegung", "Button controls")
+
+            id.contains("Equalizer") || id == "surroundSound" || id == "volumeAdjustments" -> tr("Klang", "Sound")
+
+            else -> tr("Weitere Optionen", "Other options")
+        }
+    }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Block {
+                Text(
+                    tr("Ausgewählt: ", "Selected: ") + quickPreset.fields.count {
+                        it.isEnabled
+                    },
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    tr(
+                        "Markiere die gespeicherten Werte, die das Profil anwenden soll. Alles andere bleibt unverändert.",
+                        "Select the saved values to apply. All other settings stay unchanged.",
+                    ),
+                    color = dim,
+                )
+                Text(
+                    tr(
+                        "Für andere Werte zuerst das Gerät einstellen und dann die aktuellen Werte übernehmen.",
+                        "To change values, adjust your device first and then load the current settings.",
+                    ),
+                    color = dim,
+                )
+            }
+        }
         item {
             Row {
                 Button(
@@ -198,29 +254,63 @@ fun EditQuickPresetPage(
                 }
             }
         }
-        items(quickPreset.fields) { field ->
-            Card(
-                modifier = Modifier.toggleable(
-                    value = field.isEnabled,
-                    role = Role.Switch,
-                    onValueChange = { onToggleSetting(quickPreset.name, field.settingId, it) },
-                ),
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+        groups.forEach { (group, fields) ->
+            item {
+                Block {
+                    Text(group, fontWeight = FontWeight.Bold)
+                    if (group ==
+                        tr("Auswahl prüfen", "Review selection")
+                    ) {
                         Text(
-                            modifier = Modifier.weight(1f),
-                            text = translateSettingId(field.settingId),
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Switch(
-                            checked = field.isEnabled,
-                            onCheckedChange = null,
+                            tr(
+                                "Entferne unpassende Werte, bevor du das Profil aktivierst.",
+                                "Remove incompatible values before activating this preset.",
+                            ),
+                            color = dim,
                         )
                     }
-                    Text(
-                        text = translateValue(settings[field.settingId], field.value),
-                    )
+                    fields.sortedBy {
+                        when (it.settingId) {
+                            "ambientSoundMode" -> 0
+                            "noiseCancelingMode" -> 1
+                            else -> 2
+                        }
+                    }.forEach { field ->
+                        Row(
+                            Modifier.toggleable(field.isEnabled, role = Role.Checkbox) {
+                                onToggleSetting(quickPreset.name, field.settingId, it)
+                            },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                                val label = when (field.settingId) {
+                                    "volumeAdjustments" -> tr("Eigene EQ-Kurve", "Custom EQ curve")
+                                    "presetEqualizerProfile" -> tr("Klangprofil", "Sound preset")
+                                    else -> translateSettingId(field.settingId)
+                                }
+                                Text(label, fontWeight = FontWeight.Medium)
+                                val eq = settings[field.settingId] as? Setting.PresetEqualizerProfileSelect
+                                val value = when (val v = field.value) {
+                                    is Value.I16VecValue -> v.value.size.toString() + tr(" Frequenzbänder", " bands")
+
+                                    is Value.BoolValue -> if (v.value) tr("Ein", "On") else tr("Aus", "Off")
+
+                                    is Value.OptionalStringValue -> if (v.value ==
+                                        null
+                                    ) {
+                                        tr("Keine Aktion", "No action")
+                                    } else {
+                                        eq?.select?.let { it.localizedOptions.getOrNull(it.options.indexOf(v.value)) }
+                                            ?: translateValue(settings[field.settingId], v)
+                                    }
+
+                                    else -> translateValue(settings[field.settingId], v)
+                                }
+                                if (field.settingId in allowed) Text(value, color = dim)
+                            }
+                            Checkbox(checked = field.isEnabled, onCheckedChange = null)
+                        }
+                    }
                 }
             }
         }

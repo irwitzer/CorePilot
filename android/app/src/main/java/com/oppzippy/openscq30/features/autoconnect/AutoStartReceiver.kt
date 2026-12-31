@@ -14,7 +14,7 @@ class AutoStartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
         if (context != null && intent?.action == Intent.ACTION_BOOT_COMPLETED) {
             val preferences = Preferences(context.applicationContext)
-            if (preferences.autoConnect) {
+            if (preferences.backgroundAutoConnect) {
                 Log.d(TAG, "starting background service")
                 context.applicationContext.startService(
                     Intent(context.applicationContext, AutoConnectService::class.java),

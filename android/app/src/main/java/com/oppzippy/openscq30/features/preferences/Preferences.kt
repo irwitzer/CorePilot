@@ -30,8 +30,14 @@ class Preferences @Inject constructor(@ApplicationContext context: Context) {
     private val preferences = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
 
     private val autoConnectPreference = Preference(
-        get = { preferences.getBoolean(PREFERENCE_AUTO_CONNECT, false) },
-        set = { preferences.edit { putBoolean(PREFERENCE_AUTO_CONNECT, it) } },
+        get = { preferences.getBoolean(PREFERENCE_AUTO_CONNECT, true) },
+        set = { enabled ->
+            val previous = backgroundAutoConnect
+            preferences.edit {
+                if (!preferences.contains("backgroundConnect")) putBoolean("backgroundConnect", previous)
+                putBoolean(PREFERENCE_AUTO_CONNECT, enabled)
+            }
+        },
     )
     private val themePreference = Preference(
         get = {
@@ -100,6 +106,12 @@ class Preferences @Inject constructor(@ApplicationContext context: Context) {
         preferences.registerOnSharedPreferenceChangeListener(onChangeListener)
     }
 
+    // Preserve explicit opt-in on older installations. New installs only
+    // connect while the app is visible until background discovery is chosen.
+    var backgroundAutoConnect: Boolean
+        get() = preferences.getBoolean(PREFERENCE_AUTO_CONNECT, true) &&
+            preferences.getBoolean("backgroundConnect", preferences.getBoolean(PREFERENCE_AUTO_CONNECT, false))
+        set(value) = preferences.edit { putBoolean("backgroundConnect", value) }
     val autoConnectFlow = autoConnectPreference.flow
     var autoConnect: Boolean
         get() = autoConnectPreference.flow.value

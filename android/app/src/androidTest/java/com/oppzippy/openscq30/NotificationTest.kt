@@ -69,7 +69,8 @@ class NotificationTest : OpenSCQ30RootTestBase() {
 
     @Test
     fun opensAppWhenNotificationIsClicked() {
-        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3028"))
+        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3028"), openCategories = false)
+        awaitText("Quick presets")
         composeRule.waitForIdle()
 
         uiDevice.pressHome()
@@ -82,7 +83,8 @@ class NotificationTest : OpenSCQ30RootTestBase() {
 
     @Test
     fun disconnectsAndClosesNotificationWhenDisconnectIsClicked() {
-        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3028"))
+        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3028"), openCategories = false)
+        awaitText("Quick presets")
         composeRule.waitForIdle()
 
         uiDevice.openNotification()
@@ -96,7 +98,7 @@ class NotificationTest : OpenSCQ30RootTestBase() {
         assertFalse(uiDevice.hasObject(notificationTitle))
         uiDevice.pressBack()
 
-        awaitText("Keine Verbindung")
+        awaitText("Not connected")
     }
 
     @Test

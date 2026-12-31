@@ -27,7 +27,7 @@ class AutoConnectService : LifecycleService() {
             session = session,
             coroutineScope = lifecycleScope,
         )
-        // TODO check if any devices are currently connected, since they could have connected before we registered the receiver.
+        // The visible app reconciles already connected A2DP devices on resume.
         application.registerReceiver(
             receiver,
             IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED),

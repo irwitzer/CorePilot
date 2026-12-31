@@ -12,9 +12,11 @@ After granting Bluetooth access in **Geräte**, look for an Android A2DP connect
 
 Tap a destination or drag the headset or active secondary source to it. Select the pin in **Multipoint** to protect a connected source, or hold its tile. Hold an inactive tile to edit the name and icon. The dashboard keeps the pinned tile visible and scrolls the remaining sources horizontally after the fourth tile. Names, icons, pin and order are local to this installation.
 
-CorePilot waits for a vacant slot before connecting. On failure it tries the previous source once if the slot is still free and recovery is enabled. A failed target remains marked until dismissed, superseded or a new switch succeeds. In **Mehr → App-Einstellungen**, configure recovery and short audio cues. Cues require a matching Bluetooth A2DP output on supported Android versions and normal ringer mode. The error tone is enabled by default and the success tone is optional. Headset firmware sounds are independent.
+CorePilot waits for a vacant slot before connecting. On failure it tries the previous source once if the slot is still free and recovery is enabled. A failed target remains marked until dismissed, superseded or a new switch succeeds. Choose **Multipoint → Sortieren** to arrange the other sources. Configure recovery and the optional error cue in the same sheet. Headset sounds are independent. Retrying an unsuccessful switch can restore the previous source if the slot remains vacant.
 
-The main controls are in German. **Gerätefunktionen** opens localized editors. Supported modes, bands and presets depend on the connected model. Physical radio behavior still needs verification on a phone.
+**Mehr** switches German and English, light and dark mode, accent and the halo or wave backdrop. Use **Klang** for the equalizer and 3D sound. **Schnellprofile** stores a snapshot. Select which values to apply before activating a preset. Hidden legacy transfer tools remain in the codebase.
+
+CorePilot checks Android media links separately from device controls. Automatic controls are enabled by default for saved audio devices when the app is open. See [Bluetooth test cases](docs/bluetooth-tests.md) for the physical verification plan.
 
 ### Interactive interface prototype
 

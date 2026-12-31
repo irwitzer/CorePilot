@@ -19,6 +19,7 @@ internal suspend fun switchPeers(
     previous: String?,
     recover: Boolean,
     mark: (Event) -> Unit,
+    retryFallback: String? = null,
     send: suspend (List<String>) -> Unit,
 ): SwitchResult {
     fun PeerState.isPair(peer: String) = active.size == 2 && keep in active && peer in active
@@ -56,13 +57,16 @@ internal suspend fun switchPeers(
         withTimeoutOrNull(9000L) { connect(target) } == true
     }
     if (switched || changes.first().isPair(target)) return SwitchResult.CONNECTED
-    if (previous != null && recover && changes.first().free()) {
+    // A retry starts with a free slot after an unsuccessful rollback. Do not
+    // release that slot again or assume the previous source is still active.
+    val fallback = previous ?: retryFallback?.takeIf { it != target && it != keep && it in start.options }
+    if (fallback != null && recover && changes.first().free()) {
         mark(Event.RESTORING)
-        attempt { withTimeoutOrNull(7000L) { connect(previous) } == true }
+        attempt { withTimeoutOrNull(7000L) { connect(fallback) } == true }
     }
     val final = changes.first()
     if (final.isPair(target)) return SwitchResult.CONNECTED
-    if (previous != null && final.isPair(previous)) {
+    if (fallback != null && final.isPair(fallback)) {
         mark(Event.RESTORED)
         return SwitchResult.RESTORED
     }
@@ -71,3 +75,10 @@ internal suspend fun switchPeers(
 
 internal fun orderedPeers(saved: List<String>, ids: List<String>, pin: String?): List<String> =
     (listOfNotNull(pin) + saved + ids).filter { it in ids }.distinct()
+
+internal fun movePeer(order: List<String>, pin: String?, id: String, delta: Int): List<String> {
+    val index = order.indexOf(id)
+    val next = index + delta
+    if (index < 0 || next !in order.indices || id == pin || order[next] == pin) return order
+    return order.toMutableList().apply { add(next, removeAt(index)) }
+}

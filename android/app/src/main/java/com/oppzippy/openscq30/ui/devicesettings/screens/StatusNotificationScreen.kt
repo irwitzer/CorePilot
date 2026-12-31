@@ -20,6 +20,7 @@ import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
 import com.oppzippy.openscq30.lib.bindings.translateSettingId
 import com.oppzippy.openscq30.ui.Block
 import com.oppzippy.openscq30.ui.dim
+import com.oppzippy.openscq30.ui.tr
 import com.oppzippy.openscq30.ui.utils.OptionalSelect
 import com.oppzippy.openscq30.ui.utils.PermissionCheck
 
@@ -78,8 +79,14 @@ private fun StatusNotificationInner(
 ) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Block {
-            Text("Im Benachrichtigungsfeld", fontWeight = FontWeight.Bold)
-            Text("Zeige zwei Gerätewerte direkt in der Android-Benachrichtigung an.", color = dim)
+            Text(tr("Im Benachrichtigungsfeld", "In the notification"), fontWeight = FontWeight.Bold)
+            Text(
+                tr(
+                    "Zeige zwei Gerätewerte direkt in der Android-Benachrichtigung an.",
+                    "Show two device readings in the Android notification.",
+                ),
+                color = dim,
+            )
             featuredSettingSlots.forEachIndexed { index, settingId ->
                 OptionalSelect(
                     name = stringResource(R.string.featured_setting_x, index + 1),
@@ -91,8 +98,11 @@ private fun StatusNotificationInner(
         }
         Spacer(Modifier.height(12.dp))
         Block {
-            Text("Schnellzugriff", fontWeight = FontWeight.Bold)
-            Text("Starte deine Profile, ohne CorePilot zu öffnen.", color = dim)
+            Text(tr("Schnellzugriff", "Quick access"), fontWeight = FontWeight.Bold)
+            Text(
+                tr("Starte deine Profile, ohne CorePilot zu öffnen.", "Apply presets without opening CorePilot."),
+                color = dim,
+            )
 
             quickPresetSlots.forEachIndexed { index, slot ->
                 OptionalSelect(

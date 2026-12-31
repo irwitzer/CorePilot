@@ -1,5 +1,8 @@
 package com.oppzippy.openscq30.ui
 
+import com.oppzippy.openscq30.lib.wrapper.QuickPreset
+import com.oppzippy.openscq30.lib.wrapper.QuickPresetField
+import com.oppzippy.openscq30.lib.wrapper.Value
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -16,6 +19,34 @@ class PeerSwitchTest {
             writes.add(it)
             reply(it)
         }
+
+    @Test fun retryWithFreeSlotKeepsRecoveryTarget() = runTest {
+        state.value = PeerState(ids, listOf("phone"))
+        val result = switchPeers(state, "phone", "new", null, true, {}, retryFallback = "old") {
+            writes.add(it)
+            if ("old" in it) state.value = initial
+        }
+        assertEquals(SwitchResult.RESTORED, result)
+        assertEquals(listOf(listOf("phone", "new"), listOf("phone", "old")), writes)
+    }
+
+    @Test fun reorderRespectsPinAndBounds() {
+        assertEquals(ids, movePeer(ids, "phone", "old", -1))
+        assertEquals(ids, movePeer(ids, "phone", "tv", 1))
+        assertEquals(listOf("phone", "new", "old", "other", "tv"), movePeer(ids, "phone", "old", 1))
+    }
+
+    @Test fun snapshotRejectsInactiveAndConflictingOptions() {
+        val mode = QuickPresetField("ambientSoundMode", Value.StringValue("Normal"), true)
+        val transparency = QuickPresetField("transparencyMode", Value.StringValue("Full"), true)
+        assertTrue(!canActivate(QuickPreset("empty", emptyList())))
+        assertTrue(!canActivate(QuickPreset("mixed", listOf(mode, transparency))))
+        assertTrue(canActivate(QuickPreset("normal", listOf(mode))))
+        val profile = mode.copy(settingId = "presetEqualizerProfile")
+        val curve = mode.copy(settingId = "volumeAdjustments")
+        assertTrue(!canActivate(QuickPreset("conflict", listOf(profile, curve))))
+        assertTrue(!canActivate(QuickPreset("peers", listOf(mode.copy(settingId = "dualConnectionsDevices")))))
+    }
 
     @Test fun demoAndRealLevelsAreSeparate() {
         assertEquals(95, batteryPercent("batteryLevelLeft", "0/5", true))

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -45,10 +46,28 @@ class SettingTest : OpenSCQ30RootTestBase() {
 
     @Test
     fun disconnectedActions() {
-        awaitText("Keine Verbindung")
-        composeRule.onNodeWithText("Demo starten").assertExists()
-        composeRule.onNodeWithText("Gerät hinzufügen").performClick()
+        awaitText("Not connected")
+        composeRule.onNodeWithText("Start demo").assertExists()
+        composeRule.onNodeWithText("Add device").performClick()
         composeRule.waitUntil(5000) { composeRule.onAllNodesWithTag("modelList").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun dashboardAndBothEars() {
+        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3968"), openCategories = false)
+        awaitText("Button controls")
+        composeRule.onNodeWithText("Equalizer").assertDoesNotExist()
+        composeRule.onNodeWithText("Button controls").performScrollTo().performClick()
+        awaitText("Both")
+        composeRule.onNodeWithText("Both").performClick()
+        composeRule.onNodeWithText("Single press").performClick()
+        composeRule.onNodeWithText("Play Pause").performClick()
+        awaitText("Play Pause")
+        composeRule.onNodeWithText("Left").performClick()
+        awaitText("Play Pause")
+        composeRule.onNodeWithText("Right").performClick()
+        awaitText("Play Pause")
+        composeRule.onNodeWithText("Cycle through modes").assertExists()
     }
 
     @Test
@@ -62,8 +81,8 @@ class SettingTest : OpenSCQ30RootTestBase() {
         val delta = tablet.fetchSemanticsNode().boundsInRoot.center - laptop.fetchSemanticsNode().boundsInRoot.center
         laptop.performTouchInput { swipe(center, center + delta, 400) }
         composeRule.waitUntil(8000) { connected(0) && connected(2) && !connected(1) }
-        awaitText("Rückgängig")
-        composeRule.onNodeWithText("Rückgängig").performClick()
+        composeRule.onNodeWithText("Connection confirmed").assertDoesNotExist()
+        laptop.performClick()
         composeRule.waitUntil(8000) { connected(0) && connected(1) && !connected(2) }
     }
 
@@ -78,13 +97,13 @@ class SettingTest : OpenSCQ30RootTestBase() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3968"), openCategories = false)
         awaitText("Multipoint")
         composeRule.onNodeWithText("Multipoint").performClick()
-        composeRule.onNodeWithContentDescription("Laptop trennen").performClick()
+        composeRule.onNodeWithContentDescription("Disconnect Laptop").performClick()
         composeRule.waitUntil(5000) {
             composeRule.onAllNodes(
-                androidx.compose.ui.test.hasContentDescription("Laptop verbinden"),
+                androidx.compose.ui.test.hasContentDescription("Connect Laptop"),
             ).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithContentDescription("Tablet verbinden").performClick()
+        composeRule.onNodeWithContentDescription("Connect Tablet").performClick()
         composeRule.waitUntil(5000) {
             composeRule.onAllNodes(hasTestTag("source-2") and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }

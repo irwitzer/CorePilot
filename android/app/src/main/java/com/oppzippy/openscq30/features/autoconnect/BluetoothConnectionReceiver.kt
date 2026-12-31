@@ -23,7 +23,7 @@ class BluetoothConnectionReceiver(
     }
 
     override fun onReceive(context: Context?, intent: Intent?) {
-        if (!preferences.autoConnect) {
+        if (!preferences.backgroundAutoConnect) {
             Log.w(
                 TAG,
                 "Got device connected event, but auto connect is disabled. This service should not be running.",
@@ -42,11 +42,19 @@ class BluetoothConnectionReceiver(
             )
             if (device != null) {
                 coroutineScope.launch {
-                    if (isPaired(context, device.address)) {
+                    if (isPaired(context, device.address) && !DeviceService.isRunning.value &&
+                        preferences.backgroundAutoConnect
+                    ) {
                         Log.d(TAG, "automatic connection requested")
                         val serviceIntent = Intent(context, DeviceService::class.java)
                         serviceIntent.putExtra(DeviceService.INTENT_EXTRA_MAC_ADDRESS, device.address)
-                        context.startForegroundService(serviceIntent)
+                        try {
+                            context.startForegroundService(serviceIntent)
+                        } catch (_: IllegalStateException) {
+                            Log.i(TAG, "Waiting for foreground to resume")
+                        } catch (_: SecurityException) {
+                            Log.i(TAG, "Background connection unavailable")
+                        }
                     }
                 }
             }

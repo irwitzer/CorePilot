@@ -7,12 +7,14 @@ import android.content.ClipboardManager
 import android.text.format.DateFormat
 import android.util.Log
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -69,6 +71,7 @@ import com.oppzippy.openscq30.ui.devicesettings.screens.categoryoverrides.catego
 import com.oppzippy.openscq30.ui.dim
 import com.oppzippy.openscq30.ui.mint
 import com.oppzippy.openscq30.ui.tint
+import com.oppzippy.openscq30.ui.tr
 import com.oppzippy.openscq30.ui.utils.LabeledSwitch
 import com.oppzippy.openscq30.ui.utils.ModifiableSelect
 import com.oppzippy.openscq30.ui.utils.MultiSelect
@@ -101,10 +104,15 @@ private fun FallbackSettingCategoryScreen(
     settings: List<Pair<String, Setting>>,
     setSettings: (List<Pair<String, Value>>) -> Unit,
 ) {
+    var side by remember { mutableStateOf(0) }
+    val values = settings.toMap()
+    val both = settings.any { (id, setting) ->
+        id.startsWith("left") && setting is Setting.OptionalSelectSetting &&
+            values[id.replaceFirst("left", "right")] is Setting.OptionalSelectSetting
+    }
     fun setSetting(settingId: String, value: Value) {
         setSettings(listOf(Pair(settingId, value)))
     }
-    var side by remember { mutableStateOf(0) }
     val sided = category == "buttonConfiguration" && settings.any { it.first.startsWith("left") } &&
         settings.any { it.first.startsWith("right") }
     Column(
@@ -118,16 +126,42 @@ private fun FallbackSettingCategoryScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Glyph("tap", blue, 28)
-                    Text("Gesten & Aktionen", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text(tr("Gesten & Aktionen", "Gestures & actions"), fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 }
                 if (sided) {
-                    Strip(listOf("Links", "Rechts"), side, listOf("tap", "tap")) { side = it }
+                    Strip(
+                        if (both) {
+                            listOf(
+                                tr("Links", "Left"),
+                                tr("Rechts", "Right"),
+                                tr("Beide", "Both"),
+                            )
+                        } else {
+                            listOf(tr("Links", "Left"), tr("Rechts", "Right"))
+                        },
+                        side,
+                    ) {
+                        side =
+                            it
+                    }
+                    if (side ==
+                        2
+                    ) {
+                        Text(
+                            tr(
+                                "Eine Auswahl gilt für beide Hörer. Andere Gesten bleiben unverändert.",
+                                "Your selection applies to both earbuds. Other gestures stay unchanged.",
+                            ),
+                            color = dim,
+                            fontSize = 13.sp,
+                        )
+                    }
                 } else {
-                    Text("Wähle für jede Geste eine Aktion aus.", color = dim)
+                    Text(tr("Wähle für jede Geste eine Aktion aus.", "Choose an action for each gesture."), color = dim)
                 }
             }
         }
-        val values = settings.toMap()
+
         val charging = mapOf(
             "batteryLevelLeft" to "isChargingLeft",
             "batteryLevelRight" to "isChargingRight",
@@ -147,15 +181,98 @@ private fun FallbackSettingCategoryScreen(
             }
         }.forEach { (settingId, setting) ->
             if (settingId in merged) return@forEach
-            if (sided && settingId.startsWith(if (side == 0) "right" else "left")) return@forEach
+            if (category == "miscellaneous" && settingId == "surroundSound") return@forEach
+            if (sided && settingId.startsWith(if (side == 1) "left" else "right")) return@forEach
+            if (category == "buttonConfiguration" && settingId.endsWith("ModeInCycle") &&
+                setting is Setting.ToggleSetting
+            ) {
+                return@forEach
+            }
+            if (sided && settingId.startsWith(if (side == 1) "right" else "left") &&
+                setting is Setting.OptionalSelectSetting
+            ) {
+                val pairId = settingId.replaceFirst("left", "right")
+                val pair = values[pairId] as? Setting.OptionalSelectSetting
+                if (side == 2 && pair == null) return@forEach
+                key(settingId, side) {
+                    val options = setting.setting.options.indices.filter {
+                        side != 2 ||
+                            setting.setting.options[it] in pair!!.setting.options
+                    }
+                    val name = when (settingId.removePrefix("left").removePrefix("right")) {
+                        "SinglePress" -> tr("Einmal drücken", "Single press")
+                        "DoublePress" -> tr("Zweimal drücken", "Double press")
+                        "TriplePress" -> tr("Dreimal drücken", "Triple press")
+                        "LongPress" -> tr("Gedrückt halten", "Long press")
+                        else -> translateSettingId(settingId)
+                    }
+                    val mixed = side == 2 && pair?.value != setting.value
+                    val index = setting.setting.options.indexOf(setting.value)
+                    var open by remember { mutableStateOf(false) }
+                    Block {
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                open = true
+                            },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(name, color = dim, fontSize = 13.sp)
+                                Text(
+                                    if (mixed) {
+                                        tr("Unterschiedlich", "Mixed")
+                                    } else {
+                                        setting.setting.localizedOptions.getOrNull(index)
+                                            ?: tr("Keine Aktion", "No action")
+                                    },
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 16.sp,
+                                )
+                            }
+                            Glyph("down", blue, 18)
+                        }
+                    }
+                    if (open) {
+                        AlertDialog(
+                            onDismissRequest = { open = false },
+                            title = { Text(name) },
+                            confirmButton = {},
+                            text = {
+                                Column(Modifier.verticalScroll(rememberScrollState())) {
+                                    (listOf(-1) + options).forEach { i ->
+                                        val action = setting.setting.options.getOrNull(i)
+                                        val selected = !mixed && action == setting.value
+                                        Text(
+                                            (if (selected) "✓  " else "") +
+                                                (
+                                                    setting.setting.localizedOptions.getOrNull(i)
+                                                        ?: tr("Keine Aktion", "No action")
+                                                    ),
+                                            Modifier.fillMaxWidth().clickable {
+                                                val changes =
+                                                    mutableListOf<Pair<String, Value>>(settingId to action.toValue())
+                                                if (side == 2) changes.add(pairId to action.toValue())
+                                                setSettings(changes)
+                                                open = false
+                                            }.padding(vertical = 14.dp),
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                        )
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
+                return@forEach
+            }
             androidx.compose.runtime.key(settingId) {
                 Block {
                     val name = if (sided) {
                         when (settingId.removePrefix("left").removePrefix("right")) {
-                            "SinglePress" -> "Einmal drücken"
-                            "DoublePress" -> "Zweimal drücken"
-                            "TriplePress" -> "Dreimal drücken"
-                            "LongPress" -> "Gedrückt halten"
+                            "SinglePress" -> tr("Einmal drücken", "Single press")
+                            "DoublePress" -> tr("Zweimal drücken", "Double press")
+                            "TriplePress" -> tr("Dreimal drücken", "Triple press")
+                            "LongPress" -> tr("Gedrückt halten", "Long press")
                             else -> translateSettingId(settingId)
                         }
                     } else {
@@ -186,9 +303,9 @@ private fun FallbackSettingCategoryScreen(
                             if (settingId.contains("batteryLevel", true) && percent != null) {
                                 val ratio = percent / 100f
                                 val label = when (settingId) {
-                                    "batteryLevelLeft" -> "Links"
-                                    "batteryLevelRight" -> "Rechts"
-                                    "caseBatteryLevel" -> "Ladecase"
+                                    "batteryLevelLeft" -> tr("Links", "Left")
+                                    "batteryLevelRight" -> tr("Rechts", "Right")
+                                    "caseBatteryLevel" -> tr("Ladecase", "Charging case")
                                     else -> name
                                 }
                                 Row(
@@ -226,7 +343,7 @@ private fun FallbackSettingCategoryScreen(
                         is Setting.SelectSetting -> if (settingId == "autoPowerOff" &&
                             setting.setting.options.size in 2..5
                         ) {
-                            Text("Automatisch ausschalten", fontWeight = FontWeight.Bold)
+                            Text(tr("Automatisch ausschalten", "Power off timer"), fontWeight = FontWeight.Bold)
                             val options = setting.setting.options
                             val labels = setting.setting.localizedOptions
                             val selected = options.indexOf(setting.value)
@@ -295,6 +412,43 @@ private fun FallbackSettingCategoryScreen(
                             time = setting.getLocalTime(),
                             onChange = { setSetting(settingId, (it.hour * 60 + it.minute).toValue()) },
                         )
+                    }
+                }
+            }
+        }
+        if (category == "buttonConfiguration") {
+            val modes = listOf(
+                "normalModeInCycle" to "Normal",
+                "transparencyModeInCycle" to tr("Transparenz", "Transparency"),
+                "noiseCancelingModeInCycle" to "ANC",
+            ).filter { values[it.first] is Setting.ToggleSetting }
+            if (modes.isNotEmpty()) {
+                Block {
+                    Text(tr("Moduswechsel", "Cycle through modes"), fontWeight = FontWeight.Bold)
+                    Text(
+                        tr(
+                            "Welche Modi soll die Taste beim Durchschalten verwenden? Wähle mindestens zwei.",
+                            "Which modes should the button cycle through? Select at least two.",
+                        ),
+                        color = dim,
+                        fontSize = 13.sp,
+                    )
+                    val count = modes.count { (values[it.first] as Setting.ToggleSetting).value }
+                    modes.forEach { (id, title) ->
+                        val checked = (values[id] as Setting.ToggleSetting).value
+                        val enabled = !checked || count > 2
+                        Row(
+                            Modifier.fillMaxWidth().clickable(enabled) { setSetting(id, (!checked).toValue()) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(title, Modifier.weight(1f))
+                            androidx.compose.material3.Checkbox(
+                                checked,
+                                null,
+                                enabled = enabled,
+                                modifier = Modifier.padding(12.dp),
+                            )
+                        }
                     }
                 }
             }

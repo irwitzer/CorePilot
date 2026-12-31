@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 class DeviceSettingsManager(
     session: OpenScq30Session,
@@ -103,7 +104,8 @@ class DeviceSettingsManager(
     }
 
     internal fun switchTo(target: String, keep: String, previous: String?, recover: Boolean) {
-        val request = Switch(target, keep, previous)
+        val fallback = failed.value?.takeIf { it.keep == keep && it.target == target }?.previous
+        val request = Switch(target, keep, previous ?: fallback)
         if (!currentSwitch.compareAndSet(null, request)) return
         val changes = getSettingsInCategoryFlow("dualConnections").map { items ->
             val list = items.toMap()
@@ -118,7 +120,7 @@ class DeviceSettingsManager(
             val result = switchPeers(changes, keep, target, previous, recover, { event ->
                 deviceManager.trace.mark(event)
                 if (event == Event.RESTORING) currentSwitch.value = request.copy(restoring = true)
-            }) { desired ->
+            }, retryFallback = fallback) { desired ->
                 deviceManager.trace.mark(Event.SETTINGS_REQUESTED)
                 device.setSettingValues(listOf(SettingIdValuePair("dualConnectionsDevices", desired.toValue())))
                 deviceManager.trace.mark(Event.SETTINGS_SENT)
@@ -193,6 +195,7 @@ class DeviceSettingsManager(
     }
 
     fun activateQuickPreset(name: String) {
+        if (quickPresetsFlow.value.none { it.name == name && canActivate(it) }) return
         coroutineScope.launch {
             try {
                 quickPresetHandler.activate(device, name)
@@ -228,11 +231,33 @@ class DeviceSettingsManager(
         }
     }
 
+    private val editLock = kotlinx.coroutines.sync.Mutex()
     fun toggleQuickPresetSetting(name: String, settingId: String, enabled: Boolean) {
         coroutineScope.launch {
-            quickPresetHandler.toggleField(device, name, settingId, enabled)
-            // TODO either modify in place instead of re-fetching all presets, or fetch only the modified preset
-            refreshQuickPresets()
+            editLock.withLock {
+                val preset = quickPresetsFlow.value.find { it.name == name } ?: return@withLock
+                if (enabled && settingId !in eligibleFields(preset)) return@withLock
+                try {
+                    quickPresetHandler.toggleField(device, name, settingId, enabled)
+                    if (!enabled) {
+                        val updated = preset.copy(
+                            fields = preset.fields.map {
+                                if (it.settingId == settingId) it.copy(isEnabled = false) else it
+                            },
+                        )
+                        val allowed = eligibleFields(updated)
+                        for (field in updated.fields.filter {
+                            it.isEnabled && it.settingId !in allowed &&
+                                it.settingId in eligibleFields(preset)
+                        }) {
+                            quickPresetHandler.toggleField(device, name, field.settingId, false)
+                        }
+                    }
+                } catch (ex: OpenScq30Exception) {
+                    toastHandler.add(R.string.error_saving_quick_preset, Toast.LENGTH_SHORT)
+                }
+                refreshQuickPresets()
+            }
         }
     }
 

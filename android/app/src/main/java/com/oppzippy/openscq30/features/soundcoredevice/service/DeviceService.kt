@@ -77,6 +77,8 @@ class DeviceService : LifecycleService() {
         const val INTENT_EXTRA_SETTING_ID = "com.oppzippy.openscq30.settingId"
         const val INTENT_EXTRA_SETTING_VALUE = "com.oppzippy.openscq30.settingValue"
 
+        private val failure = MutableStateFlow<String?>(null)
+        val lastFailure = failure.asStateFlow()
         private val _isRunning = MutableStateFlow(false)
         val isRunning = _isRunning.asStateFlow()
     }
@@ -134,7 +136,13 @@ class DeviceService : LifecycleService() {
                                 val device = it.deviceManager.device
                                 session.quickPresetHandler().use { quickPresetHandler ->
                                     try {
-                                        quickPresetHandler.activate(device, presetName)
+                                        val preset = quickPresetHandler.quickPresets(device).find {
+                                            it.name ==
+                                                presetName
+                                        }
+                                        if (preset != null && com.oppzippy.openscq30.ui.canActivate(preset)) {
+                                            quickPresetHandler.activate(device, presetName)
+                                        }
                                     } catch (ex: OpenScq30Exception) {
                                         Log.e(TAG, "error activating quick preset", ex)
                                     }
@@ -273,6 +281,7 @@ class DeviceService : LifecycleService() {
     private fun connect(address: String) {
         val previous = request
         previous?.cancel()
+        failure.value = null
         requestedAddress = address
         connectionStatusFlow.value = ConnectionStatus.Connecting(address)
         releaseDevice()
@@ -301,6 +310,7 @@ class DeviceService : LifecycleService() {
             } catch (_: OpenScq30Exception) {
                 ensureActive()
                 trace.mark(Event.FAILED)
+                failure.value = address
                 Toast.makeText(applicationContext, R.string.error_connecting, Toast.LENGTH_SHORT).show()
                 requestedAddress = null
                 connectionStatusFlow.value = ConnectionStatus.Disconnected

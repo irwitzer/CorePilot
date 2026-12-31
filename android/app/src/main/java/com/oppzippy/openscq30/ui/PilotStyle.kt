@@ -59,7 +59,9 @@ private val glyphs = mapOf(
     "tv" to "M2 5h20v13H2ZM7 18l-2 3m12-3 2 3",
     "phones" to "M3 13v-2a9 9 0 0 1 18 0v2M3 13h4v8H5a2 2 0 0 1-2-2Zm18 0h-4v8h2a2 2 0 0 0 2-2Z",
     "speaker" to "M5 3h14v18H5zM16 14a4 4 0 1 0-8 0 4 4 0 1 0 8 0M11 7h2",
-    "pin" to "M9 4h6l-1 7 3 3v1H7v-1l3-3zM12 15v6M7 4h10",
+    "pin" to "M14 3l7 7M15 4l-6 5-4 1 9 9 1-4 5-6M9.5 14.5 3 21",
+    "unlink" to "M3 3l18 18M9 6l1-1a6 6 0 0 1 9 8M15 18l-1 1a6 6 0 0 1-9-8",
+    "up" to "m6 15 6-6 6 6",
     "down" to "m6 9 6 6 6-6",
     "next" to "m9 6 6 6-6 6",
     "back" to "m15 6-6 6 6 6",
@@ -234,11 +236,19 @@ internal fun Strip(labels: List<String>, selected: Int, icons: List<String> = em
     }
 }
 
-internal enum class PilotTab(val title: String, val icon: String) {
-    Home("Übersicht", "home"),
-    Sound("Klang", "sound"),
-    Devices("Geräte", "devices"),
-    More("Mehr", "list"),
+internal enum class PilotTab(val icon: String) {
+    Home("home"),
+    Sound("sound"),
+    Devices("devices"),
+    More("list"),
+    ;
+
+    val title: String get() = when (this) {
+        Home -> tr("Übersicht", "Overview")
+        Sound -> tr("Klang", "Sound")
+        Devices -> tr("Geräte", "Devices")
+        More -> tr("Mehr", "More")
+    }
 }
 internal val startTabs = PilotTab.entries.take(3)
 internal fun startTab(value: String?) = startTabs.find { it.name == value } ?: PilotTab.Home

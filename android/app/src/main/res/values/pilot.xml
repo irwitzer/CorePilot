@@ -1,3 +1,5 @@
 <resources>
     <color name="pilot_turquoise">#31E6D0</color>
+    <string name="pilot_copied">Log copied</string>
+    <string name="pilot_copy_failed">Copy failed</string>
 </resources>

@@ -30,7 +30,7 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
         }
 
         val builder = Notification.Builder(context, DeviceService.NOTIFICATION_CHANNEL_ID).setOngoing(true)
-            .setOnlyAlertOnce(true).setSmallIcon(R.drawable.openscq30_logo_foreground).setContentTitle(
+            .setOnlyAlertOnce(true).setSmallIcon(R.drawable.pilot_owl_small).setContentTitle(
                 when (status) {
                     is ConnectionStatus.AwaitingConnection -> context.getString(R.string.awaiting_connection)
 

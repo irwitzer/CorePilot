@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +39,7 @@ import androidx.core.content.edit
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.oppzippy.openscq30.features.preferences.prefersDarkTheme
 import com.oppzippy.openscq30.features.soundcoredevice.service.ConnectionStatus
+import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
 import com.oppzippy.openscq30.lib.wrapper.PairedDevice
 import com.oppzippy.openscq30.ui.deviceselection.DeviceSelectionScreen
 import com.oppzippy.openscq30.ui.deviceselection.DeviceSelectionViewModel
@@ -80,14 +77,39 @@ internal fun PilotRoot(
     var hadConnection by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current!!
-    val snack = remember { SnackbarHostState() }
 
+    val links = audioLinks()
+    val automatic by settings.autoConnect.collectAsState()
+    var attempted by rememberSaveable { mutableStateOf<String?>(null) }
+    val resumed by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val failedAddress by DeviceService.lastFailure.collectAsState()
+    LaunchedEffect(links, paired, automatic, resumed) {
+        if (!automatic) {
+            attempted = null
+            return@LaunchedEffect
+        }
+        if (links == null || resumed != androidx.lifecycle.Lifecycle.State.RESUMED) return@LaunchedEffect
+        if (attempted !in links) attempted = null
+        val candidates = paired.orEmpty().filter { !it.isDemo && it.macAddress.uppercase() in links }
+        val target = candidates.singleOrNull() ?: candidates.find { it.macAddress == prefs.getString("last", null) }
+        if (target != null && target.macAddress.uppercase() != attempted &&
+            root.connectionStatusFlow.value == ConnectionStatus.Disconnected &&
+            !DeviceService.isRunning.value
+        ) {
+            attempted = target.macAddress.uppercase()
+            root.selectDevice(target.macAddress)
+        }
+    }
     fun choose(device: PairedDevice) {
-        if (!device.isDemo) prefs.edit { putString("last", device.macAddress) }
+        if (!device.isDemo) {
+            attempted = device.macAddress.uppercase()
+            prefs.edit { putString("last", device.macAddress) }
+        }
         if (tab != PilotTab.Sound) tab = PilotTab.Home
         if (device.macAddress != current?.address) root.selectDevice(device.macAddress)
     }
     fun disconnect() {
+        attempted = current?.address?.uppercase()
         root.stopDeviceService()
     }
     LaunchedEffect(Unit) { selection.refreshPairedDevices() }
@@ -103,33 +125,8 @@ internal fun PilotRoot(
         session.switching.collect { done ->
             if (done?.result == null) return@collect
             session.clearSwitch(done)
-            launch {
-                val success = done.result == true
-                snack.currentSnackbarData?.dismiss()
-                val notify = prefs.getBoolean(if (success) "success" else "tones", !success)
-                if (notify) launch { playHint(activity.applicationContext, session.address, success) }
-                if (success) {
-                    val result = snack.showSnackbar(
-                        "Verbindung bestätigt",
-                        if (done.previous != null) {
-                            "Rückgängig"
-                        } else {
-                            null
-                        },
-                        duration = SnackbarDuration.Short,
-                    )
-                    if (result == SnackbarResult.ActionPerformed && done.previous != null) {
-                        session.switchTo(done.previous, done.keep, done.target, prefs.getBoolean("recover", true))
-                    }
-                } else {
-                    snack.showSnackbar(
-                        if (done.restored) {
-                            "Wechsel fehlgeschlagen · Voriges Gerät verbunden"
-                        } else {
-                            "Wechsel nicht bestätigt"
-                        },
-                    )
-                }
+            if (done.result == false && prefs.getBoolean("tones", true)) {
+                launch { playHint(activity.applicationContext, session.address, false) }
             }
         }
     }
@@ -147,9 +144,13 @@ internal fun PilotRoot(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = { detail = null }) {
                                     Glyph("back")
-                                    Text("Zurück")
+                                    Text(tr("Zurück", "Back"))
                                 }
-                                Text("App-Einstellungen", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    tr("App-Einstellungen", "App settings"),
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
                             }
                             Settings()
                         }
@@ -175,14 +176,18 @@ internal fun PilotRoot(
                             Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Text("Mehr", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                            Text(tr("Mehr", "More"), fontSize = 28.sp, fontWeight = FontWeight.Bold)
                             Block {
-                                Text("Startansicht", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Text(tr("Startansicht", "Start screen"), fontWeight = FontWeight.Bold, fontSize = 18.sp)
                                 Strip(startTabs.map { it.title }, startTabs.indexOf(start)) { n ->
                                     start = startTabs[n]
                                     prefs.edit { putString("start", start.name) }
                                 }
-                                Text("Gilt ab dem nächsten App-Start.", fontSize = 13.sp, color = dim)
+                                Text(
+                                    tr("Gilt ab dem nächsten App-Start.", "Applies the next time you open the app."),
+                                    fontSize = 13.sp,
+                                    color = dim,
+                                )
                             }
                             if (current != null) {
                                 val categories by current.categoryIdsFlow.collectAsState(emptyList())
@@ -198,40 +203,74 @@ internal fun PilotRoot(
                                     if ("miscellaneous" in
                                         categories
                                     ) {
-                                        ActionRow("power", "Energie & Verhalten") { detail = "miscellaneous" }
+                                        ActionRow("power", tr("Energie & Verhalten", "Power & behavior")) {
+                                            detail =
+                                                "miscellaneous"
+                                        }
                                     }
                                     if ("buttonConfiguration" in
                                         categories
                                     ) {
-                                        ActionRow("tap", "Tastenbelegung") { detail = "buttonConfiguration" }
-                                    }
-                                    ActionRow("star", "Schnellprofile") { detail = "profiles" }
-                                    ActionRow("bell", "Benachrichtigung") { detail = "notification" }
-                                    if ("equalizerImportExport" in
-                                        categories
-                                    ) {
-                                        ActionRow("transfer", "Equalizer-Profile") {
+                                        ActionRow("tap", tr("Tastenbelegung", "Button controls")) {
                                             detail =
-                                                "equalizerImportExport"
+                                                "buttonConfiguration"
                                         }
                                     }
-                                    ActionRow("list", "Gerätefunktionen") { detail = "all" }
+                                    ActionRow("star", tr("Schnellprofile", "Quick presets")) { detail = "profiles" }
+                                    ActionRow("bell", tr("Benachrichtigung", "Notification")) {
+                                        detail = "notification"
+                                    }
+                                    categories.filterNot {
+                                        it in setOf(
+                                            "dualConnections",
+                                            "miscellaneous",
+                                            "buttonConfiguration",
+                                            "equalizerImportExport",
+                                            "equalizer",
+                                            "soundModes",
+                                        )
+                                    }.distinct().forEach { id ->
+                                        val label = if (id ==
+                                            "deviceInformation"
+                                        ) {
+                                            tr("Akku & Gerät", "Battery & device")
+                                        } else {
+                                            com.oppzippy.openscq30.lib.bindings.translateCategoryId(id)
+                                        }
+                                        ActionRow("info", label) { detail = id }
+                                    }
                                 }
                             }
                             Block {
-                                PilotToggle("Dunkles Design", dark) {
+                                LanguagePicker()
+                                var rings by remember { mutableStateOf(prefs.getBoolean("rings", true)) }
+                                Text(tr("Hintergrund", "Background"), fontWeight = FontWeight.Bold)
+                                Strip(listOf(tr("Lichtringe", "Halo"), tr("Welle", "Wave")), if (rings) 0 else 1) {
+                                    rings = it == 0
+                                    prefs.edit { putBoolean("rings", rings) }
+                                }
+                                PilotToggle(tr("Dunkles Design", "Dark mode"), dark) {
                                     settings.setTheme(if (it) ThemeType.Dark else ThemeType.Light)
                                 }
-                                PilotToggle("Violetter Akzent", violet) {
+                                PilotToggle(tr("Violetter Akzent", "Violet accent"), violet) {
                                     violet = it
                                     prefs.edit { putBoolean("violet", it) }
                                 }
-                                ActionRow("gear", "App-Einstellungen") { detail = "app" }
+                                ActionRow("gear", tr("App-Einstellungen", "App settings")) { detail = "app" }
                             }
                             if (current != null) {
                                 TextButton(onClick = ::disconnect) {
                                     val demo = paired.orEmpty().any { it.isDemo && it.macAddress == current.address }
-                                    Text(if (demo) "Demo beenden" else "Steuerverbindung trennen")
+                                    Text(
+                                        if (demo) {
+                                            tr(
+                                                "Demo beenden",
+                                                "Exit demo",
+                                            )
+                                        } else {
+                                            tr("Steuerverbindung trennen", "Disconnect controls")
+                                        },
+                                    )
                                 }
                             }
                         }
@@ -243,22 +282,15 @@ internal fun PilotRoot(
                                 PilotSound(current) { detail = it }
                             } else {
                                 Dashboard(
-                                    current,
-                                    paired.orEmpty().any {
+                                    manager = current,
+                                    demo = paired.orEmpty().any {
                                         it.macAddress == current.address && it.isDemo
                                     },
+                                    audioLinked = links?.contains(current.address.uppercase()),
                                     showPeers = openPeers,
                                     onPeersOpened = { openPeers = false },
                                     onDevices = { tab = PilotTab.Devices },
-                                    onOpen = {
-                                        if (it ==
-                                            "sound"
-                                        ) {
-                                            tab = PilotTab.Sound
-                                        } else {
-                                            detail = it
-                                        }
-                                    },
+                                    onOpen = { detail = it },
                                     disconnect = ::disconnect,
                                 )
                             }
@@ -266,6 +298,8 @@ internal fun PilotRoot(
 
                         else -> DisconnectedHome(
                             devices = paired,
+                            audio = links.orEmpty(),
+                            failed = failedAddress,
                             sound = tab == PilotTab.Sound,
                             connect = ::choose,
                             add = {
@@ -290,7 +324,6 @@ internal fun PilotRoot(
                             },
                         )
                     }
-                    SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
                 }
                 TabBar(tab) {
                     adding = false
@@ -311,7 +344,7 @@ internal fun PilotToggle(label: String, enabled: Boolean, onChange: (Boolean) ->
 }
 
 @Composable
-private fun DeviceDetails(
+internal fun DeviceDetails(
     manager: DeviceSettingsManager,
     status: ConnectionStatus.Connected,
     page: String,

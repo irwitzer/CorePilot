@@ -21,6 +21,7 @@ import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.wrapper.ConnectionDescriptor
 import com.oppzippy.openscq30.ui.deviceselection.components.AddDeviceCard
+import com.oppzippy.openscq30.ui.tr
 import com.oppzippy.openscq30.ui.utils.LabeledSwitch
 import com.oppzippy.openscq30.ui.utils.Loading
 
@@ -69,7 +70,12 @@ fun SelectDeviceForPairingScreen(
                 if (devices != null) {
                     if (devices.isEmpty()) {
                         item {
-                            Text("Keine passenden Geräte. Prüfe die Bluetooth-Kopplung in Android.")
+                            Text(
+                                tr(
+                                    "Keine passenden Geräte. Prüfe die Bluetooth-Kopplung in Android.",
+                                    "No matching devices. Check Bluetooth pairing in Android.",
+                                ),
+                            )
                         }
                     }
                     items(devices.sortedByDescending { it.macAddress in connected }) { descriptor ->

@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -85,7 +86,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val deviceIcons = listOf("phone", "laptop", "tablet", "pc", "tv", "music", "speaker")
-private val iconLabels = listOf("Handy", "Laptop", "Tablet", "PC", "TV", "Musik", "Box")
+private val iconLabels get() = listOf(
+    tr("Handy", "Phone"),
+    "Laptop",
+    "Tablet",
+    "PC",
+    "TV",
+    tr("Musik", "Music"),
+    tr("Box", "Speaker"),
+)
 
 private class DragTargets {
     val bounds = mutableMapOf<String, Rect>()
@@ -118,6 +127,7 @@ private class DragTargets {
 
 @Composable
 internal fun Dashboard(
+    audioLinked: Boolean?,
     manager: DeviceSettingsManager,
     demo: Boolean,
     showPeers: Boolean,
@@ -140,8 +150,9 @@ internal fun Dashboard(
     val waiting = switching?.result == null && switching != null
     var revision by remember { mutableIntStateOf(0) }
     var fixed by remember { mutableStateOf(prefs.getString("pin-$address", null)) }
-    val pin = fixed?.takeIf { it in active } ?: active.singleOrNull() ?: if (demo) active.firstOrNull() else null
-    val second = active.firstOrNull { it != pin }
+    val pin = fixed?.takeIf { it in active } ?: if (demo && fixed == null) active.firstOrNull() else null
+    val keep = pin ?: active.singleOrNull()
+    val second = active.firstOrNull { it != keep }
     val drag = remember(ids) { DragTargets() }
     val scope = rememberCoroutineScope()
     val progress = remember { Animatable(1f) }
@@ -162,14 +173,15 @@ internal fun Dashboard(
         val raw = peers?.setting?.localizedOptions?.getOrNull(ids.indexOf(id)).orEmpty()
         val name = if (demo) {
             when (raw) {
-                "Phone" -> "Handy"
+                "Phone" -> tr("Handy", "Phone")
                 "Computer" -> "Laptop"
                 else -> raw
             }
         } else {
             raw
         }
-        return prefs.getString("name-$address-$id", null) ?: name.ifBlank { "Gerät " + (ids.indexOf(id) + 1) }
+        return prefs.getString("name-$address-$id", null)
+            ?: name.ifBlank { tr("Gerät ", "Device ") + (ids.indexOf(id) + 1) }
     }
     fun symbol(id: String): String {
         val name = source(id).lowercase()
@@ -185,18 +197,14 @@ internal fun Dashboard(
     }
     fun route(id: String) {
         if (waiting || flight != null || !enabled) return
-        if (id in active || pin == null) {
+        if (id in active || keep == null) {
             panel = "peers"
             return
         }
         if (id !in ids) return
         panel = ""
         flight = id
-        if (fixed == null && second == null) {
-            fixed = pin
-            prefs.edit { putString("pin-$address", pin) }
-        }
-        manager.switchTo(id, pin, second, prefs.getBoolean("recover", true))
+        manager.switchTo(id, keep, second, prefs.getBoolean("recover", true))
         val from = second?.let { drag.bounds[it]?.center }
         val endPoint = drag.bounds[id]?.center
         scope.launch {
@@ -211,11 +219,23 @@ internal fun Dashboard(
             flight = null
         }
     }
-    val ordered = remember(ids, pin, address) {
-        orderedPeers(prefs.getString("order-$address", null).orEmpty().split(","), ids, pin)
+    var savedOrder by remember(address) {
+        mutableStateOf(prefs.getString("order-$address", null).orEmpty().split(",").filter(String::isNotEmpty))
+    }
+    val ordered = remember(ids, pin, savedOrder) { orderedPeers(savedOrder, ids, pin) }
+    var arranging by remember { mutableStateOf(false) }
+    fun move(id: String, delta: Int) {
+        val reordered = movePeer(ordered, pin, id, delta)
+        savedOrder = reordered + (savedOrder - reordered.toSet())
+        prefs.edit { putString("order-$address", savedOrder.joinToString(",")) }
     }
     LaunchedEffect(ordered) {
-        if (ordered.isNotEmpty()) prefs.edit { putString("order-$address", ordered.joinToString(",")) }
+        // Partial reports during a handoff must not erase the user's ordering.
+        val additions = ordered - savedOrder.toSet()
+        if (additions.isNotEmpty()) {
+            savedOrder += additions
+            prefs.edit { putString("order-$address", savedOrder.joinToString(",")) }
+        }
         drag.bounds.keys.retainAll(ordered.toSet())
     }
     val failure by manager.lastFailure.collectAsState()
@@ -262,17 +282,22 @@ internal fun Dashboard(
                             Glyph("down", dim)
                         }
                         Text(
-                            "●  " + (if (demo) "Demo · " else "") + "Verbunden" +
-                                (
-                                    if (enabled &&
-                                        pin != null
-                                    ) {
-                                        " · " + source(pin)
-                                    } else {
-                                        ""
-                                    }
-                                    ),
-                            color = mint,
+                            when {
+                                demo -> "●  Demo"
+
+                                audioLinked == true -> tr(
+                                    "●  Audio und Steuerung verbunden",
+                                    "●  Audio and controls connected",
+                                )
+
+                                audioLinked == false -> tr(
+                                    "Nur Steuerung · Kein Audio vom Handy",
+                                    "Controls only · No phone audio",
+                                )
+
+                                else -> tr("Steuerung verbunden", "Controls connected")
+                            },
+                            color = if (!demo && audioLinked == false) blue else mint,
                             fontSize = 13.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -284,25 +309,66 @@ internal fun Dashboard(
                         },
                         modifier = Modifier.background(paper.copy(alpha = .74f), CircleShape).semantics {
                             contentDescription =
-                                "Geräteeinstellungen"
+                                tr("Geräteeinstellungen", "Device settings")
                         },
                     ) { Glyph("gear") }
                 }
                 Box(Modifier.fillMaxWidth().height(153.dp), contentAlignment = Alignment.Center) {
+                    val rings = prefs.getBoolean("rings", true)
+                    val glow = blue
+                    val haloOpacity = if (dark) .32f else .92f
                     Canvas(Modifier.fillMaxSize()) {
                         val w = size.width
                         val h = size.height
-                        repeat(16) { i ->
-                            val f = i / 16f
-                            val line = Path().apply {
-                                moveTo(-80f, h * (.2f + .5f * f))
-                                cubicTo(w * .3f, h * (1.9f - f), w * .62f, h * (f - 1f), w + 80f, h * (.35f + .5f * f))
-                            }
-                            drawPath(
-                                line,
-                                Color.White.copy(alpha = if (dark) .2f else .68f),
-                                style = Stroke(1.dp.toPx()),
+                        if (rings) {
+                            val radius = h * 1.12f
+                            drawCircle(
+                                androidx.compose.ui.graphics.Brush.radialGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = if (dark) .13f else .86f),
+                                        glow.copy(alpha = .09f),
+                                        Color.Transparent,
+                                    ),
+                                    center,
+                                    radius,
+                                ),
+                                radius,
                             )
+                            rotate(-14f) {
+                                repeat(4) { i ->
+                                    val x = h * (.81f + .18f * i)
+                                    val y = h * (.26f + .095f * i)
+                                    drawOval(
+                                        Color.White.copy(alpha = haloOpacity / (1 + i * .42f)),
+                                        topLeft = center - Offset(x, y),
+                                        size = androidx.compose.ui.geometry.Size(
+                                            x * 2,
+                                            y * 2,
+                                        ),
+                                        style = Stroke((1.6f - i * .28f).dp.toPx()),
+                                    )
+                                }
+                            }
+                        } else {
+                            repeat(16) { i ->
+                                val f = i / 16f
+                                val line = Path().apply {
+                                    moveTo(-80f, h * (.2f + .5f * f))
+                                    cubicTo(
+                                        w * .3f,
+                                        h * (1.9f - f),
+                                        w * .62f,
+                                        h * (f - 1f),
+                                        w + 80f,
+                                        h * (.35f + .5f * f),
+                                    )
+                                }
+                                drawPath(
+                                    line,
+                                    Color.White.copy(alpha = if (dark) .2f else .68f),
+                                    style = Stroke(1.dp.toPx()),
+                                )
+                            }
                         }
                     }
                     val product = Modifier.fillMaxHeight().padding(
@@ -331,7 +397,7 @@ internal fun Dashboard(
                         "batteryLevelLeft" to "L",
                         "batteryLevelRight" to "R",
                         "caseBatteryLevel" to "Case",
-                        "batteryLevel" to "Akku",
+                        "batteryLevel" to tr("Akku", "Battery"),
                     ).forEach { (key, name) ->
                         val v = info[key] as? Setting.InformationSetting
                         val pct = batteryPercent(key, v?.value, demo && model == "SoundcoreA3968")
@@ -372,7 +438,7 @@ internal fun Dashboard(
             }
             if ("dualConnections" in categories) {
                 Block(Modifier.padding(horizontal = 15.dp)) {
-                    Heading("Multipoint", if (enabled) "${active.size} / 2" else "Aus") { panel = "peers" }
+                    Heading("Multipoint", if (enabled) "${active.size} / 2" else tr("Aus", "Off")) { panel = "peers" }
                     if (enabled && ids.isNotEmpty()) {
                         BoxWithConstraints(Modifier.fillMaxWidth()) {
                             val cell = maxWidth / ordered.size.coerceIn(1, 4)
@@ -400,7 +466,14 @@ internal fun Dashboard(
                                     }
                                         .then(if (live) drag.source(::route) else Modifier).combinedClickable(
                                             onClick = { route(id) },
-                                            onLongClickLabel = if (live) "Fixieren" else "Bearbeiten",
+                                            onLongClickLabel = if (live) {
+                                                tr(
+                                                    "Fixieren",
+                                                    "Pin",
+                                                )
+                                            } else {
+                                                tr("Bearbeiten", "Edit")
+                                            },
                                             onLongClick = { if (live) fix(id) else editing = id },
                                             role = Role.Button,
                                         ).padding(vertical = 5.dp),
@@ -475,7 +548,7 @@ internal fun Dashboard(
                                 }
                             }
                             Row(Modifier.fillMaxWidth()) {
-                                if (pin != null) SourceTile(pin)
+                                if (pin != null && pin in ids) SourceTile(pin)
                                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
                                     ordered.filterNot { it == pin }.forEach { id -> key(id) { SourceTile(id) } }
                                 }
@@ -493,24 +566,36 @@ internal fun Dashboard(
                             ) {
                                 Column(Modifier.weight(1f).padding(vertical = 9.dp)) {
                                     Text(
-                                        source(problem.target) + " · Wechsel nicht bestätigt",
+                                        source(problem.target) +
+                                            tr(" · Wechsel nicht bestätigt", " · Switch unconfirmed"),
                                         color = error,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                     )
                                     val old = problem.previous
                                     val note = when {
-                                        problem.target in active -> "Inzwischen verbunden"
-                                        old != null && old in active -> source(old) + " ist verbunden"
-                                        switching == null && active.size == 1 -> "Nur eine Verbindung aktiv"
-                                        else -> "Verbindungen prüfen"
+                                        problem.target in active -> tr("Inzwischen verbunden", "Now connected")
+
+                                        old != null && old in active -> source(old) +
+                                            tr(" ist verbunden", " is connected")
+
+                                        switching == null && active.size == 1 -> tr(
+                                            "Nur eine Verbindung aktiv",
+                                            "Only one connection active",
+                                        )
+
+                                        else -> tr("Verbindungen prüfen", "Check connections")
                                     }
                                     Text(note, fontSize = 12.sp, color = dim)
                                 }
-                                if (problem.target in ids && problem.target !in active && pin != null) {
-                                    PeerAction("reset", "Erneut versuchen", true) { route(problem.target) }
+                                if (problem.target in ids && problem.target !in active && keep != null) {
+                                    PeerAction("reset", tr("Erneut versuchen", "Try again"), true) {
+                                        route(problem.target)
+                                    }
                                 }
-                                PeerAction("close", "Hinweis schließen", true) { manager.dismissFailure() }
+                                PeerAction("close", tr("Hinweis schließen", "Dismiss"), true) {
+                                    manager.dismissFailure()
+                                }
                             }
                         }
                         Row(
@@ -521,10 +606,17 @@ internal fun Dashboard(
                             Glyph("move", dim, 16)
                             Text(
                                 when {
-                                    restoring && target != null -> "Zurück zu " + source(target) + " …"
-                                    target != null -> "Verbinde mit " + source(target) + " …"
-                                    pin == null -> "Hauptgerät auswählen"
-                                    else -> "Kopfhörer ziehen oder Ziel antippen"
+                                    restoring && target != null -> tr("Zurück zu ", "Returning to ") + source(target) +
+                                        " …"
+
+                                    target != null -> tr("Verbinde mit ", "Connecting to ") + source(target) + " …"
+
+                                    keep == null -> tr("Hauptgerät auswählen", "Select a device to pin")
+
+                                    else -> tr(
+                                        "Kopfhörer ziehen oder Ziel antippen",
+                                        "Drag the headphones or tap a device",
+                                    )
                                 },
                                 Modifier.clickable {
                                     panel =
@@ -537,37 +629,64 @@ internal fun Dashboard(
                     } else {
                         TextButton(onClick = {
                             panel = "peers"
-                        }) { Text(if (enabled) "Audioquellen anzeigen" else "Zweites Gerät aktivieren") }
+                        }) {
+                            Text(
+                                if (enabled) {
+                                    tr(
+                                        "Audioquellen anzeigen",
+                                        "Show audio sources",
+                                    )
+                                } else {
+                                    tr("Zweites Gerät aktivieren", "Connect a second device")
+                                },
+                            )
+                        }
                     }
                 }
             }
             if ("soundModes" in categories) ModeCard(manager) { onOpen("soundModes") }
             Column(Modifier.padding(horizontal = 17.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Schnellprofile", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { onOpen("profiles") }) { Text("Bearbeiten") }
+                    Text(
+                        tr("Schnellprofile", "Quick presets"),
+                        Modifier.weight(1f),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    TextButton(onClick = { onOpen("profiles") }) { Text(tr("Bearbeiten", "Edit")) }
                 }
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    profiles.forEach { p -> Chip(p.name, "star") { manager.activateQuickPreset(p.name) } }
+                    profiles.forEach { p ->
+                        Chip(p.name, if (canActivate(p)) "star" else "edit") {
+                            if (canActivate(p)) manager.activateQuickPreset(p.name) else onOpen("profiles")
+                        }
+                    }
                     if (profiles.isEmpty() && demo && model == "SoundcoreA3968") {
-                        listOf("Fokus", "Sport", "Abends").forEachIndexed { i, name ->
+                        listOf(tr("Fokus", "Focus"), "Sport", tr("Abends", "Evening")).forEachIndexed { i, name ->
                             Chip(name, listOf("focus", "run", "moon")[i]) { manager.demoPreset(i) }
                         }
                     }
-                    Chip(if (profiles.isEmpty() && !demo) "Profil erstellen" else "", "plus") { onOpen("profiles") }
+                    Chip(
+                        if (profiles.isEmpty() &&
+                            !demo
+                        ) {
+                            tr("Profil erstellen", "Create preset")
+                        } else {
+                            ""
+                        },
+                        "plus",
+                    ) { onOpen("profiles") }
                 }
             }
-            Block(Modifier.padding(horizontal = 15.dp)) {
-                if ("equalizer" in categories) ActionRow("tune", "Equalizer") { onOpen("sound") }
-                if ("buttonConfiguration" in categories) {
-                    ActionRow("tap", "Tastenbelegung") {
+            if ("buttonConfiguration" in categories) {
+                Block(Modifier.padding(horizontal = 15.dp)) {
+                    ActionRow("tap", tr("Tastenbelegung", "Button controls")) {
                         onOpen("buttonConfiguration")
                     }
                 }
-                ActionRow("list", "Gerätefunktionen") { onOpen("all") }
             }
         }
         path?.let { (start, end) ->
@@ -611,40 +730,53 @@ internal fun Dashboard(
             ) {
                 if (panel == "device") {
                     Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    ActionRow("edit", "Gerätename", title) { editing = "device" }
+                    ActionRow("edit", tr("Gerätename", "Device name"), title) { editing = "device" }
                     if ("deviceInformation" in
                         categories
                     ) {
-                        ActionRow("list", "Geräteinformationen") { onOpen("deviceInformation") }
+                        ActionRow("list", tr("Akku & Gerät", "Battery & device")) { onOpen("deviceInformation") }
                     }
                     if ("miscellaneous" in categories) {
-                        ActionRow("power", "Energie & Verhalten") {
+                        ActionRow("power", tr("Energie & Verhalten", "Power & behavior")) {
                             onOpen("miscellaneous")
                         }
                     }
-                    ActionRow("gear", "Gerätefunktionen") { onOpen("all") }
-                    TextButton(onClick = disconnect) { Text(if (demo) "Demo beenden" else "Trennen") }
+
+                    TextButton(onClick = disconnect) {
+                        Text(if (demo) tr("Demo beenden", "Exit demo") else tr("Trennen", "Disconnect"))
+                    }
                 } else {
-                    Text("Multipoint", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Multipoint", Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        if (enabled && ordered.size > 1) {
+                            TextButton(onClick = { arranging = !arranging }) {
+                                Text(if (arranging) tr("Fertig", "Done") else tr("Sortieren", "Reorder"))
+                            }
+                        }
+                    }
                     if (!waiting && multi["dualConnections"] is Setting.ToggleSetting) {
-                        PilotToggle("Zwei Verbindungen", enabled) {
+                        PilotToggle(tr("Zwei Verbindungen", "Dual connections"), enabled) {
                             manager.setSettingValues(listOf("dualConnections" to it.toValue()))
                         }
                     }
                     if (enabled) {
                         Text(
                             if (active.isEmpty()) {
-                                "Tippe auf Bluetooth, um die erste Quelle zu verbinden."
-                            } else if (pin == null) {
-                                "Wähle die Verbindung, die beim Wechsel bleiben soll."
+                                tr(
+                                    "Tippe auf Bluetooth, um die erste Quelle zu verbinden.",
+                                    "Tap Bluetooth to connect your first source.",
+                                )
+                            } else if (keep == null) {
+                                tr(
+                                    "Wähle die Verbindung, die beim Wechsel bleiben soll.",
+                                    "Select the device to keep connected.",
+                                )
                             } else {
-                                "Beim Wechsel bleibt " +
-                                    source(pin) +
-                                    " verbunden."
+                                tr("Bleibt verbunden: ", "Stays connected: ") + source(keep)
                             },
                             color = dim,
                         )
-                        ordered.forEach { id ->
+                        ordered.forEachIndexed { index, id ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val live = id in active
                                 val label = source(id)
@@ -662,34 +794,52 @@ internal fun Dashboard(
                                     Text(label, fontWeight = FontWeight.SemiBold)
                                     Text(
                                         if (id == pin) {
-                                            "Hauptgerät"
+                                            tr("Hauptgerät", "Pinned")
                                         } else if (live) {
-                                            "Verbunden"
+                                            tr("Verbunden", "Connected")
                                         } else {
-                                            "Gespeichert"
+                                            tr("Gespeichert", "Saved")
                                         },
                                         color = dim,
                                         fontSize = 12.sp,
                                     )
                                 }
-                                PeerAction("pin", "$label fixieren", live && !waiting && id != pin, id == pin) {
+                                if (arranging) {
+                                    PeerAction(
+                                        "up",
+                                        tr("$label nach oben", "Move $label up"),
+                                        index > (if (pin == null) 0 else 1),
+                                    ) { move(id, -1) }
+                                    PeerAction(
+                                        "down",
+                                        tr("$label nach unten", "Move $label down"),
+                                        id != pin && index < ordered.lastIndex,
+                                    ) { move(id, 1) }
+                                    return@Row
+                                }
+                                PeerAction(
+                                    "pin",
+                                    tr("$label fixieren", "Pin $label"),
+                                    live && !waiting && id != pin,
+                                    id == pin,
+                                ) {
                                     fix(id)
                                 }
                                 if (live) {
-                                    PeerAction("power", "$label trennen", !waiting && pin != null && id != pin) {
-                                        if (pin !=
-                                            null
-                                        ) {
-                                            manager.setSettingValues(
-                                                listOf("dualConnectionsDevices" to listOf(pin).toValue()),
-                                            )
-                                        }
+                                    PeerAction(
+                                        "unlink",
+                                        tr("$label trennen", "Disconnect $label"),
+                                        !waiting && active.size == 2 && id != pin,
+                                    ) {
+                                        manager.setSettingValues(
+                                            listOf("dualConnectionsDevices" to active.filterNot { it == id }.toValue()),
+                                        )
                                     }
                                 } else {
                                     PeerAction(
                                         "bt",
-                                        "$label verbinden",
-                                        !waiting && (pin != null || active.isEmpty()),
+                                        tr("$label verbinden", "Connect $label"),
+                                        !waiting && (keep != null || active.isEmpty()),
                                     ) {
                                         if (active.isEmpty()) {
                                             manager.setSettingValues(
@@ -700,8 +850,10 @@ internal fun Dashboard(
                                         }
                                     }
                                 }
-                                PeerAction("trash", "$label entfernen", !live && !waiting) { deleting = id }
-                                PeerAction("edit", "$label bearbeiten", true) { editing = id }
+                                PeerAction("trash", tr("$label entfernen", "Remove $label"), !live && !waiting) {
+                                    deleting =
+                                        id
+                                }
                             }
                         }
                     }
@@ -713,7 +865,7 @@ internal fun Dashboard(
     editing?.let { id ->
         var name by remember(id) { mutableStateOf(if (id == "device") title else source(id)) }
         var icon by remember(id) { mutableStateOf(symbol(id)) }
-        AlertDialog(onDismissRequest = { editing = null }, title = { Text("Anzeigename") }, text = {
+        AlertDialog(onDismissRequest = { editing = null }, title = { Text(tr("Anzeigename", "Display name")) }, text = {
             Column {
                 OutlinedTextField(name, { name = it.take(36) }, singleLine = true)
                 if (id != "device") {
@@ -747,25 +899,32 @@ internal fun Dashboard(
                 }
                 revision++
                 editing = null
-            }) { Text("Speichern") }
-        }, dismissButton = { TextButton(onClick = { editing = null }) { Text("Abbrechen") } })
+            }) { Text(tr("Speichern", "Save")) }
+        }, dismissButton = { TextButton(onClick = { editing = null }) { Text(tr("Abbrechen", "Cancel")) } })
     }
     deleting?.let { id ->
         AlertDialog(
             onDismissRequest = {
                 deleting = null
             },
-            title = { Text(source(id) + " aus dem Kopfhörer entfernen?") },
-            text = { Text("Für die nächste Verbindung musst du das Gerät erneut koppeln.") },
+            title = { Text(source(id) + tr(" aus dem Kopfhörer entfernen?", " from your headphones?")) },
+            text = {
+                Text(
+                    tr(
+                        "Für die nächste Verbindung musst du das Gerät erneut koppeln.",
+                        "You will need to pair this device again to reconnect.",
+                    ),
+                )
+            },
             confirmButton = {
                 TextButton(enabled = id in ids && id !in active && !waiting, onClick = {
                     manager.setSettingValues(
                         listOf("dualConnectionsDevices" to MultiSelectWithRemoveCommandInner.Remove(id).toValue()),
                     )
                     deleting = null
-                }) { Text("Entfernen") }
+                }) { Text(tr("Entfernen", "Remove")) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("Abbrechen", "Cancel")) } },
         )
     }
 }
@@ -803,7 +962,7 @@ private fun PeerAction(icon: String, label: String, enabled: Boolean, pinned: Bo
     IconButton(
         onClick = action,
         enabled = enabled,
-        modifier = Modifier.size(44.dp).semantics {
+        modifier = Modifier.size(48.dp).semantics {
             contentDescription = label
         },
     ) {
@@ -814,7 +973,7 @@ private fun PeerAction(icon: String, label: String, enabled: Boolean, pinned: Bo
                 enabled -> blue
                 else -> dim.copy(alpha = .28f)
             },
-            19,
+            21,
         )
     }
 }
@@ -824,21 +983,19 @@ internal fun FeedbackSettings() {
     val prefs = pilotPreferences()
     var recover by remember { mutableStateOf(prefs.getBoolean("recover", true)) }
     var tones by remember { mutableStateOf(prefs.getBoolean("tones", true)) }
-    var success by remember { mutableStateOf(prefs.getBoolean("success", false)) }
-    PilotToggle("Bei Fehler zurückverbinden", recover) {
+    PilotToggle(tr("Bei Fehler zurückverbinden", "Reconnect on failure"), recover) {
         recover = it
         prefs.edit { putBoolean("recover", it) }
     }
-    PilotToggle("Dezenter Fehlerton", tones) {
+    PilotToggle(tr("Dezenter Fehlerton", "Soft error sound"), tones) {
         tones = it
         prefs.edit { putBoolean("tones", it) }
     }
-    PilotToggle("Bestätigungston", success) {
-        success = it
-        prefs.edit { putBoolean("success", it) }
-    }
     Text(
-        "Töne nur bei passender Bluetooth-Audioausgabe. Halte eine verbundene Quelle gedrückt, um sie zu fixieren.",
+        tr(
+            "Der Fehlerton braucht eine aktive Audioausgabe. Der Verbindungston kommt vom Kopfhörer.",
+            "Error feedback requires Bluetooth audio. Your headphones provide the connection tone.",
+        ),
         fontSize = 12.sp,
         color = dim,
     )

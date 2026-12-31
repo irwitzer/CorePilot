@@ -17,12 +17,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.oppzippy.openscq30.ui.ActionRow
 import com.oppzippy.openscq30.ui.Block
-import com.oppzippy.openscq30.ui.FeedbackSettings
 import com.oppzippy.openscq30.ui.PilotToggle
 import com.oppzippy.openscq30.ui.Strip
 import com.oppzippy.openscq30.ui.dim
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
 import com.oppzippy.openscq30.ui.theme.ThemeType
+import com.oppzippy.openscq30.ui.tr
 
 @Composable
 fun Settings(viewModel: SettingsViewModel = hiltViewModel()) {
@@ -31,6 +31,8 @@ fun Settings(viewModel: SettingsViewModel = hiltViewModel()) {
     val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsState()
     Settings(
         autoConnect = autoConnect,
+        background = viewModel.background,
+        changeBackground = viewModel::setBackground,
         onAutoConnectChange = { viewModel.setAutoConnect(it) },
         theme = theme,
         onThemeChange = { viewModel.setTheme(it) },
@@ -44,6 +46,8 @@ fun Settings(viewModel: SettingsViewModel = hiltViewModel()) {
 @Composable
 private fun Settings(
     autoConnect: Boolean,
+    background: Boolean = false,
+    changeBackground: (Boolean) -> Unit = {},
     onAutoConnectChange: (Boolean) -> Unit,
     theme: ThemeType?,
     onThemeChange: (ThemeType?) -> Unit,
@@ -59,25 +63,52 @@ private fun Settings(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Block {
-            Text("Verbindung", fontWeight = FontWeight.Bold)
-            PilotToggle("Automatisch verbinden", autoConnect, onAutoConnectChange)
-            FeedbackSettings()
+            Text(tr("Verbindung", "Connection"), fontWeight = FontWeight.Bold)
+            PilotToggle(tr("Automatisch verbinden", "Auto-connect"), autoConnect, onAutoConnectChange)
+            if (autoConnect) {
+                val enabled = androidx.compose.runtime.remember(background) {
+                    androidx.compose.runtime.mutableStateOf(background)
+                }
+                PilotToggle(tr("Auch im Hintergrund suchen", "Listen in background"), enabled.value) {
+                    enabled.value = it
+                    changeBackground(it)
+                }
+            }
+            Text(
+                tr(
+                    "Öffnet die Steuerung für gespeicherte Geräte mit Bluetooth-Audio.",
+                    "Opens controls for saved devices connected via Bluetooth audio.",
+                ),
+                color = dim,
+            )
         }
         Block {
-            Text("Darstellung", fontWeight = FontWeight.Bold)
+            Text(tr("Darstellung", "Appearance"), fontWeight = FontWeight.Bold)
             val themes = listOf(null, ThemeType.Light, ThemeType.Dark)
-            Strip(listOf("System", "Hell", "Dunkel"), themes.indexOf(theme)) { onThemeChange(themes[it]) }
+            Strip(listOf("System", tr("Hell", "Light"), tr("Dunkel", "Dark")), themes.indexOf(theme)) {
+                onThemeChange(themes[it])
+            }
             if (Build.VERSION.SDK_INT >=
                 31
             ) {
-                PilotToggle("Systemfarben in Detailansichten", dynamicColorEnabled, onDynamicColorChange)
+                PilotToggle(
+                    tr("Systemfarben in Detailansichten", "System colors in detail views"),
+                    dynamicColorEnabled,
+                    onDynamicColorChange,
+                )
             }
         }
         Block {
-            Text("Diagnose", fontWeight = FontWeight.Bold)
-            ActionRow("list", "App-Protokoll kopieren", go = onCopyLogs)
-            ActionRow("info", "Ungefilterte Logs kopieren", go = onCopyLogsUnfiltered)
-            Text("Ungefilterte Protokolle können Gerätenamen und Bluetooth-Adressen enthalten.", color = dim)
+            Text(tr("Diagnose", "Diagnostics"), fontWeight = FontWeight.Bold)
+            ActionRow("list", tr("App-Protokoll kopieren", "Copy app log"), go = onCopyLogs)
+            ActionRow("info", tr("Ungefilterte Logs kopieren", "Copy unfiltered logs"), go = onCopyLogsUnfiltered)
+            Text(
+                tr(
+                    "Ungefilterte Protokolle können Gerätenamen und Bluetooth-Adressen enthalten.",
+                    "Unfiltered logs may include device names and Bluetooth addresses.",
+                ),
+                color = dim,
+            )
         }
     }
 }

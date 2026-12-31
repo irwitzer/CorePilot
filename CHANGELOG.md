@@ -8,14 +8,18 @@
 
 ### CorePilot for Android
 
+- Switch between English and German and choose halo or wave artwork. Find device controls under More, with a single Sound tab and a monochrome notification owl.
+- Detect existing Android audio links, reorder secondary sources and retain the recovery target when retrying. Keep failures inline and remove success popups.
+- Assign compatible gestures to both earbuds, choose modes to cycle through and group preset values. Prevent activation of empty or conflicting snapshots. Confirm log exports.
+
 - Recognize CorePilot by its turquoise owl. Reconnect saved devices directly from the disconnected screen, add another model or start a separate demo.
 
 - Keep the main audio source visible while scrolling, remember tile order and offer pinning by long press. Replace the duplicate connection editor with inline actions.
-- Wait for a free audio slot before switching. Show persistent failures, offer one recovery attempt, and play optional short Bluetooth cues.
+- Wait for a free audio slot before switching. Show persistent failures, offer one recovery attempt, and play an optional Bluetooth error cue.
 - Highlight connected audio devices during setup. Refresh the launcher icon, settings, battery details, gestures, notification controls and preset cards.
 
 - Choose a launch tab under **Mehr → Startansicht**. The default is **Übersicht**.
-- Switch the secondary audio source by drag or tap, pin the primary source and undo confirmed switches. Edit local names and icons.
+- Switch the secondary audio source by drag or tap, pin the primary source. Edit local names and icons.
 - Adjust sound modes and equalizer bands from the new dashboard and sound tab. Keep advanced editors accessible through **Alle Einstellungen**.
 
 - Activate the second notification preset even when the first slot is empty. Expose preset switches to accessibility services.
