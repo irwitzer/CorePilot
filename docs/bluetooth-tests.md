@@ -42,4 +42,11 @@ Nur bei offenen Fragen mit Einwilligung auf eigenen Testgeräten eine kurze [And
 
 | Lauf | Vorher | Aktion | A2DP / Hörprobe | Steuerung / Quellen | Dauer | Ton / Rückkehr | Befund |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Ausstehend | | | | | | | |
+| 30 reguläre Wechsel | Tablet fixiert, zweite Quelle aktiv | Alle 12 Richtungen zwischen zwei Telefonen und zwei Rechnern | Keine einzelne Hörprobe je Lauf | 30 bestätigte Zielpaare | Median 2,62 s, Spanne 1,59–6,15 s | Keine Rückkehr nötig | Davon 14 direkte Wechsel zwischen Rechner A und Telefon B, alle bestätigt |
+| 2 | Rechner A | Telefon B bei vermutlich deaktiviertem Bluetooth | Keine Hörprobe | Nur Tablet übrig | 16,81 s | Rückkehr nach 9,80 s gestartet, nach 7,01 s unbestätigt | Zweiter Platz blieb frei |
+| 3 | Nur Tablet | Rechner A direkt erneut gewählt | Keine Hörprobe | Ziel bestätigt | 2,11 s | Manueller Versuch 8,36 s nach Abbruch | Rechner war wieder erreichbar |
+| 11 | Telefon A | Telefon B im Umfeld der Bluetooth-Aktivierung | Keine Hörprobe | Telefon B bestätigt | 12,73 s | Rückkehr zu A bereits nach 9,91 s eingeleitet | Späte Bestätigung oder selbstständige Verbindung möglich |
+
+Messbasis sind 33 Aktionen am Sport X20 mit einem fixierten Android-14-Tablet. Die beiden Sonderwechsel und der manuelle Neuaufbau sind separat ausgewiesen. Zeiten ab RELEASING beziehungsweise CONNECTING_PEER bei freiem Platz. Bei den 30 regulären Wechseln dauerte die Freigabe 0,31–0,91 s und die anschließende Zielphase 1,18–5,85 s. Die sechs kürzer getakteten Wechsel über die Übersicht hatten 4,07–4,86 s Pause nach Bestätigung. Schnelle Mehrfachtipps während eines laufenden Wechsels wurden nicht getestet.
+
+Nächster Vergleich mit kontrolliertem Ein- und Ausschaltzeitpunkt des zweiten Telefons. Vor der Rückkehr die Quellen neu abfragen, späte Bestätigungen berücksichtigen und höchstens eine verzögerte Wiederholung bei weiterhin freiem Platz gegen das heutige Verhalten testen. Die Messung belegt keinen generellen Bedarf für längere Wartezeiten.
