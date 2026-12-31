@@ -623,7 +623,7 @@ internal fun Dashboard(
                         }
                     }
                     ActionRow("gear", "Gerätefunktionen") { onOpen("all") }
-                    TextButton(onClick = disconnect) { Text("Trennen") }
+                    TextButton(onClick = disconnect) { Text(if (demo) "Demo beenden" else "Trennen") }
                 } else {
                     Text("Multipoint", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     if (!waiting && multi["dualConnections"] is Setting.ToggleSetting) {

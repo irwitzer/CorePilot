@@ -4,7 +4,6 @@ package com.oppzippy.openscq30.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,11 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.SnackbarDuration
@@ -40,16 +36,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.features.preferences.prefersDarkTheme
 import com.oppzippy.openscq30.features.soundcoredevice.service.ConnectionStatus
-import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.wrapper.PairedDevice
 import com.oppzippy.openscq30.ui.deviceselection.DeviceSelectionScreen
 import com.oppzippy.openscq30.ui.deviceselection.DeviceSelectionViewModel
@@ -74,6 +67,7 @@ internal fun PilotRoot(
     var start by remember { mutableStateOf(startTab(prefs.getString("start", null))) }
     // Restore active navigation on rotation. Changing the default must not jump out of Settings.
     var tab by rememberSaveable { mutableStateOf(start) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     var violet by remember { mutableStateOf(prefs.getBoolean("violet", false)) }
     val dark = prefersDarkTheme()
     val status by root.connectionStatusFlow.collectAsState()
@@ -83,42 +77,24 @@ internal fun PilotRoot(
     val current = manager?.takeIf { connected?.deviceManager?.address == it.address }
     var detail by remember(current) { mutableStateOf<String?>(null) }
     var openPeers by remember(current) { mutableStateOf(false) }
-    var firstLaunch by rememberSaveable { mutableStateOf(true) }
     var hadConnection by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current!!
     val snack = remember { SnackbarHostState() }
 
     fun choose(device: PairedDevice) {
-        firstLaunch = false
-        prefs.edit {
-            putString("last", device.macAddress)
-            if (device.isDemo) putString("demo", device.macAddress) else remove("demo")
-        }
+        if (!device.isDemo) prefs.edit { putString("last", device.macAddress) }
         if (tab != PilotTab.Sound) tab = PilotTab.Home
         if (device.macAddress != current?.address) root.selectDevice(device.macAddress)
     }
     fun disconnect() {
-        prefs.edit { remove("demo") }
         root.stopDeviceService()
     }
     LaunchedEffect(Unit) { selection.refreshPairedDevices() }
-    LaunchedEffect(paired) {
-        if (paired == null || !firstLaunch) return@LaunchedEffect
-        firstLaunch = false
-        // Resume only a previously chosen simulated device. Never initiate a physical pairing here.
-        val demo = prefs.getString("demo", null)
-        val saved = paired?.firstOrNull { it.isDemo && it.macAddress == demo }
-        if (saved != null && tab != PilotTab.Devices && status == ConnectionStatus.Disconnected) {
-            root.selectDevice(
-                saved.macAddress,
-            )
-        }
-    }
     LaunchedEffect(status) {
         if (connected != null) hadConnection = true
         if (status == ConnectionStatus.Disconnected && hadConnection) {
-            tab = PilotTab.Devices
+            tab = PilotTab.Home
             hadConnection = false
         }
     }
@@ -157,6 +133,7 @@ internal fun PilotRoot(
             }
         }
     }
+    LaunchedEffect(tab) { if (tab != PilotTab.Devices) adding = false }
     BackHandler(enabled = detail != null || tab != PilotTab.Home) {
         if (detail != null) detail = null else tab = PilotTab.Home
     }
@@ -187,6 +164,8 @@ internal fun PilotRoot(
 
                         tab == PilotTab.Devices -> DeviceSelectionScreen(
                             onDeviceSelected = ::choose,
+                            openAdd = adding,
+                            onAddOpened = { adding = false },
                             viewModel = selection,
                             activeAddress = current?.address,
                             onActiveRemoved = ::disconnect,
@@ -249,7 +228,12 @@ internal fun PilotRoot(
                                 }
                                 ActionRow("gear", "App-Einstellungen") { detail = "app" }
                             }
-                            if (current != null) TextButton(onClick = ::disconnect) { Text("Steuerverbindung trennen") }
+                            if (current != null) {
+                                TextButton(onClick = ::disconnect) {
+                                    val demo = paired.orEmpty().any { it.isDemo && it.macAddress == current.address }
+                                    Text(if (demo) "Demo beenden" else "Steuerverbindung trennen")
+                                }
+                            }
                         }
 
                         status is ConnectionStatus.Connecting || (connected != null && current == null) -> Loading()
@@ -280,81 +264,36 @@ internal fun PilotRoot(
                             }
                         }
 
-                        else -> Column(
-                            Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(15.dp),
-                        ) {
-                            Text(
-                                if (tab ==
-                                    PilotTab.Home
-                                ) {
-                                    "Übersicht"
-                                } else {
-                                    "Klang"
-                                },
-                                fontSize = 28.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            val recent = paired?.find { it.macAddress == prefs.getString("last", null) }
-                            Box(Modifier.fillMaxWidth().height(162.dp), contentAlignment = Alignment.Center) {
-                                Box(
-                                    Modifier.size(
-                                        122.dp,
-                                    ).background(
-                                        androidx.compose.ui.graphics.Color(0xff061530),
-                                        RoundedCornerShape(38.dp),
-                                    ),
-                                ) {
-                                    Image(painterResource(R.drawable.pilot_wave), null, Modifier.fillMaxSize())
-                                }
-                            }
-                            Block {
-                                Text(
-                                    if (tab ==
-                                        PilotTab.Sound
-                                    ) {
-                                        "Für die Klangeinstellungen ein Gerät verbinden."
+                        else -> DisconnectedHome(
+                            devices = paired,
+                            sound = tab == PilotTab.Sound,
+                            connect = ::choose,
+                            add = {
+                                adding = true
+                                tab = PilotTab.Devices
+                            },
+                            demo = {
+                                scope.launch {
+                                    val model = "SoundcoreA3968"
+                                    val existing = paired?.find { it.isDemo && it.model == model }
+                                    if (existing != null) {
+                                        choose(existing)
                                     } else {
-                                        "Verbinde deine Kopfhörer oder deinen Lautsprecher mit CorePilot."
-                                    },
-                                )
-                                if (recent !=
-                                    null
-                                ) {
-                                    ActionRow("phones", translateDeviceModel(recent.model), "Verbinden") {
-                                        choose(recent)
+                                        val descriptor = selection.listDevices(
+                                            model,
+                                            true,
+                                        ).firstOrNull() ?: return@launch
+                                        val device = PairedDevice(descriptor.macAddress, model, true)
+                                        selection.pair(activity, device) { choose(device) }
                                     }
                                 }
-                                ActionRow(
-                                    "devices",
-                                    if (paired.isNullOrEmpty()) "Gerät hinzufügen" else "Meine Geräte",
-                                ) {
-                                    tab =
-                                        PilotTab.Devices
-                                }
-                                if (paired != null) {
-                                    ActionRow("bt", "Sport X20 ausprobieren", "Demo") {
-                                        scope.launch {
-                                            val model = "SoundcoreA3968"
-                                            val existing = paired?.find { it.isDemo && it.model == model }
-                                            if (existing != null) {
-                                                choose(existing)
-                                            } else {
-                                                val descriptor =
-                                                    selection.listDevices(model, true).firstOrNull() ?: return@launch
-                                                val device = PairedDevice(descriptor.macAddress, model, true)
-                                                selection.pair(activity, device) { choose(device) }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                            },
+                        )
                     }
                     SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
                 }
                 TabBar(tab) {
-                    firstLaunch = false
+                    adding = false
                     detail = null
                     tab = it
                 }

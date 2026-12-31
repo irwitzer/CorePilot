@@ -1,0 +1,168 @@
+package com.oppzippy.openscq30.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.oppzippy.openscq30.R
+import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
+import com.oppzippy.openscq30.lib.wrapper.PairedDevice
+
+internal fun savedAudio(devices: List<PairedDevice>, last: String?) =
+    devices.filterNot { it.isDemo }.sortedByDescending { it.macAddress == last }
+
+@Composable
+internal fun DisconnectedHome(
+    devices: List<PairedDevice>?,
+    sound: Boolean,
+    connect: (PairedDevice) -> Unit,
+    add: () -> Unit,
+    demo: () -> Unit,
+) {
+    val prefs = pilotPreferences()
+    val saved = savedAudio(devices.orEmpty(), prefs.getString("last", null))
+    val counts = saved.groupingBy { it.model }.eachCount()
+    val dark = base.luminance() < .5f
+    val sky = if (dark) Color(0xff183c53) else Color(0xffd8f6f7)
+    Column(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(sky, base, base)))
+            .verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("Keine Verbindung", fontWeight = FontWeight.Bold, fontSize = 26.sp, textAlign = TextAlign.Center)
+        Box(Modifier.fillMaxWidth().height(162.dp), contentAlignment = Alignment.Center) {
+            val accent = if (dark) Color(0xff41ebd2) else Color(0xff008983)
+            Canvas(Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                repeat(12) { i ->
+                    val f = i / 11f
+                    val path = Path().apply {
+                        moveTo(0f, h * (.35f + .34f * f))
+                        cubicTo(w * .26f, h * (1.15f - .4f * f), w * .68f, h * (-.48f + f), w, h * (.35f + .28f * f))
+                    }
+                    drawPath(path, accent.copy(alpha = .17f), style = Stroke(1.dp.toPx()))
+                }
+                drawCircle(accent.copy(alpha = .08f), h * .44f)
+                drawCircle(accent.copy(alpha = .12f), h * .36f)
+            }
+            Box(Modifier.size(96.dp).background(paper, CircleShape), contentAlignment = Alignment.Center) {
+                Glyph("unlinked", accent, 50)
+            }
+        }
+        Text(
+            when {
+                sound -> "Verbinde dein Gerät, um den Klang anzupassen."
+                saved.isEmpty() -> "Füge deine Kopfhörer oder deinen Lautsprecher hinzu."
+                else -> "Mit welchem Gerät möchtest du dich verbinden?"
+            },
+            Modifier.padding(horizontal = 32.dp),
+            textAlign = TextAlign.Center,
+            color = dim,
+            fontSize = 16.sp,
+        )
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            saved.forEach { device ->
+                val model = translateDeviceModel(device.model).removePrefix("Soundcore ")
+                val alias = prefs.getString("name-" + device.macAddress, null)
+                val duplicate = counts.getValue(device.model) > 1
+                val subtitle = when {
+                    duplicate -> model + " · •• " + device.macAddress.takeLast(5)
+                    alias != null -> model
+                    else -> "Soundcore"
+                }
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(paper)
+                        .clickable { connect(device) }.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        Modifier.size(54.dp).background(tint, RoundedCornerShape(17.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (device.model ==
+                            "SoundcoreA3968"
+                        ) {
+                            Image(painterResource(R.drawable.sport_x20), null, Modifier.size(47.dp))
+                        } else {
+                            Glyph(if (device.model == "SoundcoreA3116") "speaker" else "phones", blue, 28)
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            alias ?: model,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(subtitle, color = dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text("Verbinden", color = blue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Button(
+                onClick = add,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                shape = RoundedCornerShape(18.dp),
+            ) {
+                Glyph("plus", MaterialTheme.colorScheme.onPrimary, 20)
+                Text("Gerät hinzufügen", Modifier.padding(start = 8.dp), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
+            if (saved.isEmpty()) {
+                Text(
+                    "Schon per Bluetooth gekoppelt? Erlaube CorePilot den Zugriff und wähle dein Modell aus.",
+                    Modifier.padding(horizontal = 15.dp),
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                    color = dim,
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f).heightIn(min = 18.dp))
+        Column(
+            Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                .background(tint).clickable(enabled = devices != null, onClick = demo).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Glyph("play", blue, 19)
+                Text("Demo starten", color = blue, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
+            Text("Sport X20 ohne Kopfhörer ausprobieren", color = dim, fontSize = 12.sp, textAlign = TextAlign.Center)
+        }
+    }
+}

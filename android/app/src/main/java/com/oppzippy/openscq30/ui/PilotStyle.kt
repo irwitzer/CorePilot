@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.sp
 
 // The same 24-unit paths are used in the offline interaction prototype.
 private val glyphs = mapOf(
+    "unlinked" to
+        "M6 11l-2 2a5 5 0 0 0 7 7l2-2M18 13l2-2a5 5 0 0 0-7-7l-2 2M4 4l3 3M20 20l-3-3",
+    "play" to "M8 5v14l11-7z",
     "home" to "M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z",
     "sound" to "M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4",
     "gear" to

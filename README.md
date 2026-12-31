@@ -6,7 +6,9 @@ CorePilot is an Android development fork of [OpenSCQ30](https://github.com/Oppzi
 
 Choose **Mehr → Startansicht** to open **Übersicht** (default), **Klang** or **Geräte** on a fresh launch. The fixed tab order keeps **Mehr** on the right. Returning to an existing activity preserves its current view.
 
-After granting Bluetooth access in **Geräte**, look for an Android A2DP connection or choose a model manually. A name match is only a suggestion. The pairing list highlights connected devices. Choose **Sport X20 ausprobieren** to simulate five sources with illustrative battery gauges.
+On **Keine Verbindung**, tap a saved device to reconnect or **Gerät hinzufügen** to open the model picker. The most recently chosen physical device appears first. **Geräte** manages all entries. **Demo starten** runs a simulated Sport X20 with illustrative battery gauges. Choose **Mehr → Demo beenden** to return to the disconnected view. A fresh launch no longer starts a previous simulation automatically.
+
+After granting Bluetooth access in **Geräte**, look for an Android A2DP connection or choose a model manually. A name match is only a suggestion. The pairing list highlights connected devices.
 
 Tap a destination or drag the headset or active secondary source to it. Select the pin in **Multipoint** to protect a connected source, or hold its tile. Hold an inactive tile to edit the name and icon. The dashboard keeps the pinned tile visible and scrolls the remaining sources horizontally after the fourth tile. Names, icons, pin and order are local to this installation.
 

@@ -41,6 +41,8 @@ fun DeviceSelectionScreen(
     viewModel: DeviceSelectionViewModel = hiltViewModel(),
     activeAddress: String? = null,
     onActiveRemoved: () -> Unit = {},
+    openAdd: Boolean = false,
+    onAddOpened: () -> Unit = {},
 ) {
     val bluetoothPermission = if (Build.VERSION.SDK_INT >= 31) {
         Manifest.permission.BLUETOOTH_CONNECT
@@ -61,10 +63,26 @@ fun DeviceSelectionScreen(
                 permission = Manifest.permission.ACCESS_FINE_LOCATION,
                 prompt = stringResource(R.string.location_permission_is_required),
             ) {
-                DeviceSelectionContent(navController, viewModel, onDeviceSelected, activeAddress, onActiveRemoved)
+                DeviceSelectionContent(
+                    navController,
+                    viewModel,
+                    onDeviceSelected,
+                    activeAddress,
+                    onActiveRemoved,
+                    openAdd,
+                    onAddOpened,
+                )
             }
         } else {
-            DeviceSelectionContent(navController, viewModel, onDeviceSelected, activeAddress, onActiveRemoved)
+            DeviceSelectionContent(
+                navController,
+                viewModel,
+                onDeviceSelected,
+                activeAddress,
+                onActiveRemoved,
+                openAdd,
+                onAddOpened,
+            )
         }
     }
 }
@@ -76,7 +94,15 @@ private fun DeviceSelectionContent(
     onDeviceSelected: (device: PairedDevice) -> Unit,
     activeAddress: String?,
     onActiveRemoved: () -> Unit,
+    openAdd: Boolean,
+    onAddOpened: () -> Unit,
 ) {
+    LaunchedEffect(openAdd) {
+        if (openAdd) {
+            navController.navigate(Screen.SelectModelForPairing) { launchSingleTop = true }
+            onAddOpened()
+        }
+    }
     LaunchedEffect(viewModel) { viewModel.refreshPairedDevices() }
     var refresh by remember { mutableStateOf(0) }
     val connected = connectedAudio(refresh)

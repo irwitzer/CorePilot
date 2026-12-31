@@ -44,6 +44,14 @@ class SettingTest : OpenSCQ30RootTestBase() {
     val session: OpenScq30Session = runBlocking { newSessionWithInMemoryDb() }
 
     @Test
+    fun disconnectedActions() {
+        awaitText("Keine Verbindung")
+        composeRule.onNodeWithText("Demo starten").assertExists()
+        composeRule.onNodeWithText("Gerät hinzufügen").performClick()
+        composeRule.waitUntil(5000) { composeRule.onAllNodesWithTag("modelList").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
     fun dragSecondConnection() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3968"), openCategories = false)
         fun connected(i: Int) =

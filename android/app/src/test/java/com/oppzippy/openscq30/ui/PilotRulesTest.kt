@@ -6,6 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PilotRulesTest {
+    @Test fun savedDevicesExcludeDemoAndPreserveIdenticalModels() {
+        val first = com.oppzippy.openscq30.lib.wrapper.PairedDevice("a", "SoundcoreA3968", false)
+        val second = com.oppzippy.openscq30.lib.wrapper.PairedDevice("b", "SoundcoreA3968", false)
+        val demo = com.oppzippy.openscq30.lib.wrapper.PairedDevice("c", "SoundcoreA3968", true)
+        assertEquals(listOf(second, first), savedAudio(listOf(first, demo, second), "b"))
+        assertTrue(savedAudio(listOf(demo), null).isEmpty())
+    }
+
     @Test fun startOptions() {
         assertEquals(PilotTab.Home, startTab(null))
         assertEquals(PilotTab.Home, startTab("More"))

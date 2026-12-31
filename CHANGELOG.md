@@ -8,6 +8,8 @@
 
 ### CorePilot for Android
 
+- Recognize CorePilot by its turquoise owl. Reconnect saved devices directly from the disconnected screen, add another model or start a separate demo.
+
 - Keep the main audio source visible while scrolling, remember tile order and offer pinning by long press. Replace the duplicate connection editor with inline actions.
 - Wait for a free audio slot before switching. Show persistent failures, offer one recovery attempt, and play optional short Bluetooth cues.
 - Highlight connected audio devices during setup. Refresh the launcher icon, settings, battery details, gestures, notification controls and preset cards.

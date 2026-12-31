@@ -96,7 +96,7 @@ class NotificationTest : OpenSCQ30RootTestBase() {
         assertFalse(uiDevice.hasObject(notificationTitle))
         uiDevice.pressBack()
 
-        composeRule.onNodeWithContentDescription(getString(R.string.info)).assertExists()
+        awaitText("Keine Verbindung")
     }
 
     @Test
