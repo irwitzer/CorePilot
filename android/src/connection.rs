@@ -150,14 +150,14 @@ impl RfcommBackend for ManualRfcommConnectionBackend {
 #[uniffi::export(with_foreign)]
 #[async_trait]
 pub trait AndroidRfcommConnectionWriter: Send + Sync {
-    async fn write(&self, data: Vec<u8>);
+    async fn write(&self, data: Vec<u8>) -> Result<(), AndroidError>;
     fn close_socket(&self);
 }
 
 #[derive(Error, Debug, uniffi::Error)]
 pub enum ConnectionError {
-    #[error("the device connection write queue is full")]
-    WriteQueueFullError,
+    #[error("the device connection reader has stopped")]
+    ReceiverClosed,
 }
 pub struct WrappedManualRfcommConnection(Arc<ManualRfcommConnection>);
 
@@ -176,15 +176,23 @@ impl RfcommConnection for WrappedManualRfcommConnection {
     }
 
     async fn write(&self, data: &[u8]) -> connection::Result<()> {
-        self.0.connection_writer.write(data.to_owned()).await;
-        Ok(())
+        self.0
+            .connection_writer
+            .write(data.to_owned())
+            .await
+            .map_err(|err| connection::Error::WriteError {
+                source: Some(Box::new(err)),
+                location: Location::caller(),
+            })
     }
 
     fn read_channel(&self) -> mpsc::Receiver<Vec<u8>> {
-        let (sender, receiver) = mpsc::channel(50);
-        *self.0.inbound_packets_sender.write().unwrap() = Some(sender);
-
-        receiver
+        self.0
+            .inbound_receiver
+            .lock()
+            .unwrap()
+            .take()
+            .expect("one reader per RFCOMM connection")
     }
 }
 
@@ -193,7 +201,8 @@ impl RfcommConnection for WrappedManualRfcommConnection {
 pub struct ManualRfcommConnection {
     connection_status_sender: watch::Sender<ConnectionStatus>,
     connection_writer: Arc<dyn AndroidRfcommConnectionWriter>,
-    inbound_packets_sender: std::sync::RwLock<Option<mpsc::Sender<Vec<u8>>>>,
+    inbound_sender: mpsc::Sender<Vec<u8>>,
+    inbound_receiver: std::sync::Mutex<Option<mpsc::Receiver<Vec<u8>>>>,
 }
 
 #[uniffi::export]
@@ -201,10 +210,13 @@ impl ManualRfcommConnection {
     #[uniffi::constructor]
     pub fn new(connection_writer: Arc<dyn AndroidRfcommConnectionWriter>) -> Self {
         let (connection_status_sender, _) = watch::channel(ConnectionStatus::Connected);
+        // The socket reader can run before UniFFI returns the connection to Rust.
+        let (inbound_sender, inbound_receiver) = mpsc::channel(50);
         Self {
             connection_status_sender,
             connection_writer,
-            inbound_packets_sender: std::sync::RwLock::new(None),
+            inbound_sender,
+            inbound_receiver: std::sync::Mutex::new(Some(inbound_receiver)),
         }
     }
 }
@@ -212,18 +224,9 @@ impl ManualRfcommConnection {
 #[uniffi::export]
 impl ManualRfcommConnection {
     pub fn add_inbound_packet(&self, inbound_packet: Vec<u8>) -> Result<(), ConnectionError> {
-        tracing::info!("got packet {inbound_packet:?}");
-        match &*self.inbound_packets_sender.read().unwrap() {
-            Some(sender) => sender
-                .blocking_send(inbound_packet)
-                .map_err(|_| ConnectionError::WriteQueueFullError),
-            None => {
-                tracing::warn!(
-                    "ManualConnection: add_inbound_packet called while inbound_packet_sender is None with {inbound_packet:?}"
-                );
-                Ok(())
-            }
-        }
+        self.inbound_sender
+            .blocking_send(inbound_packet)
+            .map_err(|_| ConnectionError::ReceiverClosed)
     }
 
     pub fn set_connection_status(&self, connection_status: serializable::ConnectionStatus) {

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Build
 import android.view.accessibility.AccessibilityEvent
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -66,7 +67,14 @@ open class OpenSCQ30RootTestBase(
     @get:Rule(order = 3)
     val composeRule: AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity> =
         createAndroidComposeRule<MainActivity>(),
-) : TestBase<MainActivity>(composeRule)
+) : TestBase<MainActivity>(composeRule) {
+    // Compose can be idle while the native session or Room is still working.
+    protected fun awaitText(text: String) {
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+}
 
 @Suppress("LeakingThis")
 open class EmptyActivityTestBase(

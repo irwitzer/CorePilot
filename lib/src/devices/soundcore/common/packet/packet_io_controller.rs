@@ -72,24 +72,22 @@ impl PacketIOController {
                         match packet::Inbound::take::<VerboseError<_>>(checksum_kind)(&buffer[start_index..]) {
                             Ok(parsed) => parsed,
                             Err(nom::Err::Incomplete(_)) => break,
-                            Err(err) => {
-                                tracing::warn!("failed to parse packet: {err:?}");
-                                tracing::warn!("clearing buffer: {buffer:?}");
+                            Err(_) => {
+                                tracing::warn!(bytes = buffer.len(), "invalid packet, resetting buffer");
                                 buffer.clear();
                                 continue 'receive_packet;
                             }
                         };
 
-                    tracing::debug!("received packet {packet:?}");
+                    tracing::debug!(command = ?packet.command, bytes = packet.body.len(), "received packet");
                     let packet_length = buffer.len() - start_index - remainder.len();
                     start_index += packet_length;
 
-                    if !packet_queues.pop(&packet.command, packet.clone()) {
+                    let command = packet.command;
+                    if let Err(packet) = packet_queues.pop(&command, packet) {
                         match outgoing_sender.send(packet).await {
                             Ok(()) => (),
-                            Err(err) => tracing::debug!(
-                                "received packet that wasn't an ok, but the channel is closed, so it won't be forwarded: {err:?}"
-                            ),
+                            Err(_) => tracing::debug!("unsolicited packet receiver closed"),
                         }
                     }
                 }
@@ -106,13 +104,13 @@ impl PacketIOController {
         self.connection.connection_status()
     }
 
-    #[tracing::instrument(skip(self))]
+    #[tracing::instrument(skip(self, packet), fields(command = ?packet.command))]
     pub async fn send_with_response(
         &self,
         packet: &packet::Outbound,
     ) -> device::Result<packet::Inbound> {
         let queue_key = packet.command;
-        let handle = self.packet_queues.add(queue_key);
+        let mut handle = self.packet_queues.add(queue_key);
 
         handle.wait_for_start().await;
 
@@ -122,15 +120,12 @@ impl PacketIOController {
             tracing::debug!("sending packet ({i})");
             self.connection.write(&packet_bytes).await?;
 
-            if tokio::time::timeout(Duration::from_millis(500 * i), handle.wait_for_end())
-                .await
-                .is_ok()
+            if let Ok(reply) =
+                tokio::time::timeout(Duration::from_millis(500 * i), handle.receive()).await
             {
-                return Ok(handle.wait_for_value().await);
+                return Ok(reply);
             }
         }
-
-        self.packet_queues.cancel(&queue_key, handle);
 
         Err(device::Error::ActionTimedOut {
             action: "resending packet until ack received",
@@ -139,7 +134,7 @@ impl PacketIOController {
 
     /// Sends a request packet, and then receives up to `limit` responses via `on_receive` until `on_receive` returns `false`.
     /// Times out after 2s of no packets received.
-    #[tracing::instrument(level = "warn", skip(self, on_receive))]
+    #[tracing::instrument(level = "warn", skip(self, on_receive, packet), fields(command = ?packet.command))]
     pub async fn send_with_multi_response(
         &self,
         packet: &packet::Outbound,
@@ -148,46 +143,30 @@ impl PacketIOController {
     ) -> device::Result<()> {
         let queue_key = packet.command;
 
-        // HACK: We should be smarter about this and not have to add `num` handles to the list. Instead,
-        // it could be a single handle of a special type for receiving more than one value. Alternatively,
-        // all handles could be this special type, and receiving one packet could be a special case of receiving many.
-        // It would also be a good idea to not have to specify the maximum number of packets received in advance.
+        if limit == 0 {
+            return Ok(());
+        }
         let mut handles = self.packet_queues.add_n(queue_key, limit);
-
         handles[0].wait_for_start().await;
-
-        tracing::debug!("starting multi response");
         self.connection
             .write(&packet.bytes(self.checksum_kind))
             .await?;
 
-        loop {
-            if let Some(handle) = handles.pop_front() {
-                if tokio::time::timeout(Duration::from_secs(2), handle.wait_for_end())
-                    .await
-                    .is_ok()
-                {
-                    tracing::trace!("got multi response packet");
-                    let packet = handle.wait_for_value().await;
+        while let Some(handle) = handles.pop_front() {
+            match tokio::time::timeout(Duration::from_secs(2), handle.wait_for_value()).await {
+                Ok(packet) => {
                     if !on_receive(packet) {
-                        tracing::debug!("multi response ended");
-                        for handle in handles {
-                            self.packet_queues.cancel(&queue_key, handle);
-                        }
                         return Ok(());
                     }
-                } else {
-                    tracing::debug!("timed out waiting for response");
-                    for handle in handles {
-                        self.packet_queues.cancel(&queue_key, handle);
-                    }
+                }
+                Err(_) => {
+                    tracing::debug!("multi-response timeout");
                     return Ok(());
                 }
-            } else {
-                tracing::warn!("limit reached: {limit}");
-                return Ok(());
             }
         }
+        tracing::warn!(limit, "multi-response limit reached");
+        Ok(())
     }
 
     pub async fn send_without_response(&self, packet: &packet::Outbound) -> device::Result<()> {
@@ -407,5 +386,51 @@ mod tests {
             .send_with_response(&set_sound_modes)
             .await
             .expect("we should recover from garbage data being sent and receive the ack");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn timed_out_batch_does_not_consume_the_next_reply() {
+        let (connection, sender, mut writes) = StubRfcommConnection::new();
+        let (io, _events) = PacketIOController::new(Arc::new(connection), ChecksumKind::Suffix)
+            .await
+            .unwrap();
+        let request = SetSoundModes::default().to_packet();
+        io.send_with_multi_response(&request, |_| true, 20)
+            .await
+            .unwrap();
+        writes.recv().await.unwrap();
+        let reply = request.ack();
+        let responder = async {
+            writes.recv().await.unwrap();
+            sender.send(reply.bytes_with_checksum()).await.unwrap();
+        };
+        let (result, _) = tokio::join!(io.send_with_response(&request), responder);
+        assert!(result.is_ok());
+        assert!(writes.try_recv().is_err(), "unexpected retry");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn cancelled_request_does_not_block_the_same_command() {
+        let (connection, sender, mut writes) = StubRfcommConnection::new();
+        let (io, _events) = PacketIOController::new(Arc::new(connection), ChecksumKind::Suffix)
+            .await
+            .unwrap();
+        let io = Arc::new(io);
+        let request = SetSoundModes::default().to_packet();
+        let cancelled = tokio::spawn({
+            let io = io.clone();
+            let request = request.clone();
+            async move { io.send_with_response(&request).await }
+        });
+        writes.recv().await.unwrap();
+        cancelled.abort();
+        assert!(cancelled.await.unwrap_err().is_cancelled());
+        let reply = request.ack();
+        let responder = async {
+            writes.recv().await.unwrap();
+            sender.send(reply.bytes_with_checksum()).await.unwrap();
+        };
+        let (result, _) = tokio::join!(io.send_with_response(&request), responder);
+        assert!(result.is_ok());
     }
 }

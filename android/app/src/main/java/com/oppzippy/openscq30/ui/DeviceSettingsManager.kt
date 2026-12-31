@@ -1,0 +1,219 @@
+package com.oppzippy.openscq30.ui
+
+import android.util.Log
+import android.widget.Toast
+import com.oppzippy.openscq30.R
+import com.oppzippy.openscq30.features.equalizer.storage.LegacyEqualizerProfile
+import com.oppzippy.openscq30.features.equalizer.storage.LegacyEqualizerProfileDao
+import com.oppzippy.openscq30.features.soundcoredevice.ConnectionTrace.Event
+import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceConnectionManager
+import com.oppzippy.openscq30.features.statusnotification.storage.FeaturedSettingSlot
+import com.oppzippy.openscq30.features.statusnotification.storage.FeaturedSettingSlotDao
+import com.oppzippy.openscq30.features.statusnotification.storage.QuickPresetSlot
+import com.oppzippy.openscq30.features.statusnotification.storage.QuickPresetSlotDao
+import com.oppzippy.openscq30.lib.bindings.OpenScq30Exception
+import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
+import com.oppzippy.openscq30.lib.bindings.SettingIdValuePair
+import com.oppzippy.openscq30.lib.wrapper.ModifiableSelectCommandInner
+import com.oppzippy.openscq30.lib.wrapper.QuickPreset
+import com.oppzippy.openscq30.lib.wrapper.Setting
+import com.oppzippy.openscq30.lib.wrapper.Value
+import com.oppzippy.openscq30.lib.wrapper.toValue
+import com.oppzippy.openscq30.ui.utils.ToastHandler
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+
+class DeviceSettingsManager(
+    session: OpenScq30Session,
+    parent: Job,
+    private val deviceManager: DeviceConnectionManager,
+    private val quickPresetSlotDao: QuickPresetSlotDao,
+    private val featuredSettingSlotDao: FeaturedSettingSlotDao,
+    legacyEqualizerProfileDao: LegacyEqualizerProfileDao,
+    private val toastHandler: ToastHandler,
+) : AutoCloseable {
+    private val coroutineScope = CoroutineScope(Job(parent))
+    private val quickPresetHandler = session.quickPresetHandler()
+    private val device = deviceManager.device
+
+    private val _quickPresetsFlow = MutableStateFlow(emptyList<QuickPreset>())
+    val quickPresetsFlow = _quickPresetsFlow.asStateFlow()
+
+    companion object {
+        const val TAG = "DeviceSettingsManager"
+    }
+
+    init {
+        coroutineScope.launch { refreshQuickPresets() }
+    }
+
+    override fun close() {
+        coroutineScope.cancel()
+        quickPresetHandler.close()
+    }
+
+    fun setSettingValues(settingValues: List<Pair<String, Value>>) {
+        deviceManager.trace.mark(Event.SETTINGS_REQUESTED)
+        coroutineScope.launch {
+            try {
+                device.setSettingValues(
+                    settingValues.map { (settingId, value) ->
+                        SettingIdValuePair(settingId, value)
+                    },
+                )
+                deviceManager.trace.mark(Event.SETTINGS_SENT)
+            } catch (ex: OpenScq30Exception) {
+                deviceManager.trace.mark(Event.SETTINGS_FAILED)
+                Log.e(TAG, "error setting values of settings")
+                toastHandler.add(R.string.error_changing_settings, Toast.LENGTH_SHORT)
+            } catch (ex: IllegalStateException) {
+                Log.w(TAG, "device was closed, not setting values", ex)
+            }
+        }
+    }
+
+    val categoryIdsFlow = deviceManager.watchForChangeNotification.map {
+        try {
+            device.categories()
+        } catch (_: IllegalStateException) {
+            emptyList()
+        }
+    }.distinctUntilChanged()
+
+    // Cached flows are scoped to this connection. The UI only subscribes to
+    // visible categories, and one notification requires one native read.
+    private val categories = mutableMapOf<String, Flow<List<Pair<String, Setting>>>>()
+
+    fun getSettingsInCategoryFlow(categoryId: String): Flow<List<Pair<String, Setting>>> =
+        categories.getOrPut(categoryId) { observeSettings(categoryId) }
+
+    val allSettingsFlow = observeSettings(null)
+
+    private fun observeSettings(categoryId: String?) = deviceManager.watchForChangeNotification.map {
+        try {
+            device.readSettings(categoryId).map { entry -> entry.id to entry.value }
+        } catch (_: IllegalStateException) {
+            emptyList()
+        }
+    }.distinctUntilChanged().onEach {
+        if (categoryId == "dualConnections") deviceManager.trace.mark(Event.PEERS_UPDATED)
+    }
+
+    val featuredSettingSlots = featuredSettingSlotDao.allSettingIds(device.model()).map { slots ->
+        // Show a fixed number of slots
+        List(2) { slots.getOrNull(it) }
+    }
+
+    fun setFeaturedSettingSlot(index: Int, settingId: String?) {
+        coroutineScope.launch {
+            if (settingId != null) {
+                featuredSettingSlotDao.upsert(FeaturedSettingSlot(device.model(), index, settingId))
+            } else {
+                featuredSettingSlotDao.delete(device.model(), index)
+            }
+        }
+    }
+
+    val quickPresetSlots = quickPresetSlotDao.allNames(device.model()).map { slots ->
+        // Show a fixed number of slots
+        List(2) { slots.getOrNull(it) }
+    }
+
+    fun setQuickPresetSlot(index: Int, name: String?) {
+        coroutineScope.launch {
+            if (name != null) {
+                quickPresetSlotDao.upsert(QuickPresetSlot(device.model(), index, name))
+            } else {
+                quickPresetSlotDao.delete(device.model(), index)
+            }
+        }
+    }
+
+    fun activateQuickPreset(name: String) {
+        coroutineScope.launch {
+            try {
+                quickPresetHandler.activate(device, name)
+            } catch (ex: OpenScq30Exception) {
+                Log.e(TAG, "error activating quick preset", ex)
+                toastHandler.add(R.string.error_activating_quick_preset, Toast.LENGTH_SHORT)
+            }
+            refreshQuickPresets()
+        }
+    }
+
+    fun createQuickPreset(name: String) {
+        coroutineScope.launch {
+            try {
+                quickPresetHandler.save(device, name)
+            } catch (ex: OpenScq30Exception) {
+                Log.e(TAG, "error saving quick preset", ex)
+                toastHandler.add(R.string.error_saving_quick_preset, Toast.LENGTH_SHORT)
+            }
+            refreshQuickPresets()
+        }
+    }
+
+    fun deleteQuickPreset(name: String) {
+        coroutineScope.launch {
+            try {
+                quickPresetHandler.delete(device, name)
+            } catch (ex: OpenScq30Exception) {
+                Log.e(TAG, "error deleting quick preset", ex)
+                toastHandler.add(R.string.error_deleting_quick_preset, Toast.LENGTH_SHORT)
+            }
+            refreshQuickPresets()
+        }
+    }
+
+    fun toggleQuickPresetSetting(name: String, settingId: String, enabled: Boolean) {
+        coroutineScope.launch {
+            quickPresetHandler.toggleField(device, name, settingId, enabled)
+            // TODO either modify in place instead of re-fetching all presets, or fetch only the modified preset
+            refreshQuickPresets()
+        }
+    }
+
+    private suspend fun refreshQuickPresets() {
+        _quickPresetsFlow.value = quickPresetHandler.quickPresets(device).sortedBy { it.name }
+    }
+
+    val legacyEqualizerProfilesFlow = legacyEqualizerProfileDao.all()
+
+    fun migrateLegacyEqualizerProfile(legacyEqualizerProfile: LegacyEqualizerProfile) {
+        val oldVolumeAdjustments = device.setting("volumeAdjustments") ?: return
+        if (oldVolumeAdjustments !is Setting.EqualizerSetting) return
+
+        coroutineScope.launch {
+            try {
+                device.setSettingValues(
+                    listOf(
+                        SettingIdValuePair(
+                            "volumeAdjustments",
+                            legacyEqualizerProfile.getVolumeAdjustments().map { (it * 10.0).roundToInt().toShort() }
+                                .toValue(),
+                        ),
+                        SettingIdValuePair(
+                            "customEqualizerProfile",
+                            Value.ModifiableSelectCommand(
+                                ModifiableSelectCommandInner.Add(legacyEqualizerProfile.name),
+                            ),
+                        ),
+                        SettingIdValuePair("volumeAdjustments", oldVolumeAdjustments.toValue()),
+                    ),
+                )
+            } catch (ex: OpenScq30Exception) {
+                Log.e(TAG, "error migrating legacy equalizer profile", ex)
+                toastHandler.add(R.string.error_migrating_legacy_profile, Toast.LENGTH_SHORT)
+            }
+        }
+    }
+}

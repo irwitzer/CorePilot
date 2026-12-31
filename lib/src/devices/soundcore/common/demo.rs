@@ -21,7 +21,11 @@ use crate::{
     },
 };
 
-use super::packet::Command;
+use super::packet::{
+    Command,
+    inbound::{DualConnectionsDevicePacket, TryToPacket},
+    outbound::ToPacket,
+};
 
 pub struct DemoConnectionRegistry {
     model: DeviceModel,
@@ -66,7 +70,7 @@ impl RfcommBackend for DemoConnectionRegistry {
 
 pub struct DemoConnection {
     _connection_status_sender: watch::Sender<ConnectionStatus>,
-    connection_status_receiver: Mutex<Option<watch::Receiver<ConnectionStatus>>>,
+    peers: Mutex<Option<DualConnectionsDevicePacket>>,
     packet_sender: mpsc::Sender<Vec<u8>>,
     packet_receiver: Mutex<Option<mpsc::Receiver<Vec<u8>>>>,
     packet_responses: HashMap<Command, packet::Inbound>,
@@ -78,12 +82,15 @@ impl DemoConnection {
         packet_responses: HashMap<Command, packet::Inbound>,
         config: SoundcoreDeviceConfig,
     ) -> Self {
-        let (connection_status_sender, connection_status_receiver) =
-            watch::channel(ConnectionStatus::Connected);
+        let (connection_status_sender, _) = watch::channel(ConnectionStatus::Connected);
         let (packet_sender, packet_receiver) = mpsc::channel(10);
         Self {
             _connection_status_sender: connection_status_sender,
-            connection_status_receiver: Mutex::new(Some(connection_status_receiver)),
+            peers: Mutex::new(
+                packet_responses
+                    .get(&DualConnectionsDevicePacket::COMMAND)
+                    .and_then(|packet| packet.try_to_packet().ok()),
+            ),
             packet_sender,
             packet_receiver: Mutex::new(Some(packet_receiver)),
             packet_responses,
@@ -108,40 +115,86 @@ impl RfcommConnection for DemoConnection {
             packet::Outbound::take::<VerboseError<_>>(self.config.checksum_kind)(data)
                 .expect("we should never send invalid packets");
 
-        if let Some(response) = self.packet_responses.get(&packet.command) {
-            self.packet_sender
-                .send(response.bytes(self.config.checksum_kind))
-                .await
-                .unwrap();
-        } else {
-            // ACK
-            self.packet_sender
-                .send(packet.ack().bytes(self.config.checksum_kind))
-                .await
-                .unwrap();
-        }
-        Ok(())
+        let response = self
+            .peers
+            .lock()
+            .unwrap()
+            .as_mut()
+            .and_then(|peers| demo_peer_response(peers, &packet))
+            .or_else(|| self.packet_responses.get(&packet.command).cloned())
+            .unwrap_or_else(|| packet.ack());
+        self.packet_sender
+            .send(response.bytes(self.config.checksum_kind))
+            .await
+            .map_err(|_| connection::Error::WriteError {
+                source: None,
+                location: Location::caller(),
+            })
     }
 
     fn read_channel(&self) -> mpsc::Receiver<Vec<u8>> {
-        let (sender, receiver) = mpsc::channel(100);
-        let mut inner_receiver = self.packet_receiver.lock().unwrap().take().unwrap();
-        tokio::spawn(async move {
-            while let Some(data) = inner_receiver.recv().await {
-                tracing::debug!("received packet {data:?}");
-                if sender.send(data).await.is_err() {
-                    break;
-                }
-            }
-        });
-        receiver
-    }
-
-    fn connection_status(&self) -> watch::Receiver<ConnectionStatus> {
-        self.connection_status_receiver
+        self.packet_receiver
             .lock()
             .unwrap()
             .take()
-            .unwrap()
+            .expect("one reader per demo connection")
+    }
+
+    fn connection_status(&self) -> watch::Receiver<ConnectionStatus> {
+        self._connection_status_sender.subscribe()
+    }
+}
+
+// Model asynchronous device-list notifications without touching a Bluetooth adapter.
+fn demo_peer_response(
+    peers: &mut DualConnectionsDevicePacket,
+    request: &packet::Outbound,
+) -> Option<packet::Inbound> {
+    match request.command.0 {
+        [0x0b, 0x01] => Some(peers.to_packet()),
+        [0x0b, action @ (0x81 | 0x82 | 0x83)] => {
+            let index = peers
+                .devices
+                .iter()
+                .position(|d| d.mac_address.as_bytes() == request.body.as_slice())?;
+            if action == 0x83 {
+                peers.devices.remove(index);
+                return Some(request.ack());
+            }
+            if action == 0x81 || peers.devices.iter().filter(|d| d.is_connected).count() < 2 {
+                peers.devices[index].is_connected = action == 0x82;
+            }
+            Some(peers.to_packet())
+        }
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn switch_keeps_phone_and_limits_active_peers() {
+        let mut peers = DualConnectionsDevicePacket::demo();
+        peers.devices[1].is_connected = true;
+        let tablet = peers.devices[1].mac_address;
+        let pc = peers.devices[2].mac_address;
+        let connect = packet::outbound::dual_connections_connect(pc);
+        demo_peer_response(&mut peers, &connect);
+        assert!(!peers.devices[2].is_connected);
+        demo_peer_response(
+            &mut peers,
+            &packet::outbound::dual_connections_disconnect(tablet),
+        );
+        let reply = demo_peer_response(&mut peers, &connect).unwrap();
+        assert_eq!(reply, peers.to_packet());
+        assert_eq!(
+            peers
+                .devices
+                .iter()
+                .map(|p| p.is_connected)
+                .collect::<Vec<_>>(),
+            [true, false, true]
+        );
     }
 }

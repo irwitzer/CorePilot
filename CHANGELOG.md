@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### CorePilot for Android
+
+- Activate the second notification preset even when the first slot is empty. Expose preset switches to accessibility services.
+- Test switching the second Sport X20 connection in demo mode.
+- Load the native session on demand and reduce repeated settings and widget updates.
+- Recover from cancelled requests and failed writes. Keep the last complete peer list while receiving a new live update.
+- Export timed connection events from debug builds with an explicit ADB target. See the [setup guide](README.md#testing-connections).
+
 ### General
 
 #### Features

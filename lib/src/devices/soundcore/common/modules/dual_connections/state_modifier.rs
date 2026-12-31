@@ -87,13 +87,13 @@ where
     };
     let disconnected_mac_addresses = {
         let current_state = state_sender.borrow();
-        let Some(dual_connetions) = current_state.maybe_get() else {
+        let Some(dual_connections) = current_state.maybe_get() else {
             return Ok(());
         };
-        if !dual_connetions.is_enabled {
+        if !dual_connections.is_enabled {
             return Ok(());
         }
-        dual_connetions
+        dual_connections
             .devices
             .iter()
             .filter(|d| !d.is_connected)
@@ -137,7 +137,7 @@ where
     let Some(target) = target_state.maybe_get() else {
         return Ok(());
     };
-    let target_devices = target.devices.to_vec();
+    let target_devices = &target.devices;
 
     let devices = {
         let current = state_sender.borrow();
@@ -145,16 +145,12 @@ where
             return Ok(());
         };
 
-        assert!(
-            target
-                .devices
-                .iter()
-                .filter(|device| device.is_connected)
-                .count()
-                <= 2,
-            "connecting to more than 2 devices is not possible: {:?}",
-            target.devices,
-        );
+        if target_devices.iter().filter(|d| d.is_connected).count() > 2 {
+            return Err(device::Error::other(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "at most two multipoint connections",
+            )));
+        }
 
         dual_connections
             .devices

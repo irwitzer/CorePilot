@@ -4,9 +4,6 @@ import android.content.Intent
 import com.oppzippy.openscq30.OpenSCQ30Application
 import com.oppzippy.openscq30.android.IntentFactory
 import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
-import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
-import com.oppzippy.openscq30.lib.wrapper.ConnectionDescriptor
-import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.impl.annotations.RelaxedMockK
@@ -32,9 +29,7 @@ class DeviceSettingsManagerTest {
         every { intentFactory(any(), any()) } returns mockIntent
 
         val viewModel = OpenSCQ30RootViewModel(
-            session = mockk<OpenScq30Session>().apply {
-                coEvery { listDemoDevices(any()) } returns listOf(ConnectionDescriptor("Test", "00:00:00:00:00:00"))
-            },
+            session = dagger.Lazy { error("Selecting a device must not open the database on the UI thread") },
             quickPresetSlotDao = mockk(relaxed = true),
             legacyEqualizerProfileDao = mockk(relaxed = true),
             featuredSettingSlotDao = mockk(relaxed = true),
@@ -46,7 +41,7 @@ class DeviceSettingsManagerTest {
         viewModel.selectDevice("00:00:00:00:00:00")
         verify { mockIntent.putExtra(DeviceService.INTENT_EXTRA_MAC_ADDRESS, "00:00:00:00:00:00") }
         verify(exactly = 1) { application.startForegroundService(mockIntent) }
-        verify(atMost = 2) { application.bindService(mockIntent, any(), any() as Int) }
+        verify(exactly = 1) { application.bindService(mockIntent, any(), any() as Int) }
     }
 
     @Test

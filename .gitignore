@@ -10,3 +10,11 @@
 .vscode
 .cargo
 .DS_Store
+
+# Local Python tooling
+__pycache__/
+*.py[cod]
+.venv/
+.env
+desktop.ini
+Thumbs.db

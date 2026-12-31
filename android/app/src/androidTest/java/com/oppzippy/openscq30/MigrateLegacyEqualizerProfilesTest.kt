@@ -7,15 +7,25 @@ import androidx.compose.ui.test.performClick
 import com.oppzippy.openscq30.actions.addAndConnectToDemoDevice
 import com.oppzippy.openscq30.features.equalizer.storage.LegacyEqualizerProfile
 import com.oppzippy.openscq30.features.equalizer.storage.LegacyEqualizerProfileDao
+import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
+import com.oppzippy.openscq30.lib.bindings.newSessionWithInMemoryDb
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.bindings.translateSettingId
+import com.oppzippy.openscq30.lib.hilt.OpenSCQ30SessionModule
+import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.UninstallModules
 import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
+@UninstallModules(OpenSCQ30SessionModule::class)
 @HiltAndroidTest
 class MigrateLegacyEqualizerProfilesTest : OpenSCQ30RootTestBase() {
+    // Room and the native preset store have independent lifetimes.
+    @BindValue
+    val session: OpenScq30Session = runBlocking { newSessionWithInMemoryDb() }
+
     @Inject
     lateinit var legacyEqualizerProfileDao: LegacyEqualizerProfileDao
 
@@ -36,6 +46,7 @@ class MigrateLegacyEqualizerProfilesTest : OpenSCQ30RootTestBase() {
         )
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3028"))
 
+        awaitText(getString(R.string.migrate_legacy_equalizer_profiles))
         composeRule.onNodeWithText(getString(R.string.migrate_legacy_equalizer_profiles)).performClick()
         composeRule.onNodeWithText(getString(R.string.migrate)).performClick()
         composeRule.onNodeWithContentDescription(getString(R.string.back)).performClick()

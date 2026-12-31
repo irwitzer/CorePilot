@@ -40,6 +40,7 @@ pub mod sound_modes_v2;
 pub mod tws_status;
 
 pub struct ModuleCollection<StateType> {
+    write_lock: tokio::sync::Mutex<()>,
     pub setting_manager: SettingsManager<StateType>,
     pub packet_handlers: PacketManager<StateType>,
     pub state_modifiers: Vec<Box<dyn StateModifier<StateType> + Send + Sync>>,
@@ -48,6 +49,7 @@ pub struct ModuleCollection<StateType> {
 impl<T> Default for ModuleCollection<T> {
     fn default() -> Self {
         Self {
+            write_lock: Default::default(),
             setting_manager: Default::default(),
             packet_handlers: Default::default(),
             state_modifiers: Default::default(),
@@ -64,12 +66,17 @@ where
         state_sender: &watch::Sender<StateType>,
         setting_values: impl IntoIterator<Item = (SettingId, Value)>,
     ) -> device::Result<()> {
+        // UI, widgets and presets can write concurrently. Serialize the entire
+        // read/modify/send sequence per device, never the incoming packet loop.
+        let _write = self.write_lock.lock().await;
         let mut target_state = state_sender.borrow().clone();
         for (setting_id, value) in setting_values {
             self.setting_manager
                 .set(&mut target_state, &setting_id, value)
                 .await
-                .unwrap()
+                .unwrap_or(Err(
+                    super::settings_manager::SettingHandlerError::DoesNotExist,
+                ))
                 .map_err(|err| err.into_settings_error(setting_id))?;
         }
         for modifier in &self.state_modifiers {
@@ -142,5 +149,20 @@ impl<T> ModuleCollectionSpawnPacketHandlerExt<T> for Arc<ModuleCollection<T>> {
                 "ModuleCollectionSpawnPacketHandlerExt::spawn_packet_handler"
             )),
         )
+    }
+}
+
+#[cfg(test)]
+mod write_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn unsupported_setting_is_an_error_not_a_panic() {
+        let modules = ModuleCollection::<()>::default();
+        let (state, _) = watch::channel(());
+        let result = modules
+            .set_setting_values(&state, [(SettingId::DualConnections, Value::Bool(true))])
+            .await;
+        assert!(matches!(result, Err(device::Error::SettingError { .. })));
     }
 }

@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use openscq30_lib_has::Has;
 use strum::{EnumIter, EnumString};
@@ -34,7 +34,7 @@ where
     pub fn add_dual_connections(&mut self, packet_io: Arc<PacketIOController>) {
         self.packet_handlers.set_handler(
             packet_handler::DualConnectionsDevicePacketHandler::COMMAND,
-            Box::new(packet_handler::DualConnectionsDevicePacketHandler),
+            Box::new(packet_handler::DualConnectionsDevicePacketHandler::default()),
         );
         self.setting_manager.add_handler(
             CategoryId::DualConnections,
@@ -47,11 +47,38 @@ where
     }
 }
 
+// Unlike unsolicited updates, an explicit query provides a request boundary.
+// Collect distinct fragments in wire order, even when the last one arrives first.
+#[derive(Default)]
+struct InitialList {
+    total: Option<u8>,
+    parts: BTreeMap<u8, Vec<DualConnectionsDevice>>,
+}
+
+impl InitialList {
+    fn push(&mut self, packet: packet::inbound::DualConnectionsDevicePacket) -> bool {
+        let index = packet.current_packet_index;
+        if index == 0 || index > packet.total_packets {
+            return false;
+        }
+        let total = *self.total.get_or_insert(packet.total_packets);
+        if total != packet.total_packets {
+            return false;
+        }
+        self.parts.insert(index, packet.devices);
+        self.parts.len() < usize::from(total)
+    }
+
+    fn finish(self) -> Vec<DualConnectionsDevice> {
+        // Preserve the existing best-effort behavior on timeout.
+        self.parts.into_values().flatten().collect()
+    }
+}
+
 pub async fn take_dual_connection_devices(
     packet_io: &PacketIOController,
 ) -> device::Result<Vec<DualConnectionsDevice>> {
-    // allow receiving packets out of order. this shouldn't happen, but just to be safe in case a device I'm not aware of does this.
-    let mut devices: Vec<DualConnectionsDevice> = Vec::new();
+    let mut devices = InitialList::default();
     packet_io
         .send_with_multi_response(
             &packet::outbound::request_dual_connections_devices(),
@@ -66,13 +93,32 @@ pub async fn take_dual_connection_devices(
                     }
                 };
 
-                devices.extend(packet.devices);
-
-                packet.current_packet_index != packet.total_packets
+                devices.push(packet)
             },
             20,
         )
         .await?;
 
-    Ok(devices)
+    Ok(devices.finish())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use packet::inbound::DualConnectionsDevicePacket;
+
+    #[test]
+    fn initial_list_orders_and_deduplicates_fragments() {
+        let mut list = InitialList::default();
+        let peers = DualConnectionsDevicePacket::demo().devices;
+        let fragment = |index: u8| DualConnectionsDevicePacket {
+            total_packets: 2,
+            current_packet_index: index,
+            devices: vec![peers[usize::from(index - 1)].clone()],
+        };
+        assert!(list.push(fragment(2)));
+        assert!(list.push(fragment(2)));
+        assert!(!list.push(fragment(1)));
+        assert_eq!(list.finish(), peers[..2]);
+    }
 }

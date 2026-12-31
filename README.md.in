@@ -1,3 +1,19 @@
+# CorePilot
+
+CorePilot is an Android development fork of [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30) by Kyle Scheuing and contributors. See the [license](LICENSE.txt) (GPL-3.0-or-later). The app still uses the upstream name and package namespace. Upstream links, screenshots and downloads below describe OpenSCQ30.
+
+Follow the [Android build instructions](docs/build-android.md). From `android`, run `./gradlew :app:assembleX86_64Debug :app:testX86_64DebugUnitTest :app:assembleX86_64DebugAndroidTest` for the emulator. Use a disposable test emulator for instrumentation. In the local Windows project layout, `python -I -B tests/check.py` checks the surrounding folders. Recreate the shortcut with `python -I -B tools/setup.py --shortcut` after installing the launcher. Android slots start the debug app in the dedicated headless emulator.
+
+For a verified emulator build in that layout, run `python -I -B tools/install_android.py APK SHA256` with the tested file and its digest. The installer uses a shared start lock and prefers a free slot, then the oldest inactive Android copy. The initial project check stays available. If all slots are blocked, inspect `pending-android.json` and retry after the lock clears. The launcher checks the emulator name and APK digest. Android stores app data separately in the emulator.
+
+### Testing connections
+
+Add **Soundcore Sport X20** in **Demo Mode** and open **Dual Connections**. Disconnect Tablet and connect Computer. Phone should remain connected. These peers are simulated. Test actual pairing, radio failures and audio on hardware separately.
+
+With the debug app running, use `python -I -B tools/android_trace.py --serial SERIAL ../trace.csv` with an explicit ADB serial and a new file. Specify `--port` for a dedicated server. Capture before restarting the app. Each row gives the attempt number, event and elapsed milliseconds from that attempt. SETTINGS_SENT means the call returned. PEERS_UPDATED marks a changed view of the category, including its first load. Verify the resulting state on the device. The filtered CSV excludes names, addresses and payloads by design. Treat other logs as sensitive. Test the filter with `python -I -B tests/test_android_trace.py`.
+
+## Upstream documentation
+
 ## About
 
 OpenSCQ30 is free software for controlling settings for Soundcore headphones and earbuds. It was originally intended for the Soundcore Life Q30, after which the project was named, but a range of devices are now supported.

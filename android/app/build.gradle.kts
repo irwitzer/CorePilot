@@ -254,6 +254,11 @@ gradleToCargoProfiles.forEach { (gradleBuildProfile, cargoProfile) ->
             tasks.register<GenerateUniffiBindingsTask>("generate-uniffi-bindings-$gradleBuildProfile-${abi.android}") {
                 dependsOn("cargo-build-$gradleBuildProfile-${abi.android}")
                 description = "Generate kotlin bindings using uniffi-bindgen"
+                // UniFFI reads metadata from the compiled library. A dependency on the
+                // Cargo task alone does not invalidate previously generated Kotlin.
+                inputs.file(File("$cargoTargetDirectory/${abi.rust}/$cargoProfile/libopenscq30_android.so"))
+                inputs.file(rustProjectDir.resolve("uniffi.toml"))
+                inputs.dir(rustWorkspaceDir.resolve("uniffi-bindgen/src"))
                 this.rustAbi = abi.rust
                 this.cargoProfile = cargoProfile
                 this.rustWorkspaceDirectory = rustWorkspaceDir

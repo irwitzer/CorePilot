@@ -144,7 +144,7 @@ class SettingWidget : GlanceAppWidget() {
                 preferences[STATE_KEY]?.let { stateJson ->
                     isChanged = try {
                         val state = Json.decodeFromString<SettingWidgetState>(stateJson)
-                        state is SettingWidgetState.Disconnected
+                        state is SettingWidgetState.Disconnected && state.pairedDevices != pairedDevices
                     } catch (ex: Exception) {
                         Log.w(TAG, "error decoding widget state", ex)
                         true
@@ -170,8 +170,14 @@ class SettingWidget : GlanceAppWidget() {
     ) {
         val manager = GlanceAppWidgetManager(context)
 
-        manager.getGlanceIds(javaClass).forEach { glanceId ->
-            updateConnectionStatus(context, session, connectionStatus, glanceId)
+        val ids = manager.getGlanceIds(javaClass)
+        if (ids.isEmpty()) return
+        val paired = when (connectionStatus) {
+            ConnectionStatus.Disconnected, ConnectionStatus.AwaitingConnection -> session.pairedDevices()
+            else -> null
+        }
+        ids.forEach { glanceId ->
+            updateConnectionStatus(context, session, connectionStatus, glanceId, paired)
         }
     }
 
@@ -180,13 +186,14 @@ class SettingWidget : GlanceAppWidget() {
         session: OpenScq30Session,
         connectionStatus: ConnectionStatus,
         glanceId: GlanceId,
+        paired: List<PairedDevice>? = null,
     ) {
         var isChanged = false
         updateAppWidgetState(context, glanceId) { preferences ->
             val newState = when (connectionStatus) {
                 ConnectionStatus.Disconnected,
                 ConnectionStatus.AwaitingConnection,
-                -> SettingWidgetState.Disconnected(session.pairedDevices())
+                -> SettingWidgetState.Disconnected(paired ?: session.pairedDevices())
 
                 is ConnectionStatus.Connecting -> SettingWidgetState.Connecting(connectionStatus.macAddress)
 

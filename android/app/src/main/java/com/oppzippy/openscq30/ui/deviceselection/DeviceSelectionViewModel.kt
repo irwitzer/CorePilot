@@ -22,15 +22,20 @@ import com.oppzippy.openscq30.ui.utils.ToastHandler
 import com.oppzippy.openscq30.widget.SettingWidget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class DeviceSelectionViewModel @Inject constructor(
     private val application: Application,
-    private val session: OpenScq30Session,
+    private val sessionProvider: dagger.Lazy<OpenScq30Session>,
     private val toastHandler: ToastHandler,
 ) : AndroidViewModel(application) {
     companion object {
@@ -40,37 +45,40 @@ class DeviceSelectionViewModel @Inject constructor(
     private val _pairedDevices = MutableStateFlow<List<PairedDevice>?>(null)
     val pairedDevices = _pairedDevices.asStateFlow()
 
-    init {
-        viewModelScope.launch { refreshPairedDevices() }
+    private val refreshLock = Mutex()
 
+    // Opening the native SQLite session can run migrations. Do not block the
+    // first composition or create a session while waiting for permission.
+    private suspend fun session() = withContext(Dispatchers.IO) { sessionProvider.get() }
+
+    init {
         viewModelScope.launch {
             val widget = SettingWidget()
-            // TODO instead make this a global event of some sort that can be subscribed to
-            pairedDevices.collectLatest {
-                widget.updatePairedDevices(application, session.pairedDevices())
+            pairedDevices.filterNotNull().collectLatest { devices ->
+                widget.updatePairedDevices(application, devices)
             }
         }
     }
 
     fun pair(activity: Activity, pairedDevice: PairedDevice, onPaired: () -> Unit) {
-        viewModelScope.launch {
-            try {
-                if (pairedDevice.isDemo) {
-                    pairDemo(pairedDevice, onPaired)
-                } else {
-                    pairReal(activity, pairedDevice, onPaired)
-                }
-                refreshPairedDevices()
-            } catch (ex: OpenScq30Exception) {
-                Log.e(TAG, "error pairing with ${pairedDevice.model}", ex)
-                toastHandler.add(R.string.error_pairing, Toast.LENGTH_SHORT)
-            }
+        if (pairedDevice.isDemo) {
+            savePairing(pairedDevice, onPaired)
+        } else {
+            pairReal(activity, pairedDevice, onPaired)
         }
     }
 
-    private suspend fun pairDemo(pairedDevice: PairedDevice, onPaired: () -> Unit) {
-        session.pair(pairedDevice)
-        onPaired()
+    private fun savePairing(pairedDevice: PairedDevice, onPaired: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                session().pair(pairedDevice)
+                reload()
+                onPaired()
+            } catch (ex: OpenScq30Exception) {
+                Log.e(TAG, "Failed to save pairing", ex)
+                toastHandler.add(R.string.error_pairing, Toast.LENGTH_SHORT)
+            }
+        }
     }
 
     private fun pairReal(activity: Activity, pairedDevice: PairedDevice, onPaired: () -> Unit) {
@@ -96,21 +104,13 @@ class DeviceSelectionViewModel @Inject constructor(
                     ),
                 )
                 override fun onAssociationCreated(associationInfo: AssociationInfo) {
-                    viewModelScope.launch {
-                        session.pair(pairedDevice)
-                        refreshPairedDevices()
-                        onPaired()
-                    }
+                    savePairing(pairedDevice, onPaired)
                 }
 
                 @Deprecated("Deprecated in Java")
                 override fun onDeviceFound(intentSender: IntentSender) {
                     MainActivity.onPaired = {
-                        viewModelScope.launch {
-                            session.pair(pairedDevice)
-                            refreshPairedDevices()
-                            onPaired()
-                        }
+                        savePairing(pairedDevice, onPaired)
                     }
                     activity.startIntentSenderForResult(
                         intentSender,
@@ -136,8 +136,8 @@ class DeviceSelectionViewModel @Inject constructor(
             // Unpair before removing the association, since if something goes wrong, it's less broken to still be
             // associated but not be paired with openscq30_lib rather than the other way around. The other way around would
             // show the user a device available to connect to that we can't actually connect to.
-            session.unpair(pairedDevice.macAddress)
-            refreshPairedDevices()
+            session().unpair(pairedDevice.macAddress)
+            reload()
             if (!pairedDevice.isDemo) {
                 val deviceManager = activity.getSystemService(CompanionDeviceManager::class.java)
                 // CompanionDeviceManager.disassociate is case sensitive
@@ -145,7 +145,7 @@ class DeviceSelectionViewModel @Inject constructor(
                     .associations
                     .find { it.equals(pairedDevice.macAddress, ignoreCase = true) }
                     ?.let {
-                        Log.i(TAG, "disassociating from $it")
+                        Log.i(TAG, "removing companion association")
                         deviceManager.disassociate(it)
                     }
             }
@@ -153,12 +153,17 @@ class DeviceSelectionViewModel @Inject constructor(
     }
 
     fun refreshPairedDevices() {
-        viewModelScope.launch { _pairedDevices.value = session.pairedDevices() }
+        viewModelScope.launch { reload() }
+    }
+
+    // Serialize reads so a slow initial query cannot overwrite a completed pairing.
+    private suspend fun reload() = refreshLock.withLock {
+        _pairedDevices.value = session().pairedDevices()
     }
 
     suspend fun listDevices(model: String, isDemoMode: Boolean): List<ConnectionDescriptor> = if (isDemoMode) {
-        session.listDemoDevices(model)
+        session().listDemoDevices(model)
     } else {
-        session.listDevicesWithBackends(connectionBackends(application, viewModelScope), model)
+        session().listDevicesWithBackends(connectionBackends(application, viewModelScope), model)
     }
 }

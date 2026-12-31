@@ -13,7 +13,7 @@ use crate::devices::soundcore::{
             },
         },
         packet::{
-            inbound::TryToPacket,
+            inbound::{DualConnectionsDevicePacket, TryToPacket},
             outbound::{RequestState, ToPacket},
         },
         structures::button_configuration::{
@@ -62,10 +62,23 @@ soundcore_device!(
         builder.serial_number_and_dual_firmware_version();
     },
     {
-        HashMap::from([(
-            RequestState::COMMAND,
-            A3968StateUpdatePacket::default().to_packet(),
-        )])
+        let state = A3968StateUpdatePacket {
+            dual_connections_enabled: true,
+            ..Default::default()
+        };
+        let mut peers = DualConnectionsDevicePacket::demo();
+        for (peer, name) in peers
+            .devices
+            .iter_mut()
+            .zip(["Phone", "Tablet", "Computer"])
+        {
+            peer.name = name.to_string();
+        }
+        peers.devices[1].is_connected = true;
+        HashMap::from([
+            (RequestState::COMMAND, state.to_packet()),
+            (DualConnectionsDevicePacket::COMMAND, peers.to_packet()),
+        ])
     },
 );
 

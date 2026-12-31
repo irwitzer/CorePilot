@@ -18,6 +18,8 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.oppzippy.openscq30.R
+import com.oppzippy.openscq30.features.soundcoredevice.ConnectionTrace
+import com.oppzippy.openscq30.features.soundcoredevice.ConnectionTrace.Event
 import com.oppzippy.openscq30.features.soundcoredevice.connectionBackends
 import com.oppzippy.openscq30.features.statusnotification.storage.FeaturedSettingSlotDao
 import com.oppzippy.openscq30.features.statusnotification.storage.QuickPresetSlotDao
@@ -29,17 +31,19 @@ import com.oppzippy.openscq30.widget.SettingWidget
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -97,7 +101,7 @@ class DeviceService : LifecycleService() {
             val device = connectionStatus.deviceManager.device
             quickPresetSlotDao.allNames(device.model())
         } else {
-            emptyFlow()
+            flowOf(emptyList())
         }
     }.stateIn(lifecycleScope, SharingStarted.Lazily, emptyList())
     private var featuredSettingIds = connectionStatusFlow.flatMapLatest { connectionStatus ->
@@ -105,7 +109,7 @@ class DeviceService : LifecycleService() {
             val device = connectionStatus.deviceManager.device
             featuredSettingSlotDao.allSettingIds(device.model())
         } else {
-            emptyFlow()
+            flowOf(emptyList())
         }
     }.stateIn(lifecycleScope, SharingStarted.Lazily, emptyList())
 
@@ -114,7 +118,7 @@ class DeviceService : LifecycleService() {
             when (intent?.action) {
                 ACTION_DISCONNECT -> {
                     Log.i(TAG, "got disconnect request, initiating stop service")
-                    stopSelf()
+                    disconnect()
                 }
 
                 ACTION_QUICK_PRESET -> {
@@ -132,7 +136,7 @@ class DeviceService : LifecycleService() {
                                     try {
                                         quickPresetHandler.activate(device, presetName)
                                     } catch (ex: OpenScq30Exception) {
-                                        Log.e(TAG, "error activating quick preset $presetName", ex)
+                                        Log.e(TAG, "error activating quick preset", ex)
                                     }
                                 }
                             }
@@ -203,34 +207,7 @@ class DeviceService : LifecycleService() {
         )
 
         createNotificationChannel()
-    }
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        super.onStartCommand(intent, flags, startId)
-
-        val notification = buildNotification()
-        startForeground(NOTIFICATION_ID, notification)
-
-        intent?.getStringExtra(INTENT_EXTRA_MAC_ADDRESS)?.let { macAddress ->
-            lifecycleScope.launch {
-                try {
-                    val device = session.connectWithBackends(
-                        connectionBackends(applicationContext, lifecycleScope),
-                        macAddress,
-                    )
-                    connectionStatusFlow.value = ConnectionStatus.Connected(DeviceConnectionManager(device))
-                } catch (ex: OpenScq30Exception) {
-                    Log.w(TAG, "error connecting to device", ex)
-                    Toast.makeText(applicationContext, R.string.error_connecting, Toast.LENGTH_SHORT).show()
-                    connectionStatusFlow.value = ConnectionStatus.Disconnected
-                }
-            }
-            connectionStatusFlow.compareAndSet(
-                ConnectionStatus.AwaitingConnection,
-                ConnectionStatus.Connecting(macAddress),
-            )
-        }
-        // when we are connected to a device that becomes disconnected, update our connection status to disconnected
+        // A service may receive many start intents. Observe each stream once per lifetime.
         lifecycleScope.launch {
             connectionStatusFlow.collectLatest { connectionStatus ->
                 if (connectionStatus is ConnectionStatus.Connected) {
@@ -239,15 +216,21 @@ class DeviceService : LifecycleService() {
                             com.oppzippy.openscq30.lib.bindings.ConnectionStatus.Disconnected
                         ) {
                             Log.d(TAG, "device disconnected")
-                            connectionStatusFlow.value = ConnectionStatus.Disconnected
+                            if (connectionStatusFlow.value === connectionStatus) disconnect()
                         }
                     }
                 }
             }
         }
         lifecycleScope.launch {
-            connectionStatusFlow.first { it == ConnectionStatus.Disconnected }
-            stopSelf()
+            connectionStatusFlow.collectLatest {
+                if (it == ConnectionStatus.Disconnected) {
+                    // A fast failure can precede the binder's first observation.
+                    // Release bound clients even if they never saw Connecting.
+                    _isRunning.value = false
+                    stopSelf()
+                }
+            }
         }
         lifecycleScope.launch {
             connectionStatusFlow.collectLatest {
@@ -261,29 +244,90 @@ class DeviceService : LifecycleService() {
         lifecycleScope.launch {
             val widget = SettingWidget()
             connectionStatusFlow.collectLatest { connectionStatus ->
-                widget.updateAllConnectionStatus(applicationContext, session, connectionStatus)
-                if (connectionStatus is ConnectionStatus.Connected) {
+                if (connectionStatus !is ConnectionStatus.Connected) {
+                    widget.updateAllConnectionStatus(applicationContext, session, connectionStatus)
+                } else {
+                    // StateFlow immediately emits its current value on subscription.
                     connectionStatus.deviceManager.watchForChangeNotification.collectLatest {
                         widget.updateAllConnectionStatus(applicationContext, session, connectionStatus)
                     }
                 }
             }
         }
+    }
 
+    private var request: Job? = null
+    private var requestedAddress: String? = null
+    private var active: DeviceConnectionManager? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        _isRunning.value = true
+        startForeground(NOTIFICATION_ID, buildNotification())
+        intent?.getStringExtra(INTENT_EXTRA_MAC_ADDRESS)?.let { address ->
+            if (!address.equals(requestedAddress, ignoreCase = true)) connect(address)
+        }
         return START_REDELIVER_INTENT
+    }
+
+    private fun connect(address: String) {
+        val previous = request
+        previous?.cancel()
+        requestedAddress = address
+        connectionStatusFlow.value = ConnectionStatus.Connecting(address)
+        releaseDevice()
+        request = lifecycleScope.launch {
+            val trace = ConnectionTrace()
+            trace.mark(Event.REQUEST)
+            try {
+                previous?.join()
+                val device = session.connectWithBackends(
+                    connectionBackends(applicationContext, lifecycleScope, trace),
+                    address,
+                )
+                try {
+                    ensureActive()
+                    val manager = DeviceConnectionManager(device, trace)
+                    active = manager
+                    trace.mark(Event.CONNECTED)
+                    connectionStatusFlow.value = ConnectionStatus.Connected(manager)
+                } catch (failure: Exception) {
+                    device.close()
+                    throw failure
+                }
+            } catch (cancelled: CancellationException) {
+                trace.mark(Event.CANCELLED)
+                throw cancelled
+            } catch (_: OpenScq30Exception) {
+                ensureActive()
+                trace.mark(Event.FAILED)
+                Toast.makeText(applicationContext, R.string.error_connecting, Toast.LENGTH_SHORT).show()
+                requestedAddress = null
+                connectionStatusFlow.value = ConnectionStatus.Disconnected
+            }
+        }
+    }
+
+    private fun releaseDevice() {
+        active?.let {
+            it.trace.mark(Event.DISCONNECTED)
+            it.close()
+        }
+        active = null
+    }
+
+    private fun disconnect() {
+        request?.cancel()
+        requestedAddress = null
+        connectionStatusFlow.value = ConnectionStatus.Disconnected
+        releaseDevice()
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        Log.i(TAG, "stopping service")
         unregisterReceiver(broadcastReceiver)
         cancelNotification()
-        connectionStatusFlow.value.let {
-            if (it is ConnectionStatus.Connected) {
-                connectionStatusFlow.value = ConnectionStatus.Disconnected
-                it.deviceManager.close()
-            }
-        }
+        disconnect()
         MainScope().launch {
             SettingWidget().updateAllConnectionStatus(applicationContext, session, ConnectionStatus.Disconnected)
         }

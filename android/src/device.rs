@@ -29,14 +29,15 @@ impl OpenSCQ30Device {
             let connection_status_callback = connection_status_callback.clone();
             let inner = inner.clone();
             tokio::spawn(async move {
+                let mut status = inner.connection_status();
                 loop {
-                    if inner.connection_status().changed().await.is_err() {
+                    if status.changed().await.is_err() {
                         break;
                     }
-                    if let Some(callback) = connection_status_callback.lock().unwrap().as_ref() {
-                        callback.on_change(serializable::ConnectionStatus(
-                            inner.connection_status().borrow().to_owned(),
-                        ));
+                    let callback = connection_status_callback.lock().unwrap().clone();
+                    if let Some(callback) = callback {
+                        let current = status.borrow_and_update().to_owned();
+                        callback.on_change(serializable::ConnectionStatus(current));
                     }
                 }
             })
@@ -52,7 +53,8 @@ impl OpenSCQ30Device {
                     if watcher.changed().await.is_err() {
                         break;
                     }
-                    if let Some(callback) = watch_for_changes_callback.lock().unwrap().as_ref() {
+                    let callback = watch_for_changes_callback.lock().unwrap().clone();
+                    if let Some(callback) = callback {
                         callback.on_notify();
                     }
                 }
@@ -101,6 +103,25 @@ impl OpenSCQ30Device {
             .collect()
     }
 
+    /// One FFI transition per displayed category, including optional settings.
+    /// Passing None reads all categories in display order for the preset editor.
+    pub fn read_settings(&self, category: Option<serializable::CategoryId>) -> Vec<SettingEntry> {
+        let categories = match category {
+            Some(id) => vec![id.0],
+            None => self.inner.categories(),
+        };
+        categories
+            .into_iter()
+            .flat_map(|id| self.inner.settings_in_category(&id))
+            .filter_map(|id| {
+                self.inner.setting(&id).map(|value| SettingEntry {
+                    id: serializable::SettingId(id),
+                    value: serializable::Setting(value),
+                })
+            })
+            .collect()
+    }
+
     pub fn setting(&self, setting_id: serializable::SettingId) -> Option<serializable::Setting> {
         self.inner.setting(&setting_id.0).map(serializable::Setting)
     }
@@ -135,4 +156,10 @@ pub trait ConnectionStatusCallback: Send + Sync {
 #[uniffi::export(with_foreign)]
 pub trait NotificationCallback: Send + Sync {
     fn on_notify(&self);
+}
+
+#[derive(uniffi::Record)]
+pub struct SettingEntry {
+    id: serializable::SettingId,
+    value: serializable::Setting,
 }

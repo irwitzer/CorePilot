@@ -1,6 +1,7 @@
 package com.oppzippy.openscq30.actions
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -18,6 +19,13 @@ fun <Rule : TestRule, A : ComponentActivity> addAndConnectToDemoDevice(
     modelName: String,
 ) {
     addDemoDevice(composeRule, modelName)
+    // The pairing screen and the saved device row share the same model label.
+    // Wait for navigation to finish before selecting the saved device.
+    val add = composeRule.activity.getString(R.string.add)
+    composeRule.waitUntil(5000) {
+        composeRule.onAllNodes(hasContentDescription(add)).fetchSemanticsNodes().isNotEmpty() &&
+            composeRule.onAllNodes(hasText(modelName)).fetchSemanticsNodes().size == 1
+    }
     composeRule.onNodeWithText(modelName).performClick()
 }
 

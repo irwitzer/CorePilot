@@ -765,7 +765,8 @@ where
     }
 
     fn setting(&self, setting_id: &SettingId) -> Option<Setting> {
-        let state = self.state_sender.borrow().to_owned();
+        // A synchronous lookup only needs a read guard, not a deep copy of every setting.
+        let state = self.state_sender.borrow();
         self.module_collection
             .setting_manager
             .get(&state, setting_id)
@@ -794,7 +795,7 @@ where
         &self,
         setting_values: Vec<(SettingId, Value)>,
     ) -> device::Result<()> {
-        tracing::debug!("set values: {setting_values:?}");
+        tracing::debug!(count = setting_values.len(), "setting values");
         self.module_collection
             .set_setting_values(&self.state_sender, setting_values)
             .await

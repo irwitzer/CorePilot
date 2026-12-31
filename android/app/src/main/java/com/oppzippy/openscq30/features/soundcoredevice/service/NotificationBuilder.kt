@@ -78,7 +78,9 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
                 ).build(),
             )
 
-        quickPresetNames.take(2).filterNotNull().forEachIndexed { index, name ->
+        // Keep the stored slot index when the first slot is empty.
+        quickPresetNames.take(2).forEachIndexed { index, name ->
+            if (name == null) return@forEachIndexed
             builder.addAction(
                 buildQuickPresetNotificationAction(
                     index,

@@ -33,6 +33,7 @@ import androidx.compose.material3.TimePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -337,17 +338,21 @@ private fun MultiSelectWithRemove(
     onChange: (Value) -> Unit,
 ) {
     val values = setting.values.toSet()
-    MultiSelect(
-        name = name,
-        options = setting.setting.localizedOptions,
-        selectedOptions = setting.setting.options.mapIndexed { index, option ->
-            if (values.contains(option)) index else null
-        }.filterNotNull().toSet(),
-        onChange = { onChange(it.map { index -> setting.setting.options[index] }.toValue()) },
-        onRemove = { index ->
-            onChange(MultiSelectWithRemoveCommandInner.Remove(setting.setting.options[index]).toValue())
-        },
-    )
+    // A remove dialog stores a row index. Recreate it when the identities
+    // change, even if two rows happen to have the same display name.
+    key(setting.setting.options) {
+        MultiSelect(
+            name = name,
+            options = setting.setting.localizedOptions,
+            selectedOptions = setting.setting.options.mapIndexed { index, option ->
+                if (values.contains(option)) index else null
+            }.filterNotNull().toSet(),
+            onChange = { onChange(it.map { index -> setting.setting.options[index] }.toValue()) },
+            onRemove = { index ->
+                onChange(MultiSelectWithRemoveCommandInner.Remove(setting.setting.options[index]).toValue())
+            },
+        )
+    }
 }
 
 @Composable

@@ -138,11 +138,59 @@ fn handle_set_mac_addresses(
         .map(|mac_address_str| MacAddr6::from_str(&mac_address_str))
         .collect::<Result<Vec<MacAddr6>, macaddr::ParseError>>()
         .map_err(|err| SettingHandlerError::Other(Box::new(err)))?;
-    // Dual connections only allows for 2 connections, so don't allow connecting to more than that
-    if desired_connections.len() <= 2 {
-        for device in &mut dual_connections.devices {
-            device.is_connected = desired_connections.contains(&device.mac_address);
-        }
+    // A stale UI must never disconnect the current pair for an unknown target.
+    // Generic clients can submit the entire list. Preserve the existing no-op.
+    if desired_connections.len() > 2 {
+        return Ok(());
+    }
+    if desired_connections.iter().any(|mac| {
+        !dual_connections
+            .devices
+            .iter()
+            .any(|d| d.mac_address == *mac)
+    }) {
+        return Err(SettingHandlerError::Other(
+            "invalid multipoint selection".into(),
+        ));
+    }
+    for device in &mut dual_connections.devices {
+        device.is_connected = desired_connections.contains(&device.mac_address);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::devices::soundcore::common::packet::inbound::DualConnectionsDevicePacket;
+
+    #[test]
+    fn rejects_unknown_and_excess_targets_without_disconnecting() {
+        let initial = DualConnections {
+            is_enabled: true,
+            devices: DualConnectionsDevicePacket::demo().devices,
+        };
+        let mut state = initial.clone();
+        assert!(handle_set_mac_addresses(&mut state, vec!["FF:FF:FF:FF:FF:FF".into()]).is_err());
+        let all = initial
+            .devices
+            .iter()
+            .map(|d| d.mac_address.to_string().into())
+            .collect();
+        handle_set_mac_addresses(&mut state, all).unwrap();
+        assert_eq!(initial, state);
+        handle_set_mac_addresses(
+            &mut state,
+            vec!["00:00:00:00:00:00".into(), "00:00:00:00:00:02".into()],
+        )
+        .unwrap();
+        assert_eq!(
+            state
+                .devices
+                .iter()
+                .map(|d| d.is_connected)
+                .collect::<Vec<_>>(),
+            [true, false, true]
+        );
+    }
 }

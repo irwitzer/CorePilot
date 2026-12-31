@@ -10,9 +10,11 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.ActivityCompat
 import com.oppzippy.openscq30.R
+import com.oppzippy.openscq30.features.soundcoredevice.ConnectionTrace.Event
 import com.oppzippy.openscq30.lib.bindings.AndroidException
 import com.oppzippy.openscq30.lib.bindings.AndroidRfcommConnectionBackend
 import com.oppzippy.openscq30.lib.bindings.AndroidRfcommConnectionWriter
+import com.oppzippy.openscq30.lib.bindings.ConnectionException
 import com.oppzippy.openscq30.lib.bindings.MacAddr6
 import com.oppzippy.openscq30.lib.bindings.ManualConnectionBackends
 import com.oppzippy.openscq30.lib.bindings.ManualRfcommConnection
@@ -24,16 +26,24 @@ import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
-fun connectionBackends(context: Context, coroutineScope: CoroutineScope): ManualConnectionBackends =
-    ManualConnectionBackends(
-        rfcomm = AndroidRfcommConnectionBackendImpl(context, coroutineScope),
-    )
+internal fun connectionBackends(
+    context: Context,
+    coroutineScope: CoroutineScope,
+    trace: ConnectionTrace = ConnectionTrace(),
+): ManualConnectionBackends = ManualConnectionBackends(
+    rfcomm = AndroidRfcommConnectionBackendImpl(context, coroutineScope, trace),
+)
 
-class AndroidRfcommConnectionBackendImpl(private val context: Context, private val coroutineScope: CoroutineScope) :
-    AndroidRfcommConnectionBackend {
+internal class AndroidRfcommConnectionBackendImpl(
+    private val context: Context,
+    private val coroutineScope: CoroutineScope,
+    private val trace: ConnectionTrace = ConnectionTrace(),
+) : AndroidRfcommConnectionBackend {
     companion object {
         private const val TAG = "AndroidRfcommConnectionBackendImpl"
     }
@@ -68,7 +78,7 @@ class AndroidRfcommConnectionBackendImpl(private val context: Context, private v
                 return emptyList()
             }
 
-            val bondedDevices: Set<BluetoothDevice>? = bluetoothManager.adapter.bondedDevices
+            val bondedDevices: Set<BluetoothDevice>? = bluetoothManager.adapter?.bondedDevices
             if (bondedDevices == null) {
                 Log.e(TAG, "bondedDevices is null, see preceding error message from bluetooth adapter")
                 return emptyList()
@@ -77,7 +87,7 @@ class AndroidRfcommConnectionBackendImpl(private val context: Context, private v
             return bondedDevices.map {
                 val name: String? = it.name
                 if (name == null) {
-                    Log.w(TAG, "bonded device with mac address ${it.address} has null name")
+                    Log.w(TAG, "bonded device has no name")
                 }
                 ConnectionDescriptor(
                     name = name ?: context.getString(R.string.unknown),
@@ -102,6 +112,7 @@ class AndroidRfcommConnectionBackendImpl(private val context: Context, private v
                 Manifest.permission.BLUETOOTH_CONNECT,
             ) != PackageManager.PERMISSION_GRANTED
         ) {
+            trace.mark(Event.NO_PERMISSION)
             Log.e(TAG, "Missing BLUETOOTH_CONNECT permission")
             return
         }
@@ -112,134 +123,123 @@ class AndroidRfcommConnectionBackendImpl(private val context: Context, private v
                 Manifest.permission.ACCESS_FINE_LOCATION,
             ) != PackageManager.PERMISSION_GRANTED
         ) {
+            trace.mark(Event.NO_PERMISSION)
             Log.e(TAG, "Missing ACCESS_FINE_LOCATION permission on Android 10-11")
             return
         }
 
         val bluetoothManager: BluetoothManager? = context.getSystemService(BluetoothManager::class.java)
         if (bluetoothManager == null) {
+            trace.mark(Event.NO_ADAPTER)
             Log.e(TAG, "BluetoothManager is null. Does the system not support bluetooth?")
             return
         }
 
-        val bondedDevices: Set<BluetoothDevice>? = bluetoothManager.adapter.bondedDevices
+        val bondedDevices: Set<BluetoothDevice>? = bluetoothManager.adapter?.bondedDevices
         if (bondedDevices == null) {
+            trace.mark(Event.NO_ADAPTER)
             Log.e(TAG, "bondedDevices is null, see preceding error message from bluetooth adapter")
             return
         }
         val device = bondedDevices.find { it.address == macAddress }
         if (device == null) {
-            Log.w(TAG, "device with mac address $macAddress not found")
+            trace.mark(Event.NOT_PAIRED)
             return
         }
 
-        Log.d(TAG, "found device $macAddress")
         val uuid = when (serviceSelectionStrategy) {
             is RfcommServiceSelectionStrategy.Constant -> serviceSelectionStrategy.uuid
 
             is RfcommServiceSelectionStrategy.Dynamic -> {
                 val uuids = device.uuids?.map { it.uuid }
                 if (uuids == null) {
-                    Log.e(TAG, "error getting device service uuids")
+                    trace.mark(Event.NO_SERVICE)
                     return
                 }
-                Log.d(TAG, "found uuids: $uuids")
                 serviceSelectionStrategy.selectService.select(uuids)
             }
         }
 
-        Log.d(TAG, "selected uuid $uuid")
-
         val socket = try {
             device.createRfcommSocketToServiceRecord(uuid)
-        } catch (ex: IOException) {
-            Log.e(TAG, "error creating rfcomm socket", ex)
-            return
+        } catch (_: IOException) {
+            trace.mark(Event.SOCKET_ERROR)
+            throw AndroidException.Other("RFCOMM socket creation failed")
         }
-
         try {
+            // BluetoothSocket.connect blocks. Closing the socket interrupts a cancelled dial.
             withContext(Dispatchers.IO) {
-                socket.connect()
+                suspendCancellableCoroutine<Unit> { continuation ->
+                    continuation.invokeOnCancellation { socket.closeQuietly() }
+                    socket.connect()
+                    continuation.resumeWith(Result.success(Unit))
+                }
             }
-        } catch (_: CancellationException) {
-            try {
-                Log.d(TAG, "connection canceled, closing socket")
-                socket.close()
-                return
-            } catch (ex: IOException) {
-                Log.d(TAG, "error closing socket during cancellation", ex)
-            }
-        } catch (ex: IOException) {
-            Log.w(TAG, "error connecting to device", ex)
-            throw AndroidException.Other("error connecting to device")
+        } catch (cancelled: CancellationException) {
+            socket.closeQuietly()
+            throw cancelled
+        } catch (_: IOException) {
+            socket.closeQuietly()
+            trace.mark(Event.SOCKET_ERROR)
+            throw AndroidException.Other("RFCOMM connect failed")
         }
 
-        var manualRfcommConnection: ManualRfcommConnection? = null
-        manualRfcommConnection = ManualRfcommConnection(
-            AndroidRfcommConnectionWriterImpl(
-                socket = socket,
-                setConnectionStatus = { manualRfcommConnection?.setConnectionStatus(it) },
-            ),
+        trace.mark(Event.SOCKET_OPEN)
+        lateinit var connection: ManualRfcommConnection
+        connection = ManualRfcommConnection(
+            AndroidRfcommConnectionWriterImpl(socket, trace) { connection.setConnectionStatus(it) },
         )
-        coroutineScope.launch {
-            withContext(Dispatchers.IO) {
-                while (true) {
-                    try {
-                        val buffer = ByteArray(1000)
-                        // The socket will be closed from the rust side when we disconnect from the device, so when that
-                        // happens, this will throw, and we'll break out of the loop
-                        when (val size = socket.inputStream.read(buffer)) {
-                            -1 -> {
-                                Log.d(TAG, "end of stream")
-                                break
-                            }
-
-                            0 -> Unit
-
-                            else -> manualRfcommConnection.addInboundPacket(buffer.sliceArray(0..<size))
-                        }
-                    } catch (ex: IOException) {
-                        Log.d(TAG, "disconnected", ex)
+        outputBox.set(connection)
+        coroutineScope.launch(Dispatchers.IO) {
+            try {
+                val input = socket.inputStream
+                // Reuse the scratch space, but pass an owned copy across the native boundary.
+                val buffer = ByteArray(1000)
+                while (isActive) {
+                    val count = input.read(buffer)
+                    if (count < 0) {
+                        trace.mark(Event.END_OF_STREAM)
                         break
                     }
+                    if (count > 0) connection.addInboundPacket(buffer.copyOf(count))
                 }
-                manualRfcommConnection.setConnectionStatus(ConnectionStatus.Disconnected)
-                try {
-                    socket.close()
-                } catch (ex: IOException) {
-                    Log.d(TAG, "closing socket", ex)
-                }
+            } catch (_: IOException) {
+                trace.mark(Event.READ_ERROR)
+            } catch (_: ConnectionException) {
+                trace.mark(Event.END_OF_STREAM)
+            } finally {
+                socket.closeQuietly()
+                connection.setConnectionStatus(ConnectionStatus.Disconnected)
             }
         }
-
-        outputBox.set(manualRfcommConnection)
     }
 }
 
-class AndroidRfcommConnectionWriterImpl(
+private fun BluetoothSocket.closeQuietly() {
+    try {
+        close()
+    } catch (_: IOException) {
+        Log.w("CorePilotSocket", "Socket close failed")
+    }
+}
+
+internal class AndroidRfcommConnectionWriterImpl(
     private val socket: BluetoothSocket,
+    private val trace: ConnectionTrace,
     private val setConnectionStatus: (ConnectionStatus) -> Unit,
 ) : AndroidRfcommConnectionWriter {
-    companion object {
-        private const val TAG = "AndroidRfcommConnectionWriterImpl"
-    }
-
     override suspend fun write(data: ByteArray) {
         withContext(Dispatchers.IO) {
             try {
                 socket.outputStream.write(data)
-            } catch (ex: IOException) {
-                Log.d(TAG, "disconnected", ex)
+            } catch (_: IOException) {
+                trace.mark(Event.WRITE_ERROR)
                 setConnectionStatus(ConnectionStatus.Disconnected)
+                socket.closeQuietly()
+                throw AndroidException.Other("RFCOMM write failed")
             }
         }
     }
 
-    override fun closeSocket() {
-        try {
-            socket.close()
-        } catch (ex: IOException) {
-            Log.d(TAG, "closing socket", ex)
-        }
-    }
+    override fun closeSocket() = socket.closeQuietly()
 }

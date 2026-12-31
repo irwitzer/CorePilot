@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -137,21 +138,18 @@ private fun DeviceSettingsNavigationScreen(
                 title = {
                     val backStackEntry = navController.currentBackStackEntryAsState().value
                     if (backStackEntry != null) {
-                        val routeName =
-                            backStackEntry.destination.route?.let { routeNames[it] }
-                        val settingsCategory = try {
-                            translateCategoryId(backStackEntry.toRoute<Screen.SettingsCategory>().categoryId)
-                        } catch (_: Exception) {
-                            null
-                        }
-                        val editQuickPreset = try {
-                            backStackEntry.toRoute<Screen.EditQuickPreset>().name
-                        } catch (_: Exception) {
-                            null
-                        }
-                        val modelName = translateDeviceModel(connectionStatus.deviceManager.device.model())
+                        val destination = backStackEntry.destination
+                        val title = when {
+                            destination.hasRoute<Screen.SettingsCategory>() ->
+                                translateCategoryId(backStackEntry.toRoute<Screen.SettingsCategory>().categoryId)
 
-                        Text(routeName ?: settingsCategory ?: editQuickPreset ?: modelName)
+                            destination.hasRoute<Screen.EditQuickPreset>() ->
+                                backStackEntry.toRoute<Screen.EditQuickPreset>().name
+
+                            else -> routeNames[destination.route]
+                                ?: translateDeviceModel(connectionStatus.deviceManager.device.model())
+                        }
+                        Text(title)
                     }
                 },
                 navigationIcon = {

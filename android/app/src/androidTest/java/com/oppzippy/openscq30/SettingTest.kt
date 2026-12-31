@@ -21,18 +21,54 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import com.oppzippy.openscq30.actions.addAndConnectToDemoDevice
 import com.oppzippy.openscq30.extensions.assertRangeValueApproxEquals
+import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
+import com.oppzippy.openscq30.lib.bindings.newSessionWithInMemoryDb
 import com.oppzippy.openscq30.lib.bindings.translateCategoryId
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.bindings.translateSettingId
+import com.oppzippy.openscq30.lib.hilt.OpenSCQ30SessionModule
+import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.UninstallModules
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
+@UninstallModules(OpenSCQ30SessionModule::class)
 @HiltAndroidTest
 class SettingTest : OpenSCQ30RootTestBase() {
+    // Room and the native preset store have independent lifetimes.
+    @BindValue
+    val session: OpenScq30Session = runBlocking { newSessionWithInMemoryDb() }
+
+    private fun openCategory(id: String) {
+        val label = translateCategoryId(id)
+        awaitText(label)
+        composeRule.onNodeWithText(label).performClick()
+    }
+
+    @Test
+    fun switchSecondSportX20Peer() {
+        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3968"))
+        openCategory("dualConnections")
+        composeRule.onNodeWithText("Phone").assertIsOn()
+        composeRule.onNodeWithText("Tablet").assertIsOn().performClick()
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodes(hasTextExactly("Tablet") and androidx.compose.ui.test.isOff())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Computer").assertIsOff().performClick()
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodes(hasTextExactly("Computer") and androidx.compose.ui.test.isOn())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Phone").assertIsOn()
+        composeRule.onNodeWithText("Tablet").assertIsOff()
+    }
+
     @Test
     fun testWindNoiseSuppression() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3959"))
-        composeRule.onNodeWithText(translateCategoryId("soundModes")).performClick()
+        openCategory("soundModes")
         composeRule.onNodeWithText(translateSettingId("windNoiseSuppression"))
             .assertIsOff()
             .performClick()
@@ -42,7 +78,7 @@ class SettingTest : OpenSCQ30RootTestBase() {
     @Test
     fun testCustomNoiseCanceling() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3951"))
-        composeRule.onNodeWithText(translateCategoryId("soundModes")).performClick()
+        openCategory("soundModes")
         composeRule.onNodeWithTag(translateSettingId("customNoiseCanceling") + " slider")
             .assertRangeValueApproxEquals(0f)
             .performTouchInput { click(centerRight) }
@@ -52,7 +88,7 @@ class SettingTest : OpenSCQ30RootTestBase() {
     @Test
     fun testNoiseCancelingMode() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3951"))
-        composeRule.onNodeWithText(translateCategoryId("soundModes")).performClick()
+        openCategory("soundModes")
         composeRule.onNodeWithText("Noise Canceling").performClick()
         composeRule.onNodeWithText("Normal").performClick().assertExists()
         composeRule.onNodeWithText("Noise Canceling").assertDoesNotExist()
@@ -61,7 +97,7 @@ class SettingTest : OpenSCQ30RootTestBase() {
     @Test
     fun testPresetEqualizerProfile() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3951"))
-        composeRule.onNodeWithText(translateCategoryId("equalizer")).performClick()
+        openCategory("equalizer")
         composeRule.onNodeWithText("Acoustic").performClick()
         // TODO assert that Acoustic is selected
     }
@@ -69,7 +105,7 @@ class SettingTest : OpenSCQ30RootTestBase() {
     @Test
     fun testCustomEqualizerProfile() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3951"))
-        composeRule.onNodeWithText(translateCategoryId("equalizer")).performClick()
+        openCategory("equalizer")
         composeRule.onNodeWithText(getString(R.string.custom)).performClick()
 
         // Add a custom equalizer profile
@@ -93,7 +129,7 @@ class SettingTest : OpenSCQ30RootTestBase() {
 
         // Add a custom equalizer profile
         // TODO add multiple profiles
-        composeRule.onNodeWithText(translateCategoryId("equalizer")).performClick()
+        openCategory("equalizer")
         composeRule.onNodeWithText(getString(R.string.custom)).performClick()
         composeRule.onNodeWithContentDescription(getString(R.string.add)).performClick()
         composeRule.onNodeWithText(getString(R.string.name)).performTextInput("Test Profile")
@@ -101,7 +137,7 @@ class SettingTest : OpenSCQ30RootTestBase() {
         composeRule.onNodeWithContentDescription(getString(R.string.back)).performClick()
 
         // Select it for export
-        composeRule.onNodeWithText(translateCategoryId("equalizerImportExport")).performClick()
+        openCategory("equalizerImportExport")
         composeRule.onNode(hasTextExactly("Test Profile") and isToggleable()).performClick()
         composeRule.waitForIdle()
         composeRule.onNode(hasTextExactly("Test Profile") and isToggleable()).assertIsOn()
@@ -110,7 +146,7 @@ class SettingTest : OpenSCQ30RootTestBase() {
     @Test
     fun testEqualizer() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3951"))
-        composeRule.onNodeWithText(translateCategoryId("equalizer")).performClick()
+        openCategory("equalizer")
         composeRule.onNodeWithText(getString(R.string.custom)).performClick()
         val firstBandTextInput = hasTestTag("equalizerInput100")
         composeRule.onNode(firstBandTextInput).performTextClearance()
@@ -123,7 +159,7 @@ class SettingTest : OpenSCQ30RootTestBase() {
     @Test
     fun testImportString() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3951"))
-        composeRule.onNodeWithText(translateCategoryId("equalizerImportExport")).performClick()
+        openCategory("equalizerImportExport")
         composeRule.onNodeWithText(translateSettingId("importCustomEqualizerProfiles")).performTextInput(
             """[{"name": "test profile", "volumeAdjustments": [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]}]""",
         )
@@ -135,7 +171,7 @@ class SettingTest : OpenSCQ30RootTestBase() {
     @Test
     fun testA3116PresetEqualizerProfile() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3116"))
-        composeRule.onNodeWithText(translateCategoryId("equalizer")).performClick()
+        openCategory("equalizer")
         composeRule.onNodeWithText("Bass Up").performClick()
         composeRule.onNode(hasTextExactly(getString(R.string.none)) and hasAnyAncestor(isDialog()))
             .performClick()
@@ -145,7 +181,7 @@ class SettingTest : OpenSCQ30RootTestBase() {
     @Test
     fun testA3116CustomEqualizerProfile() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3116"))
-        composeRule.onNodeWithText(translateCategoryId("equalizer")).performClick()
+        openCategory("equalizer")
 
         // Add a custom equalizer profile
         composeRule.onNodeWithContentDescription(getString(R.string.add)).performClick()

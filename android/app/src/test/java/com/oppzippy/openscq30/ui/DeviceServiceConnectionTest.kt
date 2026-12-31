@@ -58,4 +58,19 @@ class DeviceServiceConnectionTest {
         // It will throw an exception if it times out, so no need to assert
         connection.connectionStatusFlow.timeout(10.milliseconds).first { it is ConnectionStatus.Connecting }
     }
+
+    @Test
+    fun replacementStopsObservingPreviousService() = runTest {
+        val connection = DeviceServiceConnection()
+        every { binder.getService() } returns service
+        connection.onServiceConnected(null, binder)
+        val replacement = MutableStateFlow<ConnectionStatus>(ConnectionStatus.AwaitingConnection)
+        every { service.connectionStatusFlow } returns replacement
+        connection.onServiceConnected(null, binder)
+        assertEquals(0, connectionStatusFlow.subscriptionCount.value)
+        assertEquals(1, replacement.subscriptionCount.value)
+        connection.onServiceDisconnected(null)
+        assertEquals(0, replacement.subscriptionCount.value)
+        assertEquals(ConnectionStatus.Disconnected, connection.connectionStatusFlow.value)
+    }
 }

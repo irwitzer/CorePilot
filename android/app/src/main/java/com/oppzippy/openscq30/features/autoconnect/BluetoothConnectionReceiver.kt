@@ -43,7 +43,7 @@ class BluetoothConnectionReceiver(
             if (device != null) {
                 coroutineScope.launch {
                     if (isPaired(context, device.address)) {
-                        Log.d(TAG, "auto connecting to ${device.address}")
+                        Log.d(TAG, "automatic connection requested")
                         val serviceIntent = Intent(context, DeviceService::class.java)
                         serviceIntent.putExtra(DeviceService.INTENT_EXTRA_MAC_ADDRESS, device.address)
                         context.startForegroundService(serviceIntent)
@@ -55,9 +55,7 @@ class BluetoothConnectionReceiver(
 
     private suspend fun isPaired(context: Context, macAddress: String): Boolean {
         val deviceManager = context.getSystemService(CompanionDeviceManager::class.java)
-        val isAssociated = deviceManager.associations.find { it.equals(macAddress, ignoreCase = true) } != null
-        val isPairedWithOpenSCQ30 =
-            session.pairedDevices().find { it.macAddress.equals(macAddress, ignoreCase = true) } != null
-        return isAssociated && isPairedWithOpenSCQ30
+        return deviceManager.associations.any { it.equals(macAddress, ignoreCase = true) } &&
+            session.pairedDevices().any { it.macAddress.equals(macAddress, ignoreCase = true) }
     }
 }

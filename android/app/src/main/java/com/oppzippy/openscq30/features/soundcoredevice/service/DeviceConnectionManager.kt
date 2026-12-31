@@ -1,5 +1,6 @@
 package com.oppzippy.openscq30.features.soundcoredevice.service
 
+import com.oppzippy.openscq30.features.soundcoredevice.ConnectionTrace
 import com.oppzippy.openscq30.lib.bindings.ConnectionStatusCallback
 import com.oppzippy.openscq30.lib.bindings.NotificationCallback
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Device
@@ -7,7 +8,8 @@ import com.oppzippy.openscq30.lib.wrapper.ConnectionStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-class DeviceConnectionManager(val device: OpenScq30Device) : AutoCloseable {
+class DeviceConnectionManager internal constructor(val device: OpenScq30Device, internal val trace: ConnectionTrace) :
+    AutoCloseable {
     val connectionStatusFlow = MutableStateFlow(ConnectionStatus.Connected)
 
     val watchForChangeNotification = MutableStateFlow(0)

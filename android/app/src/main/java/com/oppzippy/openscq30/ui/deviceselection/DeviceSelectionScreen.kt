@@ -53,13 +53,11 @@ fun DeviceSelectionScreen(
     PermissionCheck(
         permission = bluetoothPermission,
         prompt = stringResource(R.string.bluetooth_permission_is_required),
-        onPermissionGranted = { viewModel.refreshPairedDevices() },
     ) {
         if (needsLocationPermission) {
             PermissionCheck(
                 permission = Manifest.permission.ACCESS_FINE_LOCATION,
                 prompt = stringResource(R.string.location_permission_is_required),
-                onPermissionGranted = { viewModel.refreshPairedDevices() },
             ) {
                 DeviceSelectionContent(navController, viewModel, onDeviceSelected)
             }
@@ -75,6 +73,7 @@ private fun DeviceSelectionContent(
     viewModel: DeviceSelectionViewModel,
     onDeviceSelected: (device: PairedDevice) -> Unit,
 ) {
+    LaunchedEffect(viewModel) { viewModel.refreshPairedDevices() }
     NavHost(
         navController = navController,
         startDestination = Screen.Connect,
