@@ -71,7 +71,7 @@ Im Test für 3.4.3 lieferte die Box 64 Bytes Status für `0101`, keine Liste fü
 
 ## Bluetooth-Trennung ab 3.4.6
 
-Die Hersteller-App sendete bei „Verbindung abbrechen“ an Firmware 4.5.6 den Befehl `0193` ohne Nutzdaten. Die Box bestätigte ihn ohne Nutzdaten und trennte die Tablet-Verbindung. Ob eine zweite Quelle verbunden bleibt, ist offen. OwlSwitch bietet den Befehl deshalb getrennt vom lokalen Kettensymbol unter Geräteinfo an.
+Die Hersteller-App sendete bei „Verbindung abbrechen“ an Firmware 4.5.6 den Befehl `0193` ohne Nutzdaten. Die Box bestätigte ihn ohne Nutzdaten und trennte die Tablet-Verbindung. Beim späteren Test mit gleichzeitig über A2DP verbundenem POCO X7 Pro und Galaxy Tab bestätigte die Box den Befehl vom Tablet und trennte beide Quellen. Das POCO protokollierte die Trennung durch das entfernte Gerät. Ab 3.4.9 trägt die getrennte Aktion in der Geräteinfo die Bezeichnung „Alle Bluetooth-Quellen trennen“. Sie ist bordeauxrot hervorgehoben. Die lokale Kette sendet diesen Befehl nie.
 
 ## Steuerungswechsel ab 3.4.8
 

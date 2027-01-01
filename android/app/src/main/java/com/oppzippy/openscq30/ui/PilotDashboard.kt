@@ -682,20 +682,24 @@ internal fun Dashboard(
                     }
                     if (!demo && model.isPilotSpeaker()) {
                         val actions = LocalBluetooth.current
-                        TextButton(enabled = actions.pending == null, onClick = {
-                            panel = ""
-                            actions.disconnectSpeaker(address)
-                        }) {
-                            Text(
-                                if (model == "SoundcoreA3118") {
-                                    tr("Alle Bluetooth-Quellen trennen", "Disconnect all Bluetooth sources")
-                                } else {
-                                    tr("Bluetooth an der Box trennen", "Disconnect Bluetooth at speaker")
-                                },
-                            )
+                        androidx.compose.material3.Button(
+                            enabled = actions.pending == null,
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF812D47),
+                                contentColor = Color.White,
+                            ),
+                            onClick = {
+                                panel = ""
+                                actions.disconnectSpeaker(address)
+                            },
+                        ) {
+                            Text(tr("Alle Bluetooth-Quellen trennen", "Disconnect all Bluetooth sources"))
                         }
                         Text(
-                            tr("Kann auch andere verbundene Geräte trennen.", "May also disconnect other devices."),
+                            tr(
+                                "Die Box trennt auch die Verbindung zu anderen Geräten.",
+                                "The speaker also disconnects from other devices.",
+                            ),
                             color = dim,
                         )
                     }
