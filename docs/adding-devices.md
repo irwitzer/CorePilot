@@ -1,6 +1,6 @@
 # Adding audio devices to OwlSwitch
 
-See [where to request support](request-soundcore-device.md) before proposing a new model. The [driver notes](development.md) cover packet layouts inherited from OpenSCQ30.
+Send Soundcore device requests and driver contributions to [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30/issues). See [support guidelines](request-soundcore-device.md) for details. The [driver notes](development.md) cover packet layouts inherited from OpenSCQ30.
 
 ## Start with the basic check
 

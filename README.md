@@ -1,25 +1,29 @@
 # OwlSwitch
 
-OwlSwitch is an open-source Android app for Bluetooth headphones and speakers. Switch between a phone and a laptop on a Multipoint headset, adjust noise cancellation or save an EQ preset for each device. Available controls depend on the model and firmware.
+OwlSwitch is an open-source Android app for managing Bluetooth headphones and speakers. On a compatible Multipoint headset, you can keep your phone connected and switch the second connection from your laptop to your tablet directly from Android’s Quick Settings.
+
+Each device has its own dashboard. Choose which controls appear, arrange them in the order you use them and save presets for noise cancellation, EQ and other settings your device supports.
 
 ## Getting started
 
-1. [Build and install OwlSwitch](docs/build-android.md). To explore without audio hardware, start the demo.
-2. Pair your headphones or speaker in Android. In OwlSwitch, open **Devices → Add device** and select the paired product.
-3. Swipe across the **Controls** header to browse devices. Tap the speaker to change Android’s media output. Use **Multipoint** to switch the sources connected to the headset itself.
-
-Under **More**, customize each dashboard and set up optional backups. Google Drive currently uses Android’s file picker. Keep backup files private.
+1. [Build and install OwlSwitch](docs/build-android.md). You can explore the built-in demo without any audio hardware.
+2. Pair your device in Android, then select it under **Devices → Add device**.
+3. Swipe across the **Controls** header to browse devices. Tap the speaker to change Android’s media output.
 
 ## Supported devices
+
+OwlSwitch uses drivers from the [OpenSCQ30 device list](https://github.com/Oppzippy/OpenSCQ30#supported-devices). I also maintain controls for two speakers I can test myself, the [Soundcore Motion Boom](docs/motion-boom.md) and [Soundcore Select 4 Go](docs/select-4-go.md).
+
+**Please send Soundcore device requests, protocol findings and driver contributions directly to [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30/issues).** I don’t accept pull requests here for devices I can’t test myself.
+
+<details>
+<summary>View the OwlSwitch device list and tested features</summary>
 
 - **Basic** — Android connection status and standard Bluetooth service checks.
 - **Extended** — Tested device controls such as EQ and timers.
 - **Full** — Device controls plus verified Multipoint source selection.
 
 Ratings reflect [hardware tests](docs/bluetooth-tests.md#hardware-evidence-behind-the-device-list). A blank cell means the driver is available but its support level is unverified.
-
-<details>
-<summary>Show the device list</summary>
 
 <!-- devices:start -->
 
@@ -73,16 +77,18 @@ Ratings reflect [hardware tests](docs/bluetooth-tests.md#hardware-evidence-behin
 
 <!-- devices:end -->
 
-The IDs are driver keys. Select 4 Go uses A31B1 internally. The retail model number can differ. On [Motion Boom](docs/motion-boom.md) and [Select 4 Go](docs/select-4-go.md), you can control playback. Neither speaker reported a list of remote sources during testing.
+The IDs are driver keys. The Select 4 Go retail model number may differ from A31B1. Both speakers support playback controls. Neither returned a selectable list of remote sources during testing.
 
 </details>
 
-## Development and support
+## OwlSwitch bugs and development
 
-- [Android build and tests](docs/build-android.md) · [Device detection](docs/adding-devices.md) · [Bluetooth checks](docs/bluetooth-tests.md) · [Codecs](docs/android-codecs.md) · [Changelog](CHANGELOG.md)
-- [Report an OwlSwitch bug](https://github.com/irwitzer/OwlSwitch/issues/new/choose). This is a personal project. Fixes depend on available time and test hardware.
-- Send new Soundcore device requests and protocol findings to [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30/issues). OwlSwitch accepts device changes only for hardware the maintainer can test or drivers already accepted upstream.
+I develop OwlSwitch as a personal learning project. [App bug reports](https://github.com/irwitzer/OwlSwitch/issues/new/choose) are welcome. Please include the app version, Android version and steps to reproduce the problem. I can’t guarantee a fix or a timeline.
 
-OwlSwitch builds on [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30) by Kyle Scheuing and contributors. Their work on Bluetooth protocols and device drivers makes these controls possible. [Sponsor the upstream maintainer](https://github.com/sponsors/Oppzippy).
+[Build and tests](docs/build-android.md) · [Device detection](docs/adding-devices.md) · [Bluetooth checks](docs/bluetooth-tests.md) · [Codecs](docs/android-codecs.md) · [Changelog](CHANGELOG.md)
+
+## Credits
+
+Thanks to Kyle Scheuing and the [OpenSCQ30 contributors](https://github.com/Oppzippy/OpenSCQ30/graphs/contributors) for the Bluetooth protocol research and device drivers behind OwlSwitch. To support that work, [sponsor Kyle directly](https://github.com/sponsors/Oppzippy).
 
 [GNU GPL v3 or later](LICENSE.txt)
