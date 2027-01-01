@@ -1,3 +1,5 @@
+> These instructions cover the desktop clients inherited from OpenSCQ30. For OwlSwitch, follow the [Android build guide](build-android.md).
+
 ## Building openscq30-cli on macOS
 
 1. Install rust

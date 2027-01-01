@@ -37,6 +37,13 @@ class CatalogTest(unittest.TestCase):
         for kind in ("speaker", "earbuds", "headphones"):
             self.assertIn("generic_" + kind, resources)
 
+    def test_published_device_list_matches_registry(self):
+        generate = runpy.run_path(str(ROOT / "scripts/generate-readme"))
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertEqual(readme, generate["render"](readme),
+                         "Run python -I -B scripts/generate-readme after a model change")
+        self.assertTrue(set(generate["RATINGS"].values()) <= {"Extended", "Full"})
+
     def test_scaffolding_preserves_existing_demo_addresses(self):
         plan = runpy.run_path(str(ROOT / "lib/scripts/new-soundcore-device.py"))["plan"]
         before = REGISTRY.read_text(encoding="utf-8")

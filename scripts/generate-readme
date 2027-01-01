@@ -1,20 +1,47 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/usr/bin/env python3
+"""Refresh the device list without rebuilding the app or replacing README prose."""
 
-script_path="$(readlink -f -- "$0")"
-cd "$(dirname "$script_path")/.."
+from pathlib import Path
+import re
 
-table=$(
-    printf '%s\n%s\n%s' \
-        '|Model|Name|' \
-        '|-|-|' \
-        "$(cargo run --bin openscq30 -- list-models --json |
-            jq --raw-output '.[] |
-                select(.model != "SoundcoreDevelopment") |
-                "|" + (.model | ltrimstr("Soundcore")) + "|" + .name + "|"'
-        )"
-)
 
-cat README.md.in |
-    sd --fixed-strings '@SUPPORTED_DEVICES_TABLE@' "$table" |
-    prettier --parser markdown > README.md
+ROOT = Path(__file__).resolve().parents[1]
+START = "<!-- devices:start -->"
+END = "<!-- devices:end -->"
+
+# Rate hardware only after documenting an observation in docs/bluetooth-tests.md.
+RATINGS = {"A3118": "Extended", "A31B1": "Extended", "A3968": "Full"}
+STANDARD_DEVICES = ("ACTON BLUETOOTH", "Philips TAT1209")
+
+
+def device_table():
+    registry = (ROOT / "lib/src/devices/device_model.rs").read_text(encoding="utf-8")
+    enum = registry.split("pub enum DeviceModel {", 1)[1].split("\n}", 1)[0]
+    models = sorted(re.findall(r"^\s*Soundcore([A-Z0-9]+),", enum, re.MULTILINE))
+    catalog = (ROOT / "lib/i18n/en/openscq30-lib.ftl").read_text(encoding="utf-8")
+    names = dict(re.findall(r"^soundcore-([a-z0-9]+) = (.+)$", catalog, re.MULTILINE))
+    if not models or RATINGS.keys() - set(models):
+        raise ValueError("Check the Rust device catalog and verified support levels")
+
+    rows = [("ID", "Device", "Support")]
+    rows.extend((key, names[key.lower()], RATINGS.get(key, "")) for key in models)
+    rows.extend(("—", name, "Basic") for name in STANDARD_DEVICES)
+    widths = [max(map(len, column)) for column in zip(*rows)]
+    rows.insert(1, ["-" * width for width in widths])
+    return "\n".join(
+        "| " + " | ".join(value.ljust(width) for value, width in zip(row, widths)) + " |"
+        for row in rows
+    )
+
+
+def render(text):
+    if text.count(START) != 1 or text.count(END) != 1:
+        raise ValueError("Expected one pair of device list markers in README.md")
+    before, rest = text.split(START)
+    _, after = rest.split(END)
+    return f"{before}{START}\n\n{device_table()}\n\n{END}{after}"
+
+
+if __name__ == "__main__":
+    path = ROOT / "README.md"
+    path.write_text(render(path.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")

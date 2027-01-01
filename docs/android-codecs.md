@@ -8,27 +8,27 @@ Unter **Mehr → App-Einstellungen → OwlSwitch Lab** erst **Experimentelle Fun
 
 Die Profilzeile zeigt A2DP, LE Audio, HFP/HSP und AVRCP in fester Reihenfolge, sofern die Verbindung oder ein passender Dienst bekannt ist. Hervorgehoben sind nur [von Android als verbunden gemeldete Profile](https://developer.android.com/reference/android/bluetooth/BluetoothProfile). Auch pausierte Medienverbindungen bleiben hervorgehoben. Die normale Schriftfarbe kennzeichnet bekannte Unterstützung aus dem Android-Dienstespeicher. HFP und HSP teilen sich eine Schnittstelle. Für AVRCP fehlt die öffentliche Verbindungsabfrage. Ein LE-Audio-Profil liefert keinen A2DP-Codec.
 
-Die Auswahl stammt aus dem Status des konkreten Geräts. Die [Produktseite des Sport X20](https://www.soundcore.com/products/a3968-sport-x20-earbuds) nennt SBC und AAC. Die [FAQ zur Select 4 Go](https://service.soundcore.com/fr/article-description/Soundcore-Select-4-Go-FAQ) nennt SBC und MPEG-2 AAC-LC. Für die ursprüngliche Motion Boom A3118 ist hier keine vollständige Herstellerliste belegt. Bei der Select ist A31B1 der interne Treiberschlüssel. Angebots- und Gehäusebezeichnungen können davon abweichen.
+Die Auswahl stammt aus dem Status des konkreten Geräts. Beim getesteten Sport X20 meldete Android SBC und AAC. Die [FAQ zur Select 4 Go](https://service.soundcore.com/fr/article-description/Soundcore-Select-4-Go-FAQ) nennt SBC und MPEG-2 AAC-LC. Für die ursprüngliche Motion Boom A3118 ist hier keine vollständige Herstellerliste belegt. Bei der Select ist A31B1 der interne Treiberschlüssel. Angebots- und Gehäusebezeichnungen können davon abweichen.
 
-## Messungen auf dem Galaxy Tab S6 Lite
+## Frühere Messungen auf dem Galaxy Tab S6 Lite
 
-Android 14, API 34, OwlSwitch Debug 2.20.0 (1037). Die Abfrage erfolgte in den Geräteansichten. Die Android-Diagnose diente unabhängig zur Gegenprüfung. Es wurden weder gespeicherte Kopplungen entfernt noch Lautstärken geändert. Zeitangaben geben die Prüffenster an. Die exakte Funklatenz wurde nicht gemessen.
+Diese Messreihe stammt aus dem Debug-Build 2.20.0 (1037) unter Android 14. Sie dokumentiert die getestete Hardware. Die Abfrage erfolgte in den Geräteansichten. Die Android-Diagnose diente unabhängig zur Gegenprüfung. Es wurden weder gespeicherte Kopplungen entfernt noch Lautstärken geändert. Zeitangaben geben die Prüffenster an. Die exakte Funklatenz wurde nicht gemessen.
 
-| Gerät und Zustand | Status lesbar | Aktiv vorher | Wählbar | Anforderung | Rückmeldung | Nach 3 s | Nach Wiederverbindung | Gegenprüfung |
-|---|---|---|---|---|---|---|---|---|
-| ACTON BLUETOOTH, Basis | Ja | SBC | SBC | keine | Anzeige | entfällt | offen | Android stimmt überein |
-| Philips TAT1209, Basis | Ja | SBC | SBC | keine | Anzeige | entfällt | offen | Android stimmt überein |
-| Motion Boom, pausiert | Ja | SBC | SBC | keine | Anzeige | entfällt | offen | Android stimmt überein |
-| Select 4 Go 4.3.6, pausiert, 1 | Ja | AAC | AAC, SBC | SBC | SBC innerhalb 5 s | SBC | siehe 4 | Android bestätigt SBC |
-| Select 4 Go, 2 | Ja | SBC | AAC, SBC | AAC | AAC innerhalb 5 s | AAC | siehe 4 | App |
-| Select 4 Go, 3 | Ja | AAC | AAC, SBC | SBC | SBC innerhalb 5 s | SBC | siehe 4 | App |
-| Select 4 Go, 4 | Ja | SBC | AAC, SBC | AAC | AAC innerhalb 5 s | AAC | AAC | Android bestätigt AAC |
-| Sport X20 01.65, Multipoint, pausiert, 1 | Ja | AAC | AAC, SBC | SBC | SBC innerhalb 5 s | SBC | siehe 4 | Android bestätigt SBC |
-| Sport X20, 2 | Ja | SBC | AAC, SBC | AAC | AAC innerhalb 5 s | AAC | siehe 4 | App |
-| Sport X20, 3 | Ja | AAC | AAC, SBC | SBC | SBC innerhalb 5 s | SBC | siehe 4 | App |
-| Sport X20, 4 | Ja | SBC | AAC, SBC | AAC | AAC innerhalb 5 s | AAC | AAC | Android bestätigt AAC |
-| Select 4 Go, lautloser PCM-Datenstrom | Ja | AAC | AAC, SBC | keine | aktive Ausgabe | entfällt | entfällt | Android meldet nur Select spielend |
-| Sport X20, lautloser PCM-Datenstrom | Ja | AAC | AAC, SBC | keine | aktive Ausgabe | entfällt | entfällt | Android meldet nur X20 spielend |
+| Gerät und Zustand                        | Status lesbar | Aktiv vorher | Wählbar  | Anforderung | Rückmeldung       | Nach 3 s | Nach Wiederverbindung | Gegenprüfung                       |
+| ---------------------------------------- | ------------- | ------------ | -------- | ----------- | ----------------- | -------- | --------------------- | ---------------------------------- |
+| ACTON BLUETOOTH, Basis                   | Ja            | SBC          | SBC      | keine       | Anzeige           | entfällt | offen                 | Android stimmt überein             |
+| Philips TAT1209, Basis                   | Ja            | SBC          | SBC      | keine       | Anzeige           | entfällt | offen                 | Android stimmt überein             |
+| Motion Boom, pausiert                    | Ja            | SBC          | SBC      | keine       | Anzeige           | entfällt | offen                 | Android stimmt überein             |
+| Select 4 Go 4.3.6, pausiert, 1           | Ja            | AAC          | AAC, SBC | SBC         | SBC innerhalb 5 s | SBC      | siehe 4               | Android bestätigt SBC              |
+| Select 4 Go, 2                           | Ja            | SBC          | AAC, SBC | AAC         | AAC innerhalb 5 s | AAC      | siehe 4               | App                                |
+| Select 4 Go, 3                           | Ja            | AAC          | AAC, SBC | SBC         | SBC innerhalb 5 s | SBC      | siehe 4               | App                                |
+| Select 4 Go, 4                           | Ja            | SBC          | AAC, SBC | AAC         | AAC innerhalb 5 s | AAC      | AAC                   | Android bestätigt AAC              |
+| Sport X20 01.65, Multipoint, pausiert, 1 | Ja            | AAC          | AAC, SBC | SBC         | SBC innerhalb 5 s | SBC      | siehe 4               | Android bestätigt SBC              |
+| Sport X20, 2                             | Ja            | SBC          | AAC, SBC | AAC         | AAC innerhalb 5 s | AAC      | siehe 4               | App                                |
+| Sport X20, 3                             | Ja            | AAC          | AAC, SBC | SBC         | SBC innerhalb 5 s | SBC      | siehe 4               | App                                |
+| Sport X20, 4                             | Ja            | SBC          | AAC, SBC | AAC         | AAC innerhalb 5 s | AAC      | AAC                   | Android bestätigt AAC              |
+| Select 4 Go, lautloser PCM-Datenstrom    | Ja            | AAC          | AAC, SBC | keine       | aktive Ausgabe    | entfällt | entfällt              | Android meldet nur Select spielend |
+| Sport X20, lautloser PCM-Datenstrom      | Ja            | AAC          | AAC, SBC | keine       | aktive Ausgabe    | entfällt | entfällt              | Android meldet nur X20 spielend    |
 
 Für die drei beobachteten Einzelwerte genügt eine Anzeige. Bei Select und X20 ist die manuelle Wahl auf diesem Tablet als Lab-Funktion sinnvoll. Beide Geräte behielten am Ende den Ausgangscodec. Wechsel unter hörbarer Musik und isolierte Einzelverbindungen bleiben als gesonderte Abnahme offen. Mehrere Audiogeräte waren zeitweise gleichzeitig verbunden. Spätere Versuche, ACTON, Philips und Motion Boom erneut zu verbinden, gelangen in diesem Durchlauf nicht.
 

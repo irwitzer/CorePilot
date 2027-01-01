@@ -171,7 +171,7 @@ let devices,
     modal,
     returnFocus,
     logs = [];
-const startKey = 'corepilot.start';
+const startKey = 'owlswitch.start';
 function readStart() {
     try {
         const value = Number(localStorage.getItem(startKey));

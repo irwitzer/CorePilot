@@ -1,12 +1,12 @@
-# Soundcore Select 4 Go in OwlSwitch 2.15
+# Soundcore Select 4 Go
 
 ## Inbetriebnahme und Grenzen
 
 Auf dem Samsung SM-P619 mit Android 14 wurde die bereits gekoppelte Box zunächst nur von Android erkannt. Nach dem Update der Soundcore-App aus Google Play von 3.6.1 auf 5.0.50 erschien die Select 4 Go in der automatischen Suche. Die App wurde für die unabhängigen Protokolltests geschlossen. OwlSwitch hat die Box anschließend über die Geräteauswahl als eigenes Modell hinzugefügt. Das violett-gelbe Produktbild ist eine generierte Illustration nach der Gerätedarstellung der Hersteller-App.
 
-Die [Produktseite von Anker Japan](https://www.ankerjapan.com/products/a31x1) führt die Select 4 Go unter A31X1. Der interne OwlSwitch-Schlüssel `SoundcoreA31B1` bezeichnet hier das gemessene Bluetooth-Profil mit dem Dienstsuffix 31b1. Er ist kein Nachweis für eine bestimmte aufgedruckte Artikelnummer. [Soundcore nennt zwei Versionen und zwei gleichzeitige Bluetooth-Verbindungen](https://service.soundcore.com/article-description/Soundcore-Select-4-Go-FAQ?urlName=Soundcore-Select-4-Go-FAQ). Geprüft wurde die vorliegende Box mit Firmware 4.3.6.
+Die [Anleitung von Soundcore](https://support.soundcore.com/s/articlemanual?pn=A31X1) führt die Select 4 Go unter A31X1. Der interne OwlSwitch-Schlüssel `SoundcoreA31B1` bezeichnet hier das gemessene Bluetooth-Profil mit dem Dienstsuffix 31b1. Er ist kein Nachweis für eine bestimmte aufgedruckte Artikelnummer. [Soundcore nennt zwei Versionen und zwei gleichzeitige Bluetooth-Verbindungen](https://service.soundcore.com/article-description/Soundcore-Select-4-Go-FAQ?urlName=Soundcore-Select-4-Go-FAQ). Geprüft wurde die vorliegende Box mit Firmware 4.3.6.
 
-Für den Wechsel der Android-Medienausgabe gibt es **Ausgabe wählen**. Nach Auswahl dieser Box ist **Hier übernehmen** verfügbar. Ohne lokalen Player fordert OwlSwitch zum Start der Musik auf. Der Name der anderen Quelle ist eine lokale Merkhilfe. **Freigeben** pausiert die bisherige Wiedergabe. Die andere Quelle muss selbst starten. Der [PC-Helfer](motion-boom.md) wurde mit der Motion Boom praktisch geprüft. Die Select 4 Go war nur mit dem Tablet verbunden. Für eine zweite Kopplung nennt der Hersteller einen Druck auf die Bluetooth-Taste.
+Das Lautsprechersymbol unter **Steuerung** oder **Geräte** öffnet die Android-Medienauswahl. Nach Auswahl dieser Box ist **Hier übernehmen** verfügbar. Ohne lokalen Player fordert OwlSwitch zum Start der Musik auf. Der Name der anderen Quelle ist eine lokale Merkhilfe. **Freigeben** pausiert die bisherige Wiedergabe. Die andere Quelle muss selbst starten. Die Select 4 Go war nur mit dem Tablet verbunden. Für eine zweite Kopplung nennt der Hersteller einen Druck auf die Bluetooth-Taste.
 
 ## Gleichzeitige App-Steuerung
 
@@ -24,36 +24,36 @@ Wireshark-Einstellung **Select 4 Go** oder `-o soundcore.select_go:TRUE` nur fü
 
 Bluetooth Classic mit RFCOMM über den Dienst `0cf12d31-fac3-4553-bd80-d6832e7b31b1`. Das Rahmenformat entspricht dem [Aufbau der Motion Boom](motion-boom.md). Die Befehlsnummern unterscheiden sich. Für den Gesamtstatus sendet OwlSwitch `08 ee 00 00 00 01 01 0a 00 02`. Die Antwort enthält 64 Nutzbytes und 10 Rahmenbytes.
 
-| Offset ab null | Bedeutung |
-|---|---|
-| 0 | Lautstärke, 17 bis 19 im Versuch. App-Skala bis 31 aus der Reglerstellung abgeleitet |
-| 1 | Akkustufe 3, auch über 0103 gelesen. Keine gesicherte Umrechnung in Prozent |
-| 2 | 00, Bedeutung offen |
-| 3 | Wiedergabe 0 oder 1, mit VLC geprüft |
-| 4 | Hinweiston aus oder ein |
-| 5, 6 | Timer aktiviert und zuletzt gewählter Zeitindex |
-| 7–11 | ASCII-Firmware 4.3.6 |
-| 12–27 | Seriennummer, ausgelassen |
-| 28–32 | Bedeutung offen |
-| 33 | Aktives Klangprofil |
-| 34–60 | Neun Dreiergruppen mit Verstärkung und zwei unverändert übernommenen Parametern |
-| 61–63 | FE 01 FF im Versuch, Bedeutung offen |
+| Offset ab null | Bedeutung                                                                            |
+| -------------- | ------------------------------------------------------------------------------------ |
+| 0              | Lautstärke, 17 bis 19 im Versuch. App-Skala bis 31 aus der Reglerstellung abgeleitet |
+| 1              | Akkustufe 3, auch über 0103 gelesen. Keine gesicherte Umrechnung in Prozent          |
+| 2              | 00, Bedeutung offen                                                                  |
+| 3              | Wiedergabe 0 oder 1, mit VLC geprüft                                                 |
+| 4              | Hinweiston aus oder ein                                                              |
+| 5, 6           | Timer aktiviert und zuletzt gewählter Zeitindex                                      |
+| 7–11           | ASCII-Firmware 4.3.6                                                                 |
+| 12–27          | Seriennummer, ausgelassen                                                            |
+| 28–32          | Bedeutung offen                                                                      |
+| 33             | Aktives Klangprofil                                                                  |
+| 34–60          | Neun Dreiergruppen mit Verstärkung und zwei unverändert übernommenen Parametern      |
+| 61–63          | FE 01 FF im Versuch, Bedeutung offen                                                 |
 
-| Code | Befund |
-|---|---|
-| 0101 | Gesamtstatus. 020B lieferte im Versuch ebenfalls 64 Bytes |
-| 0102, 0104 | Je zwei Nullbytes ohne gesicherte Zuordnung |
-| 0103 | Akkustufe als einzelnes Byte |
-| 0186 | Zwei Bytes für Aktivierung und Index. 00, 01, 02, 03 entsprechen 5, 10, 20, 60 Minuten. Ausschalten der Automatik behält den Zeitindex |
-| 0188 | Lautstärke als Byte, danach Meldung 0109 |
-| 0190 | Hinweiston 00 oder 01 |
-| 0191 | Medientaste mit 00. Senden bei Wiedergabe pausiert, erneutes Senden startet. Status vor dem Umschalten neu lesen |
-| 0121 | Asynchrone Wiedergabemeldung mit 00 oder 01 |
-| 028B | 00 Signature, 01 Ausgewogen, 02 Höhen, 03 Bass Boost, FE eigene Kurve |
-| 0288 | FE, 16-Bit-Bandmaske Big Endian, Verstärkung, zwei weitere Bandparameter |
-| 0B01 | Keine verwertbare Quellenliste in drei unabhängigen Durchläufen. 0B02 war eine separate Ein-Byte-Meldung, kein Beleg für eine Quellenkennung |
-| 0106, 0108, 0109, 0110, 0121, 0401 | Auf explizite Leseversuche leere Antworten, auch bei Nummern mit asynchronen Meldungen |
-| 0501, 0581 | Beim Öffnen der Hersteller-App beobachtet. Keine Umsetzung von Firmwarefunktionen |
+| Code                               | Befund                                                                                                                                       |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0101                               | Gesamtstatus. 020B lieferte im Versuch ebenfalls 64 Bytes                                                                                    |
+| 0102, 0104                         | Je zwei Nullbytes ohne gesicherte Zuordnung                                                                                                  |
+| 0103                               | Akkustufe als einzelnes Byte                                                                                                                 |
+| 0186                               | Zwei Bytes für Aktivierung und Index. 00, 01, 02, 03 entsprechen 5, 10, 20, 60 Minuten. Ausschalten der Automatik behält den Zeitindex       |
+| 0188                               | Lautstärke als Byte, danach Meldung 0109                                                                                                     |
+| 0190                               | Hinweiston 00 oder 01                                                                                                                        |
+| 0191                               | Medientaste mit 00. Senden bei Wiedergabe pausiert, erneutes Senden startet. Status vor dem Umschalten neu lesen                             |
+| 0121                               | Asynchrone Wiedergabemeldung mit 00 oder 01                                                                                                  |
+| 028B                               | 00 Signature, 01 Ausgewogen, 02 Höhen, 03 Bass Boost, FE eigene Kurve                                                                        |
+| 0288                               | FE, 16-Bit-Bandmaske Big Endian, Verstärkung, zwei weitere Bandparameter                                                                     |
+| 0B01                               | Keine verwertbare Quellenliste in drei unabhängigen Durchläufen. 0B02 war eine separate Ein-Byte-Meldung, kein Beleg für eine Quellenkennung |
+| 0106, 0108, 0109, 0110, 0121, 0401 | Auf explizite Leseversuche leere Antworten, auch bei Nummern mit asynchronen Meldungen                                                       |
+| 0501, 0581                         | Beim Öffnen der Hersteller-App beobachtet. Keine Umsetzung von Firmwarefunktionen                                                            |
 
 Neun Bänder in Hz mit 80, 150, 300, 600, 1200, 2500, 5000, 9800 und 20000. Band i verwendet die Maske 1 verschoben um i Bits, beginnend bei 0. Die Verstärkung ist 120 + 10 × dB mit ±6 dB. Bei 600 Hz wechselte der Wert von 60 auf 70 und zurück, bei 20 kHz von 180 auf 173 und zurück. Die Hersteller-App sendete für 600 Hz bei −5 dB die Nutzdaten `fe 00 08 46 07 14`. Alle neun Einzelmasken wurden mit den ursprünglichen Werten bestätigt. OwlSwitch verändert nur abweichende Bänder und liest den Gesamtstatus nach.
 

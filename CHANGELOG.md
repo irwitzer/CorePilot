@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Project maintenance
+
+- Use `main` for OwlSwitch development. Combine Android, Rust and formatting checks in one workflow and make the ARM64 debug build optional.
+- Publish the device catalog with verified support levels and check it against the drivers on every change.
+
 ### OwlSwitch 3.3
 
 - Pulling down on the Controls cards now returns to the first card before expanding the picture. Dragging the header still adjusts the picture directly.
@@ -41,24 +46,24 @@
 - Handle the Android tile preferences action in the main activity.
 - Keep Android device details and service checks accessible after model setup. Offer basic controls and a retry when a model connection fails.
 
-### CorePilot 2.18.0
+### 2.18.0
 
 - Add a Quick Settings tile for Multipoint and saved devices. Share permission, pairing and audio connection handling between the tile and the app.
 - Split notifications into independent categories for source switching, noise control and service status. Reject stale session actions.
 - Show a floating drag preview, move neighbouring sources and highlight edit and delete targets. Compact the Multipoint list and make the last disconnect warning optional.
 
-### CorePilot 2.17.0
+### 2.17.0
 
 - Add a cancellable basic-mode check for paired audio devices. Show cached and live services, validated GATT readings and three generic illustrations. Include call-only and LE audio connections in device discovery.
 - Share speaker status, equalizer and playback logic. Dispatch real and demo connections through one model table. Keep demo behavior independent of device serial numbers.
 - Extract dashboard cards and the name editor. Retain speaker source names in settings archives. Exclude capability cache and local backup folder access from Android transfers.
 - Update the model generator and catalog tests. Export the seven missing multipoint trace events. Remove an obsolete UniFFI build override.
 
-### CorePilot 2.16.0
+### 2.16.0
 
 - Show the default EQ preset as Neutral, including on Motion Boom and Select 4 Go. Distinguish the German Flat preset and the action to reset bands to 0 dB. Preserve internal preset keys and curve data.
 
-### CorePilot 2.15.0
+### 2.15.0
 
 - Add the Select 4 Go speaker profile, artwork, settings, per-band EQ, playback control and a Wireshark decoder. Display the short development version in the tab bar.
 - Add an Android output picker, local handoff label and optional Windows playback helper over authorized ADB. Track Samsung output changes with two connected speakers.
@@ -75,7 +80,7 @@
 
 - Try a standalone German browser demo with drag or tap switching, a pinned audio source, failure and retry, sound profiles, button assignments and simulated device setup. The browser remembers the chosen start tab across reloads when storage is available.
 
-### CorePilot for Android
+### Early Android builds
 
 - Restore default multipoint actions. Allow no pin, per-headset visibility, drag sorting, explicit disconnect and guided source selection.
 - Add a basic device page, Bluetooth service checks and route-guarded media controls.
@@ -90,7 +95,7 @@
 - Detect existing Android audio links, reorder secondary sources and retain the recovery target when retrying. Keep failures inline and remove success popups.
 - Assign compatible gestures to both earbuds, choose modes to cycle through and group preset values. Prevent activation of empty or conflicting snapshots. Confirm log exports.
 
-- Recognize CorePilot by its turquoise owl. Reconnect saved devices directly from the disconnected screen, add another model or start a separate demo.
+- Reconnect saved devices directly from the disconnected screen, add another model or start a separate demo.
 
 - Keep the main audio source visible while scrolling, remember tile order and offer pinning by long press. Replace the duplicate connection editor with inline actions.
 - Wait for a free audio slot before switching. Show persistent failures, offer one recovery attempt, and play an optional Bluetooth error cue.
@@ -104,7 +109,7 @@
 - Test switching the second Sport X20 connection in demo mode.
 - Load the native session on demand and reduce repeated settings and widget updates.
 - Recover from cancelled requests and failed writes. Keep the last complete peer list while receiving a new live update.
-- Export timed connection events from debug builds with an explicit ADB target. See the [setup guide](README.md#testing-connections).
+- Export timed connection events from debug builds with an explicit ADB target. See the [setup guide](docs/bluetooth-tests.md#collecting-evidence).
 
 ### General
 

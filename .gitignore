@@ -20,7 +20,9 @@ desktop.ini
 Thumbs.db
 
 # Private settings, local signing material and raw Bluetooth captures
-*.corepilot
+*.owlswitch
+*.apk
+*.aab
 *.jks
 *.keystore
 *.pcap

@@ -1,18 +1,7 @@
-# Requesting support for a new Soundcore device
+# Requesting Soundcore support
 
-OpenSCQ30 includes a feature to gather the information I need to add support for a new device. See the instructions for your platform, and include that information when you open an issue.
+1. Check the [device list](../README.md#supported-devices) and search [OpenSCQ30 issues](https://github.com/Oppzippy/OpenSCQ30/issues) for the model.
+2. Follow the [upstream device instructions](https://github.com/Oppzippy/OpenSCQ30/blob/master/docs/request-soundcore-device.md) for missing models or protocol findings. Remove names, addresses and serial numbers before sharing anything.
+3. For an OwlSwitch interface or app error, [report it here](https://github.com/irwitzer/OwlSwitch/issues/new/choose). Include the app version, Android version and steps to reproduce.
 
-## GUI
-
-Click Add Device, then select Soundcore Development Information, and then select the device that you're requesting support for. Connect to it, and then use the copy button for State Update Packet.
-
-## Android
-
-Click the add device button, then select Soundcore Development Information, and then select the device that you're requesting support for. Accept the permission request, and connect to it. In the Device Information category, use the copy button next to State Update Packet.
-
-## CLI
-
-```bash
-openscq30 paired-devices add --mac-address YOUR_SOUNDCORE_DEVICE_MAC_ADDRESS --model SoundcoreDevelopment
-openscq30 device --mac-address YOUR_SOUNDCORE_DEVICE_MAC_ADDRESS setting --get stateUpdatePacket --json
-```
+New drivers in this project require hardware the maintainer can test or an accepted upstream implementation. Other paired products can use [basic checks](adding-devices.md).
