@@ -80,3 +80,11 @@ Am Galaxy Tab mit Android 14 und Motorola mit Android 12 ließ sich die Steuerun
 Die Hersteller-App zeigte bei diesem Modell automatische Abschaltung nach 5, 10, 30 oder 60 Minuten und einen Standby-Hinweis für Netzbetrieb. Ein Wecker oder ein zeitgesteuerter Fernstart ließ sich nicht belegen.
 
 Auf dem Tablet bestätigte der Android-Routencontroller direkte Wechsel zwischen Motion Boom, Select 4 Go und Tablet. Bei einem stummen, durchlaufenden Medienstream wechselte der A2DP-Wiedergabestatus in beide Richtungen zwischen den Lautsprechern. Einzelne Android-Anzeigen wie der zuletzt gemeldete Bluetooth-Name und die Ausgabeadresse des Audiostreams konnten davon abweichen. Ein akustischer Vergleich steht aus.
+
+## Steuerungsübernahme ab 3.4.8
+
+Auf dem Galaxy Tab S6 Lite (Android 14) mit Soundcore 5.0.50 funktionierte der Wechsel zwischen beiden Apps auf demselben Tablet. Beim ersten lokalen Verbindungsversuch meldete Android einen bereits offenen RFCOMM-Kanal. Das Tablet schloss ihn und Soundcore versuchte den Aufbau rund 210 ms später erneut. Ein eigener Soundcore-Befehl zur Freigabe war dabei nicht zu sehen.
+
+Bei ausdrücklich angeforderter Steuerung kann OwlSwitch nach fehlgeschlagenem Öffnen einmal mit einem neuen Socket nach 250 ms wiederholen. Auf dem Tablet gelang der Wechsel von Soundcore zu OwlSwitch mit einem Tipp. Das Öffnen dauerte dabei rund 730 ms einschließlich des ersten Versuchs. Eine Antwort auf die Statusabfrage 0106 bestätigte den Zugriff. Dieser Zeitwert gilt für den einzelnen Versuch.
+
+Im Gegenversuch mit zwei aktiven Medienverbindungen blieb die Motion Boom unter Kontrolle von OwlSwitch auf dem Motorola. Die Original-App auf dem Tablet bekam keine nutzbare Steuerungsverbindung. BassUp ließ sich am Motorola aus- und wieder einschalten. Nach Freigabe und erneutem Verbindungsaufbau funktionierte die Original-App. In Gegenrichtung scheiterte OwlSwitch auf dem Motorola bei aktiver Soundcore-Sitzung am Tablet. Die lokale Wiederholung garantiert keine Fernübernahme. Ein Vergleich mit zwei Original-Apps und kontrolliert nachgewiesener aktiver erster Sitzung bleibt offen.

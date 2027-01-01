@@ -61,6 +61,30 @@ class DialControlSocketTest {
     }
 
     @Test
+    fun explicitTakeoverRetriesOnlyOnceEvenOnFirstConnection() = runTest {
+        var retries = 0
+        val result = runCatching {
+            dialControlSocket(false, ::create, { retries++ }, explicit = true) {
+                throw IOException("busy")
+            }
+        }
+        assertTrue(result.exceptionOrNull() is IOException)
+        assertEquals(1, retries)
+        assertEquals(250L, testScheduler.currentTime)
+        assertEquals(2, sockets.size)
+        assertTrue(sockets.all { it.closed })
+    }
+
+    @Test
+    fun passiveOpenDoesNotRepeatRejectedConnection() = runTest {
+        val result = runCatching {
+            dialControlSocket(false, ::create, { error("unexpected retry") }) { throw IOException() }
+        }
+        assertTrue(result.exceptionOrNull() is IOException)
+        assertTrue(sockets.single().closed)
+    }
+
+    @Test
     fun initialConnectionRetainsItsPlatformTimeout() = runTest {
         val connected = dialControlSocket(false, ::create, { error("unexpected retry") }) { delay(10_000) }
         assertSame(sockets.single(), connected)

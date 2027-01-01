@@ -61,3 +61,7 @@ cd android
 ```
 
 The Python catalog test checks driver identifiers, labels, artwork and the published list. Rust exercises the demo registry. Run instrumentation on a disposable Android emulator, then repeat the [physical checks](bluetooth-tests.md). The surrounding Windows workspace check in `tests/check.py` is separate.
+
+## Comparing manufacturer controls
+
+Before adding a new command, exercise the matching feature in the manufacturer app on the target firmware. Record the initial media links, the controlling app and the exact action. Compare a free session, a competing app on the same host and a competing app on another host. Confirm control with a device response or a reversible setting, restore the previous value and verify the media links separately. Keep raw captures and device identifiers private. Record negative results and distinguish an open transport from a working control session.

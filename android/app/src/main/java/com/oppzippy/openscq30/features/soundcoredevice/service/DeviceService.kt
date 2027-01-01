@@ -53,6 +53,7 @@ class DeviceService : LifecycleService() {
 
         const val NOTIFICATION_CHANNEL_ID = "com.oppzippy.openscq30.notification.DeviceServiceChannel"
         const val NOTIFICATION_ID = 1
+        internal const val TAKE_CONTROL = "com.oppzippy.openscq30.takeControl"
         const val PERSISTENT = "permanentConnection"
 
         // A channel's badge behavior cannot be changed after creation. Preserve
@@ -380,13 +381,15 @@ class DeviceService : LifecycleService() {
                     ignoreCase = true,
                 )
             ) {
-                connect(address, intent.getBooleanExtra("demo", false))
+                val explicit = flags and (START_FLAG_REDELIVERY or START_FLAG_RETRY) == 0 &&
+                    intent.getBooleanExtra(TAKE_CONTROL, false)
+                connect(address, intent.getBooleanExtra("demo", false), explicit)
             }
         }
         return if (persistent) START_REDELIVER_INTENT else START_NOT_STICKY
     }
 
-    private fun connect(address: String, demo: Boolean) {
+    private fun connect(address: String, demo: Boolean, explicit: Boolean) {
         val switching = requestedAddress != null && !demo
         val previous = request
         previous?.cancel()
@@ -400,7 +403,7 @@ class DeviceService : LifecycleService() {
             try {
                 previous?.join()
                 val device = session.connectWithBackends(
-                    connectionBackends(applicationContext, lifecycleScope, trace, switching),
+                    connectionBackends(applicationContext, lifecycleScope, trace, switching, explicit && !demo),
                     address,
                 )
                 try {

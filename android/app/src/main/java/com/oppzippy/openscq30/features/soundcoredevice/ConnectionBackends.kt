@@ -41,8 +41,9 @@ internal fun connectionBackends(
     coroutineScope: CoroutineScope,
     trace: ConnectionTrace = ConnectionTrace(),
     switching: Boolean = false,
+    explicit: Boolean = false,
 ): ManualConnectionBackends = ManualConnectionBackends(
-    rfcomm = AndroidRfcommConnectionBackendImpl(context, coroutineScope, trace, switching),
+    rfcomm = AndroidRfcommConnectionBackendImpl(context, coroutineScope, trace, switching, explicit),
 )
 
 internal class AndroidRfcommConnectionBackendImpl(
@@ -50,6 +51,7 @@ internal class AndroidRfcommConnectionBackendImpl(
     private val coroutineScope: CoroutineScope,
     private val trace: ConnectionTrace = ConnectionTrace(),
     private val switching: Boolean = false,
+    private val explicit: Boolean = false,
 ) : AndroidRfcommConnectionBackend {
     companion object {
         private const val TAG = "AndroidRfcommConnectionBackendImpl"
@@ -172,6 +174,7 @@ internal class AndroidRfcommConnectionBackendImpl(
                 switching,
                 create = { device.createRfcommSocketToServiceRecord(uuid) },
                 onRetry = { trace.mark(Event.SOCKET_RETRY) },
+                explicit = explicit,
             ) { channel ->
                 // BluetoothSocket.connect blocks. Closing the socket interrupts a cancelled dial.
                 withContext(Dispatchers.IO) {
@@ -228,15 +231,19 @@ internal suspend fun <T : Closeable> dialControlSocket(
     switching: Boolean,
     create: () -> T,
     onRetry: () -> Unit,
+    explicit: Boolean = false,
     connect: suspend (T) -> Unit,
 ): T {
-    var retry = switching
+    // A competing local session can finish closing just after the first failed open.
+    // Retry an explicit user request once. An open socket with no device reply is
+    // a different failure and must never trigger replay of a device command.
+    var retry = switching || explicit
     while (true) {
         currentCoroutineContext().ensureActive()
         val socket = create()
         var opened = false
         try {
-            if (switching) {
+            if (switching || explicit) {
                 withTimeoutOrNull(4000) { connect(socket) } ?: throw IOException("RFCOMM dial timed out")
             } else {
                 connect(socket)

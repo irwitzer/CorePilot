@@ -73,11 +73,17 @@ class OpenSCQ30RootViewModel @Inject constructor(
         }
     }
 
-    fun selectDevice(macAddress: String, persistent: Boolean = false, demo: Boolean = false) {
+    fun selectDevice(
+        macAddress: String,
+        persistent: Boolean = false,
+        demo: Boolean = false,
+        takeover: Boolean = false,
+    ) {
         val intent = intentFactory(application, DeviceService::class.java)
         intent.putExtra(DeviceService.INTENT_EXTRA_MAC_ADDRESS, macAddress)
         intent.putExtra(DeviceService.PERSISTENT, persistent)
         intent.putExtra("demo", demo)
+        if (takeover && !demo) intent.putExtra(DeviceService.TAKE_CONTROL, true)
         if (persistent) application.startForegroundService(intent) else application.startService(intent)
         bindDeviceService()
     }

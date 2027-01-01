@@ -72,3 +72,9 @@ Im Test für 3.4.3 lieferte die Box 64 Bytes Status für `0101`, keine Liste fü
 ## Bluetooth-Trennung ab 3.4.6
 
 Die Hersteller-App sendete bei „Verbindung abbrechen“ an Firmware 4.5.6 den Befehl `0193` ohne Nutzdaten. Die Box bestätigte ihn ohne Nutzdaten und trennte die Tablet-Verbindung. Ob eine zweite Quelle verbunden bleibt, ist offen. OwlSwitch bietet den Befehl deshalb getrennt vom lokalen Kettensymbol unter Geräteinfo an.
+
+## Steuerungswechsel ab 3.4.8
+
+Auf dem Galaxy Tab mit Android 14 konnte OwlSwitch bei einem ausdrücklichen Übernahmeversuch die lokale Soundcore-Sitzung ablösen. Der zweite Verbindungsaufbau gelang etwa 470 ms nach Beginn des ersten. Die Box antwortete mehrfach auf die Statusabfrage 0101.
+
+Während OwlSwitch auf einem anderen Telefon den Select 4 Go steuerte, öffnete die Hersteller-App am Tablet zwar ebenfalls RFCOMM, erhielt aber zweimal keine Antwort auf 0101. Nach Freigabe der ersten Sitzung musste die zweite Verbindung neu geöffnet werden. Erst dann antwortete die Box. Eine erfolgreiche Socket-Verbindung allein belegt daher keine Gerätesteuerung.

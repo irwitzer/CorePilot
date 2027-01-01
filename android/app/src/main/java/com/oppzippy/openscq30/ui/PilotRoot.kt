@@ -107,7 +107,7 @@ internal fun PilotRoot(
     }
     val failedAddress by DeviceService.lastFailure.collectAsState()
     val released by DeviceService.releasedControls.collectAsState()
-    fun choose(device: PairedDevice) {
+    fun choose(device: PairedDevice, takeover: Boolean = false) {
         DeviceService.takeControls(device.macAddress)
         retained = null
         fallback = null
@@ -122,6 +122,7 @@ internal fun PilotRoot(
                 device.macAddress,
                 settings.background || prefs.getBoolean("permanent", false),
                 device.isDemo,
+                takeover = takeover,
             )
         }
     }
@@ -473,7 +474,7 @@ internal fun PilotRoot(
                                     carousel(address),
                                     live = address.uppercase() in reachable,
                                     released = address.uppercase() in released,
-                                    retry = saved?.let { { choose(it) } },
+                                    retry = saved?.let { { choose(it, takeover = true) } },
                                     opening = address == opening,
                                 ) {
                                     basicScreen = null
