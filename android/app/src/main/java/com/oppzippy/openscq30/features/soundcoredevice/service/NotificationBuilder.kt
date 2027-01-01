@@ -106,9 +106,14 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
 
     fun refresh(manager: DeviceConnectionManager) {
         val name = prefs.getString("name-${manager.address}", null)
+            ?: com.oppzippy.openscq30.ui.deviceselection.systemAlias(context, manager.address)
             ?: translateDeviceModel(manager.device.model()).removePrefix("Soundcore ")
         val state = if (prefs.getBoolean(PEERS, false)) manager.sources(prefs) else null
         if (state == null || state.targets.isEmpty()) {
+            if (state == null) {
+                previous = emptyList()
+                slots = emptyList()
+            }
             system.cancel(PEER_ID)
         } else {
             val order = prefs.getString("order-${manager.address}", "").orEmpty()
@@ -119,27 +124,31 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
             // Some devices report the release before the new source connects.
             // Keep the freed source eligible until its replacement slot opens.
             previous = (state.active + released.filterNot(slots::contains)).distinct()
-            val connected = state.active.filter(state.order::contains).mapNotNull(state.names::get)
-            val note = base(PEERS, "$name · Multipoint").setContentText(
-                connected.joinToString(" · ").ifBlank {
-                    tr("Quelle wählen", "Choose source")
-                },
-            )
-            for (id in slots) note.addAction(action(manager, PEERS, id, state.names.getValue(id), state))
-            system.notify(PEER_ID, note.build())
+            val buttons = slots.map { id ->
+                val label = state.names.getValue(id)
+                val icon = com.oppzippy.openscq30.ui.sourceIcon(
+                    label,
+                    prefs.getString("icon-${manager.address}-$id", null),
+                )
+                QuickButton(action(manager, PEERS, id, label, state), icon)
+            }
+            system.notify(PEER_ID, base(PEERS, "$name · Multipoint").controls(context, name, buttons))
         }
         val mode = if (prefs.getBoolean(NOISE, false)) manager.noise() else null
         if (mode == null) {
             system.cancel(NOISE_ID)
         } else {
-            val note = base(NOISE, "$name · " + noiseLabel(mode))
-            noiseChoices.forEach { note.addAction(action(manager, NOISE, it, noiseLabel(it))) }
-            system.notify(NOISE_ID, note.build())
+            val buttons = noiseChoices.zip(listOf("clear", "anc", "normal")) { choice, icon ->
+                QuickButton(action(manager, NOISE, choice, noiseLabel(choice)), icon, choice == mode)
+            }
+            val note = base(NOISE, "$name · " + noiseLabel(mode)).controls(context, name, buttons)
+            system.notify(NOISE_ID, note)
         }
     }
 
     suspend fun perform(manager: DeviceConnectionManager, intent: Intent): Boolean {
         if (manager.sessionId != intent.getStringExtra("session")) return false
+        if (context.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) return false
         val id = intent.getStringExtra("target") ?: return false
         val kind = intent.getStringExtra("kind") ?: return false
         if (!prefs.getBoolean(kind, false)) return false

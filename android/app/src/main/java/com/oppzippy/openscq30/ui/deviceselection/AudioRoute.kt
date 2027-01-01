@@ -32,6 +32,12 @@ internal fun remote(context: Context, address: String) = runCatching {
     }
 }.getOrNull()
 
+internal fun systemAlias(context: Context, address: String): String? {
+    val device = remote(context, address)
+    return runCatching { if (Build.VERSION.SDK_INT >= 30) device?.alias else device?.name }
+        .getOrNull()?.takeIf(String::isNotBlank)
+}
+
 @Composable
 internal fun androidName(address: String): String? {
     val context = LocalContext.current

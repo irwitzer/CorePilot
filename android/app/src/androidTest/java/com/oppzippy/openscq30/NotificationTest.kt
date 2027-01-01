@@ -61,6 +61,17 @@ class NotificationTest : OpenSCQ30RootTestBase() {
     }
 
     private fun note(id: Int) = system.activeNotifications.firstOrNull { it.id == id }?.notification
+
+    // Inflate the actual RemoteViews and exercise their PendingIntents, including slot visibility.
+    private fun controls(id: Int): List<android.view.View> {
+        val notification = note(id) ?: return emptyList()
+        val content = notification.bigContentView ?: return emptyList()
+        val view = content.apply(context, android.widget.FrameLayout(context))
+        return com.oppzippy.openscq30.features.soundcoredevice.service.slotIds
+            .map { view.findViewById<android.view.View>(it) }
+            .filter { it.visibility == android.view.View.VISIBLE }
+    }
+
     private fun connect(model: String = "SoundcoreA3968") {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel(model), openCategories = false)
         awaitText("Quick presets")
@@ -89,9 +100,14 @@ class NotificationTest : OpenSCQ30RootTestBase() {
     @Test fun modesAreIndependentAndOrdered() {
         connect()
         composeRule.waitUntil(8000) { note(NOISE_ID) != null && note(PEER_ID) != null }
-        val actions = requireNotNull(note(NOISE_ID)).actions
-        assertEquals(noiseChoices.map(::noiseLabel), actions.map { it.title.toString() })
-        actions.last().actionIntent.send()
+        val actions = controls(NOISE_ID)
+        assertEquals(
+            noiseChoices.map(::noiseLabel),
+            actions.map {
+                it.contentDescription.toString().substringBefore(" ·")
+            },
+        )
+        assertTrue(actions.last().performClick())
         composeRule.waitUntil(6000) { DeviceService.current.value?.noise() == "Normal" }
         prefs.edit().putBoolean(NOISE, false).apply()
         composeRule.waitUntil(6000) { note(NOISE_ID) == null }
@@ -100,16 +116,16 @@ class NotificationTest : OpenSCQ30RootTestBase() {
 
     @Test fun inactiveTargetsOnlyAndReleasedSourceTakesSlot() {
         connect()
-        composeRule.waitUntil(8000) { note(PEER_ID)?.actions?.isNotEmpty() == true }
+        composeRule.waitUntil(8000) { controls(PEER_ID).isNotEmpty() }
         val manager = requireNotNull(DeviceService.current.value)
         val state = requireNotNull(manager.sources(prefs))
-        val before = requireNotNull(note(PEER_ID)).actions
-        assertEquals(state.targets.take(3).map(state.names::get), before.map { it.title.toString() })
+        val before = controls(PEER_ID)
+        assertEquals(state.targets.take(3).map(state.names::get), before.map { it.contentDescription.toString() })
         val target = state.targets.first()
         val previous = state.active.single { it != state.keep }
-        before.first().actionIntent.send()
+        assertTrue(before.first().performClick())
         composeRule.waitUntil(9000) { manager.sources(prefs)?.active?.contains(target) == true }
-        composeRule.waitUntil(6000) { note(PEER_ID)?.actions?.firstOrNull()?.title == state.names[previous] }
+        composeRule.waitUntil(6000) { controls(PEER_ID).firstOrNull()?.contentDescription == state.names[previous] }
         assertTrue(state.keep in requireNotNull(manager.sources(prefs)).active)
     }
 }

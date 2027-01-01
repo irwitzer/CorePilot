@@ -25,6 +25,9 @@ import com.oppzippy.openscq30.lib.bindings.OpenScq30Exception
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
 import com.oppzippy.openscq30.lib.bindings.SettingIdValuePair
 import com.oppzippy.openscq30.lib.wrapper.Value
+import com.oppzippy.openscq30.ui.observeAudioLinks
+import com.oppzippy.openscq30.ui.sourceModels
+import com.oppzippy.openscq30.ui.sources
 import com.oppzippy.openscq30.widget.SettingWidget
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -105,7 +108,7 @@ class DeviceService : LifecycleService() {
     private val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == null || key == PEERS || key == NOISE || key == "permanent" ||
             key.startsWith("name-") || key.startsWith("order-") || key.startsWith("pin-") ||
-            key.startsWith("hidden-")
+            key.startsWith("hidden-") || key.startsWith("icon-") || key == "last"
         ) {
             sendNotification()
         }
@@ -121,6 +124,10 @@ class DeviceService : LifecycleService() {
 
                 QUICK_ACTION -> {
                     val manager = active ?: return
+                    if (!targetsCurrent(manager)) {
+                        sendNotification()
+                        return
+                    }
                     lifecycleScope.launch {
                         val success = try {
                             notificationBuilder.perform(manager, intent)
@@ -293,6 +300,49 @@ class DeviceService : LifecycleService() {
         }
     }
 
+    private val target by lazy { ActionTarget(this) }
+    private var linkMonitor: com.oppzippy.openscq30.ui.LinkMonitor? = null
+    private var follow: Job? = null
+
+    private fun targetsCurrent(manager: DeviceConnectionManager) = manager.demo ||
+        target.select(manager.address, preferences.getString("last", null)) == manager.address.uppercase()
+
+    private fun watchTarget() {
+        if (linkMonitor != null) return
+        linkMonitor = observeAudioLinks(this) {
+            target.links = it.orEmpty()
+            sendNotification()
+        }
+        follow = lifecycleScope.launch {
+            var previous: String? = null
+            while (true) {
+                kotlinx.coroutines.delay(2500)
+                val manager = active ?: continue
+                if (manager.demo || !actionsEnabled()) continue
+                val choice = target.select(manager.address, preferences.getString("last", null))
+                if (choice != previous) {
+                    previous = choice
+                    sendNotification()
+                }
+                if (choice == null || choice == manager.address.uppercase() ||
+                    !target.canFollow() || manager.switchLock.isLocked
+                ) {
+                    continue
+                }
+                val selected = session.pairedDevices().firstOrNull {
+                    !it.isDemo && it.macAddress.equals(choice, true)
+                } ?: continue
+                if (manager === active && target.canFollow() && !manager.switchLock.isLocked &&
+                    target.select(manager.address, preferences.getString("last", null)) == choice
+                ) {
+                    connect(selected.macAddress, false)
+                }
+            }
+        }
+    }
+
+    private fun actionsEnabled() = preferences.getBoolean(PEERS, false) || preferences.getBoolean(NOISE, false)
+
     private var request: Job? = null
     private var requestedAddress: String? = null
     private var active: DeviceConnectionManager? = null
@@ -302,6 +352,7 @@ class DeviceService : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         _isRunning.value = true
+        watchTarget()
         persistent = intent?.getBooleanExtra(PERSISTENT, true) ?: true
         if (persistent) {
             startForeground(NOTIFICATION_ID, notificationBuilder.minimal())
@@ -380,6 +431,8 @@ class DeviceService : LifecycleService() {
     }
 
     override fun onDestroy() {
+        follow?.cancel()
+        linkMonitor?.stop()
         super.onDestroy()
         unregisterReceiver(broadcastReceiver)
         unregisterReceiver(radio)
@@ -403,7 +456,16 @@ class DeviceService : LifecycleService() {
             return
         }
         try {
-            notificationBuilder.refresh(manager)
+            if (!manager.demo && manager.device.model() in sourceModels) {
+                val key = "peers-ready-${manager.address}"
+                val ready = manager.sources(preferences) != null
+                if (preferences.getBoolean(key, !ready) != ready) preferences.edit().putBoolean(key, ready).apply()
+            }
+            if (actionsEnabled() && targetsCurrent(manager)) {
+                notificationBuilder.refresh(manager)
+            } else {
+                notificationBuilder.clear()
+            }
         } catch (_: SecurityException) {
             notificationBuilder.clear()
         } catch (_: IllegalStateException) {

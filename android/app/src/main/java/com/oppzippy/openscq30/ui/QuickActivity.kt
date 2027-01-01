@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.oppzippy.openscq30.MainActivity
@@ -46,6 +47,7 @@ import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceConnectionM
 import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
+import com.oppzippy.openscq30.ui.deviceselection.androidName
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -91,7 +93,7 @@ class QuickActivity : ComponentActivity() {
         setContent {
             OpenSCQ30Theme {
                 val manager by DeviceService.current.collectAsState()
-                key(manager?.sessionId) { Panel(manager) }
+                Panel(manager)
             }
         }
     }
@@ -104,17 +106,56 @@ class QuickActivity : ComponentActivity() {
     @Composable
     private fun Panel(manager: DeviceConnectionManager?) {
         val prefs = pilotPreferences()
-        val tick = manager?.watchForChangeNotification?.collectAsState()?.value
-        val sources = remember(tick) { runCatching { manager?.sources(prefs) }.getOrNull() }
         val fromAction = intent.hasExtra("session")
+        val links = audioLinks()
+        val tick = manager?.watchForChangeNotification?.collectAsState()?.value
+        val sources = remember(manager, tick) { runCatching { manager?.sources(prefs) }.getOrNull() }
+        var saved by remember { mutableStateOf<Map<String, String>?>(null) }
+        var selected by remember { mutableStateOf<String?>(null) }
+        val failed by DeviceService.lastFailure.collectAsState()
+        LaunchedEffect(Unit) {
+            saved = withContext(Dispatchers.IO) {
+                session.get().pairedDevices()
+                    .filter { !it.isDemo && it.model in sourceModels }
+                    .associate { it.macAddress to translateDeviceModel(it.model) }
+            }
+        }
+        val candidates = saved.orEmpty().filterKeys { address ->
+            address.uppercase() in links.orEmpty() &&
+                (if (manager?.address == address) sources != null else prefs.getBoolean("peers-ready-$address", true))
+        }
+        val address = when {
+            fromAction -> manager?.address
+            selected in candidates -> selected
+            else -> candidates.keys.singleOrNull()
+        }
+        val label = address?.let {
+            prefs.getString("name-$it", null) ?: androidName(it) ?: candidates[it] ?: saved?.get(it)
+        }
+        LaunchedEffect(address) {
+            if (fromAction || address == null || address == manager?.address || address == failed) {
+                return@LaunchedEffect
+            }
+            prefs.edit().putString("last", address).apply()
+            val persistent = settings.backgroundAutoConnect || prefs.getBoolean("permanent", false)
+            val service = Intent(this@QuickActivity, DeviceService::class.java)
+                .putExtra(DeviceService.INTENT_EXTRA_MAC_ADDRESS, address)
+                .putExtra(DeviceService.PERSISTENT, persistent)
+            if (persistent) startForegroundService(service) else startService(service)
+        }
+        androidx.activity.compose.BackHandler(!fromAction && address != null && candidates.size > 1) {
+            selected = null
+        }
         val matching = !fromAction || (
             manager?.sessionId == intent.getStringExtra("session") &&
                 sources?.active?.toSet() == intent.getStringArrayExtra("expected")?.toSet()
             )
-        var ask by remember { mutableStateOf(intent.getStringExtra("target").takeIf { matching }) }
+        var ask by remember(manager) { mutableStateOf(intent.getStringExtra("target").takeIf { matching }) }
         var busy by remember { mutableStateOf(false) }
         var message by remember { mutableStateOf<String?>(null) }
-        val current = sources?.takeIf { matching && (ask == null || ask in it.targets) }
+        val current = sources?.takeIf {
+            address != null && address == manager?.address && matching && (ask == null || ask in it.targets)
+        }
         fun switch(id: String, keep: String?) {
             if (manager == null || current == null || busy) return
             if (current.ambiguous && keep == null) {
@@ -151,10 +192,17 @@ class QuickActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    if (current != null) "Multipoint" else tr("Gerät auswählen", "Choose device"),
-                    style = MaterialTheme.typography.headlineSmall,
+                    if (label != null) "Multipoint · $label" else "Multipoint",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
+                if (!fromAction && candidates.size > 1 && address != null) {
+                    TextButton(onClick = { selected = null }) {
+                        Text(tr("‹ Geräteauswahl", "‹ Choose device"))
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     when {
@@ -169,10 +217,6 @@ class QuickActivity : ComponentActivity() {
                             )
 
                         current != null && manager != null -> {
-                            Text(
-                                prefs.getString("name-${manager.address}", null)
-                                    ?: translateDeviceModel(manager.device.model()),
-                            )
                             val target = ask
                             if (target != null) {
                                 Text(tr("Welche Quelle soll verbunden bleiben?", "Which source should stay connected?"))
@@ -184,12 +228,9 @@ class QuickActivity : ComponentActivity() {
                                     val active = id in current.active
                                     Choice(
                                         current.names.getValue(id),
-                                        when {
-                                            id == current.pin -> tr("Angepinnt", "Pinned")
-                                            active -> tr("Verbunden", "Connected")
-                                            else -> tr("Verbinden", "Connect")
-                                        },
-                                        !active,
+                                        if (active) tr("Verbunden", "Connected") else tr("Verbinden", "Connect"),
+                                        enabled = !active,
+                                        pinned = id == current.pin,
                                     ) { switch(id, current.keep) }
                                 }
                                 if (current.targets.isEmpty()) {
@@ -200,7 +241,29 @@ class QuickActivity : ComponentActivity() {
                             }
                         }
 
-                        else -> SavedDevices()
+                        saved == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+
+                        address != null && failed == address ->
+                            Text(tr("Steuerung nicht verfügbar.", "Controls unavailable."))
+
+                        address != null && manager?.address != address ->
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+
+                        candidates.size > 1 -> {
+                            Text(tr("Gerät auswählen", "Choose device"))
+                            candidates.forEach { (id, name) ->
+                                Choice(prefs.getString("name-$id", null) ?: androidName(id) ?: name, "›") {
+                                    selected = id
+                                }
+                            }
+                        }
+
+                        else -> Text(
+                            tr(
+                                "Kein Gerät mit steuerbarem Multipoint verbunden.",
+                                "No device with controllable multipoint connected.",
+                            ),
+                        )
                     }
                     message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
@@ -213,57 +276,26 @@ class QuickActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun SavedDevices() {
-        val prefs = pilotPreferences()
-        val links = audioLinks()
-        var devices by remember { mutableStateOf<Map<String, String>?>(null) }
-        val basic = prefs.getStringSet("basic", null).orEmpty()
-        LaunchedEffect(Unit) {
-            devices = withContext(Dispatchers.IO) {
-                val saved = session.get().pairedDevices().filterNot { it.isDemo }
-                    .associate { it.macAddress to translateDeviceModel(it.model) }
-                basic.associateWith { prefs.getString("basic-$it", null) ?: "Bluetooth" } + saved
-            }
-        }
-        val connect = rememberAudioConnect(links) { address ->
-            if (address !in basic) {
-                prefs.edit().putString("last", address).apply()
-                val persistent = settings.backgroundAutoConnect || prefs.getBoolean("permanent", false)
-                val service = Intent(this, DeviceService::class.java)
-                    .putExtra(DeviceService.INTENT_EXTRA_MAC_ADDRESS, address)
-                    .putExtra(DeviceService.PERSISTENT, persistent)
-                if (persistent) startForegroundService(service) else startService(service)
-            }
-            Toast.makeText(this, tr("Audio verbunden", "Audio connected"), Toast.LENGTH_SHORT).show()
-            finish()
-        }
-        if (devices == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (devices?.isEmpty() ==
-            true
-        ) {
-            Text(tr("Erst ein Gerät in OwlSwitch hinzufügen.", "First add a device in OwlSwitch."))
-        }
-        devices.orEmpty().forEach { (address, label) ->
-            val alias = com.oppzippy.openscq30.ui.deviceselection.androidName(address)
-            Choice(
-                prefs.getString("name-$address", null) ?: alias ?: label,
-                if (address in links.orEmpty()) {
-                    tr("Audio verbunden", "Audio connected")
-                } else {
-                    tr("Verbinden", "Connect")
-                },
-            ) { connect(address) }
-        }
-    }
-
-    @Composable
-    private fun Choice(name: String, status: String, enabled: Boolean = true, action: () -> Unit) {
+    private fun Choice(
+        name: String,
+        status: String,
+        enabled: Boolean = true,
+        pinned: Boolean = false,
+        action: () -> Unit,
+    ) {
         Row(
             Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = action).heightIn(min = 54.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            if (pinned) Glyph("pin", MaterialTheme.colorScheme.primary, 18)
+            Text(
+                name,
+                Modifier.weight(1f),
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 status,
                 style = MaterialTheme.typography.labelLarge,

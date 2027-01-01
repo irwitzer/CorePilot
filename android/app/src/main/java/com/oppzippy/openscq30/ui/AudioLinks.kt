@@ -34,17 +34,37 @@ internal fun audioLinks(includeCalls: Boolean = false): Set<String>? {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var links by remember { mutableStateOf<Set<String>?>(null) }
     DisposableEffect(context, lifecycle, includeCalls) {
-        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
-        val profiles = buildList {
-            add(BluetoothProfile.A2DP)
-            if (includeCalls) add(BluetoothProfile.HEADSET)
-            if (Build.VERSION.SDK_INT >= 33) add(BluetoothProfile.LE_AUDIO)
+        val monitor = observeAudioLinks(context, includeCalls) { links = it }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) monitor.refresh() }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            monitor.stop()
         }
-        val proxies = mutableMapOf<Int, BluetoothProfile>()
-        val bound = mutableSetOf<Int>()
-        var disposed = false
-        fun refresh() {
-            links = try {
+    }
+    return links
+}
+
+internal class LinkMonitor(val refresh: () -> Unit, val stop: () -> Unit)
+
+@SuppressLint("MissingPermission")
+internal fun observeAudioLinks(
+    context: Context,
+    includeCalls: Boolean = false,
+    update: (Set<String>?) -> Unit,
+): LinkMonitor {
+    val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+    val profiles = buildList {
+        add(BluetoothProfile.A2DP)
+        if (includeCalls) add(BluetoothProfile.HEADSET)
+        if (Build.VERSION.SDK_INT >= 33) add(BluetoothProfile.LE_AUDIO)
+    }
+    val proxies = mutableMapOf<Int, BluetoothProfile>()
+    val bound = mutableSetOf<Int>()
+    var disposed = false
+    fun refresh() {
+        update(
+            try {
                 if (proxies.isEmpty() || adapter?.isEnabled != true) {
                     null
                 } else {
@@ -52,65 +72,62 @@ internal fun audioLinks(includeCalls: Boolean = false): Set<String>? {
                 }
             } catch (_: SecurityException) {
                 null
-            }
-        }
-        val listener = object : BluetoothProfile.ServiceListener {
-            override fun onServiceConnected(profile: Int, service: BluetoothProfile) {
-                if (disposed) {
-                    adapter?.closeProfileProxy(profile, service)
-                    return
-                }
-                proxies[profile] = service
-                refresh()
-            }
-            override fun onServiceDisconnected(profile: Int) {
-                if (disposed) return
-                proxies.remove(profile)
-                refresh()
-            }
-        }
-        fun check() {
-            val granted = Build.VERSION.SDK_INT < 31 ||
-                ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_CONNECT) ==
-                PackageManager.PERMISSION_GRANTED
-            if (adapter == null || !granted || !adapter.isEnabled) {
-                links = null
+            },
+        )
+    }
+    val listener = object : BluetoothProfile.ServiceListener {
+        override fun onServiceConnected(profile: Int, service: BluetoothProfile) {
+            if (disposed) {
+                adapter?.closeProfileProxy(profile, service)
                 return
             }
-            for (profile in profiles) {
-                if (profile in bound) continue
-                try {
-                    if (adapter.getProfileProxy(context, listener, profile)) bound.add(profile)
-                } catch (_: SecurityException) {
-                    // Permission may have changed since the activity resumed.
-                    links = null
-                    return
-                }
-            }
+            proxies[profile] = service
             refresh()
         }
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, intent: Intent) = check()
-        }
-        ContextCompat.registerReceiver(
-            context,
-            receiver,
-            IntentFilter().apply {
-                addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
-                if (includeCalls) addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
-                if (Build.VERSION.SDK_INT >= 33) addAction(BluetoothLeAudio.ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED)
-                addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
-            },
-            ContextCompat.RECEIVER_EXPORTED,
-        )
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) check() }
-        lifecycle.addObserver(observer)
-        onDispose {
-            disposed = true
-            lifecycle.removeObserver(observer)
-            context.unregisterReceiver(receiver)
-            proxies.toMap().forEach { (id, proxy) -> adapter?.closeProfileProxy(id, proxy) }
+        override fun onServiceDisconnected(profile: Int) {
+            if (disposed) return
+            proxies.remove(profile)
+            refresh()
         }
     }
-    return links
+    fun check() {
+        val granted = Build.VERSION.SDK_INT < 31 ||
+            ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_CONNECT) ==
+            PackageManager.PERMISSION_GRANTED
+        if (adapter == null || !granted || !adapter.isEnabled) {
+            update(null)
+            return
+        }
+        for (profile in profiles) {
+            if (profile in bound) continue
+            try {
+                if (adapter.getProfileProxy(context, listener, profile)) bound.add(profile)
+            } catch (_: SecurityException) {
+                // Permission may have changed since the activity resumed.
+                update(null)
+                return
+            }
+        }
+        refresh()
+    }
+    val receiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, intent: Intent) = check()
+    }
+    ContextCompat.registerReceiver(
+        context,
+        receiver,
+        IntentFilter().apply {
+            addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+            if (includeCalls) addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
+            if (Build.VERSION.SDK_INT >= 33) addAction(BluetoothLeAudio.ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+        },
+        ContextCompat.RECEIVER_EXPORTED,
+    )
+    check()
+    return LinkMonitor(::check) {
+        disposed = true
+        context.unregisterReceiver(receiver)
+        proxies.toMap().forEach { (id, proxy) -> adapter?.closeProfileProxy(id, proxy) }
+    }
 }

@@ -2,11 +2,30 @@ package com.oppzippy.openscq30.ui
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import com.oppzippy.openscq30.features.soundcoredevice.service.actionTarget
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QuickSourcesTest {
+    @Test fun noGuessForAmbiguousOrLostAudio() {
+        val audio = setOf("a", "b")
+        assertNull(actionTarget(audio, null, null, null, "a"))
+        assertNull(actionTarget(emptySet(), "b", "b", "a", "a"))
+        assertEquals("b", actionTarget(audio, "b", "a", "a", "a"))
+        assertEquals("b", actionTarget(audio, null, "b", "a", "a"))
+        assertEquals("a", actionTarget(setOf("a"), null, "b", "a", "a"))
+    }
+
+    @Test fun excludeBetaAndOnlyUseSavedValidSymbols() {
+        assertTrue("SoundcoreA3968" in sourceModels)
+        assertTrue(listOf("SoundcoreA3118", "SoundcoreA31B1", "unknown").none { it in sourceModels })
+        assertEquals("tablet", sourceIcon("Galaxy Tab", null))
+        assertEquals("laptop", sourceIcon("Laptop", "missing"))
+        assertEquals("pc", sourceIcon("Tablet", "pc"))
+    }
+
     @Test fun slotsDoNotJumpWhenTheMiddleSourceChanges() {
         assertEquals(listOf("a", "d", "c"), quickSlots(listOf("a", "b", "c"), listOf("d", "a", "c", "e")))
         assertEquals(listOf("a", "c"), quickSlots(listOf("a", "b", "c"), listOf("c", "a")))

@@ -206,18 +206,7 @@ internal fun Dashboard(
         return prefs.getString("name-$address-$id", null)
             ?: name.ifBlank { tr("Gerät ", "Device ") + (ids.indexOf(id) + 1) }
     }
-    fun symbol(id: String): String {
-        val name = source(id).lowercase()
-        val fallback = when {
-            "phone" in name || "handy" in name || "pixel" in name || "poco" in name -> "phone"
-            "tablet" in name || "ipad" in name || "galaxy tab" in name -> "tablet"
-            "laptop" in name || "book" in name || "fujitsu" in name -> "laptop"
-            "tv" in name -> "tv"
-            "pc" in name || "computer" in name -> "pc"
-            else -> "music"
-        }
-        return prefs.getString("icon-$address-$id", null)?.takeIf { it in deviceIcons } ?: fallback
-    }
+    fun symbol(id: String) = sourceIcon(source(id), prefs.getString("icon-$address-$id", null))
     fun connect(id: String, retained: String?) {
         if (flight != null || !enabled || pending != null || id in active || id !in ids) return
         if (active.isEmpty()) {

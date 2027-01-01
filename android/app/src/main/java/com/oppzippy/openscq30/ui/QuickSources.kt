@@ -10,6 +10,29 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 
+// A model is only a candidate. The selected session must also expose a working source list.
+// This corresponds to the Soundcore drivers that implement take_dual_connection_devices.
+internal val sourceModels = setOf(
+    "SoundcoreA3005", "SoundcoreA3035", "SoundcoreA3040", "SoundcoreA3062",
+    "SoundcoreA3330", "SoundcoreA3388", "SoundcoreA3876", "SoundcoreA3936",
+    "SoundcoreA3947", "SoundcoreA3953", "SoundcoreA3954", "SoundcoreA3955",
+    "SoundcoreA3957", "SoundcoreA3959", "SoundcoreA3968", "SoundcoreD1101",
+    "SoundcoreD1202", "SoundcoreD1202C", "SoundcoreD1402",
+)
+
+internal fun sourceIcon(name: String, custom: String?): String {
+    if (custom in deviceIcons) return requireNotNull(custom)
+    val raw = name.lowercase()
+    return when {
+        "phone" in raw || "handy" in raw || "pixel" in raw || "poco" in raw -> "phone"
+        "tablet" in raw || "ipad" in raw || "galaxy tab" in raw -> "tablet"
+        "laptop" in raw || "book" in raw || "fujitsu" in raw -> "laptop"
+        "tv" in raw -> "tv"
+        "pc" in raw || "computer" in raw -> "pc"
+        else -> "music"
+    }
+}
+
 internal data class QuickSources(
     val order: List<String>,
     val active: List<String>,
@@ -37,6 +60,7 @@ internal fun sourceLabel(raw: String, demo: Boolean) = when {
 }
 
 internal fun DeviceConnectionManager.sources(prefs: SharedPreferences): QuickSources? {
+    if (device.model() !in sourceModels) return null
     val entries = device.readSettings("dualConnections").associate { it.id to it.value }
     if ((entries["dualConnections"] as? Setting.ToggleSetting)?.value != true) return null
     val peers = entries["dualConnectionsDevices"] as? Setting.MultiSelectWithRemoveSetting ?: return null
