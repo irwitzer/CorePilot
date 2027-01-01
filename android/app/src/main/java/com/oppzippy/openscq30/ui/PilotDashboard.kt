@@ -431,17 +431,26 @@ internal fun Dashboard(
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val androidBattery = if (model.isPilotSpeaker() && !demo && audioLinked == true) {
+                        systemBattery(address)
+                    } else {
+                        null
+                    }
                     listOf(
                         "batteryLevelLeft" to "L",
                         "batteryLevelRight" to "R",
                         "caseBatteryLevel" to "Case",
                         "batteryLevel" to
-                            if (model.isPilotSpeaker()) tr("Akkustufe", "Battery level") else tr("Akku", "Battery"),
+                            tr("Akku", "Battery"),
                     ).forEach { (key, name) ->
                         val v = info[key] as? Setting.InformationSetting
                         val pct = batteryPercent(key, v?.value, demo && model == "SoundcoreA3968")
-                        if (v != null || pct != null) {
+                            ?: androidBattery?.takeIf { key == "batteryLevel" }
+                        if (pct != null || (v != null && !model.isPilotSpeaker())) {
                             Row(
                                 Modifier.clip(CircleShape).background(paper.copy(alpha = .8f)).clickable {
                                     onOpen("deviceInformation")
@@ -472,6 +481,12 @@ internal fun Dashboard(
                                     fontWeight = FontWeight.Medium,
                                 )
                             }
+                        }
+                    }
+                    if (!demo && audioLinked == true) AudioCodec(address, compact = true)
+                    if (model.isPilotSpeaker()) {
+                        androidx.compose.material3.IconButton(onClick = { onOpen("deviceInformation") }) {
+                            Glyph("info")
                         }
                     }
                 }

@@ -109,6 +109,12 @@ internal fun BasicDetails(
                 if (upgrade != null) {
                     Button(onClick = upgrade) { Text(tr("Modellsteuerung einrichten", "Enable model controls")) }
                 }
+                if (live) {
+                    com.oppzippy.openscq30.ui.systemBattery(address)?.let {
+                        Text(tr("Akku", "Battery") + " · $it %")
+                    }
+                    com.oppzippy.openscq30.ui.AudioCodec(address)
+                }
                 CapabilityPanel(address, live)
                 HorizontalDivider()
                 Text(

@@ -38,6 +38,7 @@ import com.oppzippy.openscq30.ui.tr
 
 @Composable
 internal fun QuickSettings(background: Boolean, permanent: Boolean, update: (Boolean) -> Unit) {
+    com.oppzippy.openscq30.ui.LabSettings()
     val context = LocalContext.current
     val prefs = pilotPreferences()
     val system = context.getSystemService(NotificationManager::class.java)

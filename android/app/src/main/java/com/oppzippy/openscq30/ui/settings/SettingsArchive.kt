@@ -77,6 +77,8 @@ class SettingsArchive @Inject constructor(
             else -> null
         }
 
+        key in com.oppzippy.openscq30.ui.labFlags -> "boolean"
+
         key in setOf(
             "rings",
             "violet",
