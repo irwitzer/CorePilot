@@ -72,8 +72,9 @@ class CorePilotTile : TileService() {
             val ready = runCatching { manager?.sources(prefs) != null }.getOrDefault(false)
             val capable = (ready && manager?.address?.uppercase() in links.orEmpty()) ||
                 prefs.getStringSet("multipoint-candidates", null).orEmpty().any { id ->
-                    !id.equals(manager?.address, true) && id.uppercase() in links.orEmpty() &&
-                        prefs.getBoolean("peers-ready-$id", true)
+                    sourceAvailable(id, links.orEmpty(), manager?.address, ready) {
+                        prefs.getBoolean("peers-ready-$it", true)
+                    }
                 }
             qsTile?.apply {
                 label = "OwlSwitch"

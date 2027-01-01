@@ -62,6 +62,13 @@ internal fun OutputPanel(
                 if (items.isEmpty()) {
                     Text(tr("Keine Ausgabe verfügbar", "No output available"), Modifier.padding(12.dp), color = dim)
                 }
+                if (failed != null && items.isNotEmpty() && items.none { it.id == failed }) {
+                    Text(
+                        tr("Ausgabe nicht mehr verfügbar", "Output no longer available"),
+                        Modifier.padding(12.dp),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 for (item in items) {
                     val current = item.id == active
                     val busy = item.id == pending

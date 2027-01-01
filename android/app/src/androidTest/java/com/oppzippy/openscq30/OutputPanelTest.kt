@@ -15,7 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 @HiltAndroidTest
-class OutputPanelTest : EmptyActivityTestBase() {
+class OutputPanelTest : IsolatedUiTest() {
     @Test
     fun localArtworkMatchesFormFactor() {
         val tablet = androidx.compose.runtime.mutableStateOf(false)
@@ -42,6 +42,39 @@ class OutputPanelTest : EmptyActivityTestBase() {
         composeRule.onNodeWithText(tr("Keine Ausgabe verfügbar", "No output available")).assertExists()
         composeRule.onNodeWithText(tr("In Android öffnen", "Open in Android")).performClick()
         assertEquals(true, opened)
+    }
+
+    @Test
+    fun transferSurvivesBriefLossButReleasesVanishedTargets() {
+        val pending = androidx.compose.runtime.mutableStateOf<String?>("A")
+        val selected = androidx.compose.runtime.mutableStateOf("local")
+        val available = androidx.compose.runtime.mutableStateOf(false)
+        val results = mutableListOf<String>()
+        composeRule.setContent {
+            com.oppzippy.openscq30.ui.TransferMonitor(
+                pending.value,
+                selected.value,
+                available.value,
+                confirmed = { results.add("ok") },
+                rejected = {
+                    results.add(it)
+                    pending.value = null
+                },
+            )
+        }
+        composeRule.mainClock.autoAdvance = false
+        composeRule.mainClock.advanceTimeBy(400)
+        composeRule.runOnIdle { available.value = true }
+        composeRule.mainClock.advanceTimeBy(700)
+        assertEquals(emptyList<String>(), results)
+        composeRule.runOnIdle { available.value = false }
+        composeRule.mainClock.advanceTimeBy(1000)
+        assertEquals(listOf("A"), results)
+        composeRule.runOnIdle { pending.value = "B" }
+        composeRule.mainClock.advanceTimeBy(200)
+        composeRule.runOnIdle { selected.value = "B" }
+        composeRule.mainClock.advanceTimeBy(5000)
+        assertEquals(listOf("A", "ok"), results)
     }
 
     private val devices = listOf(OutputItem("a", "X20 Alt", "bt"), OutputItem("b", "X20 Neu", "bt"))

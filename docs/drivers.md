@@ -4,6 +4,8 @@
 
 Regenerate with `python -I -B tests/driver_inventory.py`. The table lists direct builder calls in the driver source. Firmware and runtime state can limit availability. These entries do not imply hardware validation. TWS status describes earbud state and does not imply speaker stereo pairing.
 
+See the [runtime matrix](driver-settings.md) for individual settings and access modes.
+
 | ID | Product | Driver | Registered modules or custom handling |
 |---|---|---|---|
 | A3004 | Soundcore Q20I | [a3004](../lib/src/devices/soundcore/a3004.rs) | `sound_modes`, `equalizer_with_drc`, `single_battery`, `serial_number_and_firmware_version` |

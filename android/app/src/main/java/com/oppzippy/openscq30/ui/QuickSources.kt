@@ -11,14 +11,22 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 
 // A model is only a candidate. The selected session must also expose a working source list.
-// This corresponds to the Soundcore drivers that implement take_dual_connection_devices.
+// Require the public source list. A3947 reads peer data but does not register that control.
 internal val sourceModels = setOf(
     "SoundcoreA3005", "SoundcoreA3035", "SoundcoreA3040", "SoundcoreA3062",
     "SoundcoreA3330", "SoundcoreA3388", "SoundcoreA3876", "SoundcoreA3936",
-    "SoundcoreA3947", "SoundcoreA3953", "SoundcoreA3954", "SoundcoreA3955",
+    "SoundcoreA3953", "SoundcoreA3954", "SoundcoreA3955",
     "SoundcoreA3957", "SoundcoreA3959", "SoundcoreA3968", "SoundcoreD1101",
     "SoundcoreD1202", "SoundcoreD1202C", "SoundcoreD1402",
 )
+
+internal fun sourceAvailable(
+    address: String,
+    linked: Set<String>,
+    current: String?,
+    ready: Boolean,
+    previouslyReady: (String) -> Boolean,
+) = address.uppercase() in linked && (if (address.equals(current, true)) ready else previouslyReady(address))
 
 // A stored driver can be opened only while the matching media link is live.
 // Its actual source list supersedes any previous check as soon as the session opens.
@@ -29,8 +37,7 @@ internal fun sourceCandidates(
     ready: Boolean,
     previouslyReady: (String) -> Boolean,
 ) = models.filter { (address, model) ->
-    model in sourceModels && address.uppercase() in linked &&
-        (if (address.equals(current, true)) ready else previouslyReady(address))
+    model in sourceModels && sourceAvailable(address, linked, current, ready, previouslyReady)
 }
 
 internal fun initialSourceDevice(candidates: Set<String>, output: String?) =

@@ -29,7 +29,7 @@ import com.oppzippy.openscq30.lib.wrapper.Setting
 import com.oppzippy.openscq30.ui.AudioCodec
 import com.oppzippy.openscq30.ui.Block
 import com.oppzippy.openscq30.ui.LAB_LEARN
-import com.oppzippy.openscq30.ui.audioLinks
+import com.oppzippy.openscq30.ui.LocalProfiles
 import com.oppzippy.openscq30.ui.experiment
 import com.oppzippy.openscq30.ui.pilotPreferences
 import com.oppzippy.openscq30.ui.tr
@@ -38,23 +38,26 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
-internal fun ConnectedInspection() {
-    val manager by DeviceService.current.collectAsState()
-    val current = manager?.takeUnless { it.demo } ?: return
+internal fun ConnectedInspection(current: DeviceConnectionManager, model: String) {
+    if (current.demo) return
     val address = current.address
-    val live = address.uppercase() in audioLinks().orEmpty()
+    val media = address.uppercase() in LocalProfiles.current.media.orEmpty()
     key(current.sessionId) {
-        Block {
-            if (live) {
-                AudioCodec(address)
-            }
+        DeviceTools(model, address, media) { right ->
+            DeviceService.current.value === current && current.device.locateEarbud(right)
         }
-        if (live && remember(current) { runCatching { current.device.model() }.getOrNull() } == "SoundcoreA3968") {
+    }
+}
+
+// Codec controls need a media link. The finder uses the model's control session.
+@Composable
+internal fun DeviceTools(model: String, address: String, media: Boolean, locate: suspend (Boolean) -> Boolean) {
+    if (media) Block { AudioCodec(address) }
+    if (model == "SoundcoreA3968") {
+        key(address) {
             val label = pilotPreferences().getString("name-$address", null)?.takeIf(String::isNotBlank)
                 ?: androidName(address) ?: "Sport X20"
-            com.oppzippy.openscq30.ui.EarbudFinder("$label · ${address.takeLast(5)}") { right ->
-                DeviceService.current.value === current && current.device.locateEarbud(right)
-            }
+            com.oppzippy.openscq30.ui.EarbudFinder("$label · ${address.takeLast(5)}", locate)
         }
     }
 }

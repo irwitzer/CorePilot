@@ -56,3 +56,14 @@ On a linked device, release controls and request them again. While waiting, the 
 - Open Display name on both a basic Bluetooth device and a driver-backed device. Check that Save changes only the OwlSwitch label. Use Android name should remove the local override. Rename in Android should request access for the selected device only if required. Cancel the request and verify the previous label survives. Grant access and verify the new name in Android and OwlSwitch. If the platform cannot rename, check the Bluetooth settings action. Simulated devices and remote multipoint sources should never offer Android rename.
 - Compare phone and tablet artwork in the output panel. Check the selected row, the Android picker when no output is available and rapid taps during a transfer. Repeat from the app and Quick Settings.
 - Emulator coverage includes the two name actions, dismissal, simulated sources, local artwork, empty output, shared sources with identical labels, earlier archive names and invalid archives. Real Bluetooth permission prompts and actual media transfers need separate hardware checks.
+
+## Device list and Bluetooth shortcut (3.4.12)
+
+- Open Device info for a basic device from the middle of the list and tap Devices again. Check that the same list position returns. Repeat after adding a basic device, in app settings under Devices and in a driver-backed card. Reselecting the tab must leave playback unchanged.
+- Hold the chain in the list and in either kind of controls header. Android Bluetooth settings should open without a connection request, a card drag or a disconnect. Verify a short tap still performs a single action. Check horizontal swipes starting over the button.
+
+## X20 and media output (3.4.13)
+
+- Open Battery & device on two Sport X20 pairs separately with controls connected. Keep one off the media profile. Both should offer Find device with the correct pair label. Only the media-linked pair needs codec controls. EarbudFinderTest uses injected callbacks without producing sound. Hardware playback requires a separate hearing-safe setup.
+- A disappearing output target gets a short grace period for discovery. A confirmed transfer wins over disappearance. A target that stays absent should release the selection lock and leave the system picker accessible.
+- Compare the Quick Settings tile and the chooser with the [driver setting matrix](driver-settings.md). A3947 reads peer data internally but its current driver exposes no source-list control. The active session takes precedence over a previously cached state.

@@ -12,6 +12,17 @@ import org.junit.Test
 
 class QuickSourcesTest {
     @Test
+    fun liveMultipointStatusOverridesCachedReadinessOnBothSurfaces() {
+        val linked = setOf("AA", "BB")
+        assertTrue(sourceAvailable("aa", linked, "AA", true) { false })
+        assertTrue(!sourceAvailable("AA", linked, "aa", false) { true })
+        assertTrue(sourceAvailable("BB", linked, "AA", false) { true })
+        assertTrue(!sourceAvailable("CC", linked, "CC", true) { true })
+        val models = mapOf("AA" to "SoundcoreA3947", "BB" to "SoundcoreA3968")
+        assertEquals(setOf("BB"), sourceCandidates(models, linked, null, false) { true }.keys)
+    }
+
+    @Test
     fun firstHomeTapAfterSwitchAllowsOneSecondThenUsesPlatformTiming() {
         val taps = ControlTaps()
         assertTrue(!taps.press(0, true, 300))

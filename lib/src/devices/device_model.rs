@@ -181,6 +181,37 @@ mod tests {
 
     use super::*;
 
+    // Snapshot the initial driver state before exercising any setters. A model
+    // can expose more settings after a mode change or with different firmware.
+    #[tokio::test(start_paused = true)]
+    async fn demo_inventory() {
+        let database = Arc::new(OpenSCQ30Database::new_in_memory().await.unwrap());
+        for model in DeviceModel::iter() {
+            let registry = model.demo_device_registry(database.clone()).await.unwrap();
+            let device = registry.connect(MacAddr6::nil()).await.unwrap();
+            let mut rows = std::collections::BTreeSet::new();
+            for category in device.categories() {
+                for id in device.settings_in_category(&category) {
+                    use crate::api::settings::SettingMode;
+                    let access = match device.setting(&id).map(|setting| setting.mode()) {
+                        None => "conditional",
+                        Some(SettingMode::ReadOnly) => "read",
+                        Some(SettingMode::WriteOnly) => "action",
+                        Some(SettingMode::ReadWrite) => "control",
+                    };
+                    assert!(
+                        rows.insert(format!("{category}|{id}|{access}")),
+                        "{model} {category} {id}"
+                    );
+                }
+            }
+            assert!(!rows.is_empty(), "{model}");
+            for row in rows {
+                println!("OWL|{model}|{row}");
+            }
+        }
+    }
+
     #[tokio::test(start_paused = true)]
     async fn test_set_all_settings() {
         let database = Arc::new(OpenSCQ30Database::new_in_memory().await.unwrap());

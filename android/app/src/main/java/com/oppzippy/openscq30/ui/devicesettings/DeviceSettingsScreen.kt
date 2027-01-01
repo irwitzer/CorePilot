@@ -216,6 +216,7 @@ private fun DeviceSettingsNavigationScreen(
                 val route = backStackEntry.toRoute<Screen.SettingsCategory>()
                 val settings by getSettingsInCategoryFlow(route.categoryId).collectAsState(emptyList())
                 SettingCategoryScreen(
+                    manager = connectionStatus.deviceManager,
                     deviceModel = connectionStatus.deviceManager.device.model(),
                     categoryId = route.categoryId,
                     settings = settings,

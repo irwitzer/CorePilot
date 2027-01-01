@@ -126,11 +126,15 @@ class SettingTest : OpenSCQ30RootTestBase() {
 
     @Test
     fun backupRoundTrip() = runBlocking {
+        val app = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val recoveryDir = java.io.File(app.cacheDir, "restore-test-${System.nanoTime()}")
+        check(recoveryDir.mkdir())
         val ctx = object : android.content.ContextWrapper(
             androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext,
         ) {
+            override fun getNoBackupFilesDir() = recoveryDir
             override fun getSharedPreferences(name: String, mode: Int) =
-                baseContext.getSharedPreferences("isolated-$name", mode)
+                baseContext.getSharedPreferences("${recoveryDir.name}-$name", mode)
         }
         val db = androidx.room.Room.inMemoryDatabaseBuilder(
             ctx,
@@ -168,10 +172,24 @@ class SettingTest : OpenSCQ30RootTestBase() {
             file.writeText(file.readText().replace("Küche", "Test"))
             check(runCatching { archive.preview(uri) }.isFailure)
             check(prefs.getString("name-a", null) == "Küche")
+            val before = archive.recovery()
+            archive.restore(before)
+            check(!prefs.contains("name-a"))
+            archive.restore(archive.recovery())
+            check(prefs.getString("name-a", null) == "Küche")
+            val invalid = org.json.JSONObject(payload)
+            invalid.getJSONObject("pilot").put("language", "bad")
+            check(runCatching { archive.restore(invalid.toString()) }.isFailure)
+            check(prefs.getString("name-a", null) == "Küche")
+            check(!prefs.contains("language"))
         } finally {
             db.close()
             file.delete()
-            prefs.edit().clear().commit()
+            listOf("pilot", "preferences", "corepilot-backup", "owlswitch-drive").forEach {
+                app.deleteSharedPreferences("${recoveryDir.name}-$it")
+            }
+            recoveryDir.listFiles()?.forEach { it.delete() }
+            recoveryDir.delete()
         }
     }
 

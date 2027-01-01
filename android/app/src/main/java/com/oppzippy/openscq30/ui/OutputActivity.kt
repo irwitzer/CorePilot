@@ -247,21 +247,20 @@ class OutputActivity : ComponentActivity() {
                 it.artwork(),
             )
         } + routes.wired + listOfNotNull(local.takeIf { Build.VERSION.SDK_INT >= 34 })
-        LaunchedEffect(active) {
+        val visible = items.filter { it.id == active || it.id in routes.transfers }
+        LaunchedEffect(active, failed) {
             if (active == failed) failed = null
         }
-        LaunchedEffect(pending) {
-            val target = pending ?: return@LaunchedEffect
-            delay(4500)
-            failed = target
-            pending = null
-        }
-        LaunchedEffect(routes.selected, pending) {
-            if (pending != null && routes.selected == pending) {
-                delay(300)
-                finish()
-            }
-        }
+        TransferMonitor(
+            pending,
+            routes.selected,
+            visible.any { it.id == pending },
+            confirmed = { finish() },
+            rejected = {
+                failed = it
+                pending = null
+            },
+        )
         fun androidPicker() {
             if (chooseOutput(this)) finish() else failed = LOCAL
         }
@@ -280,9 +279,7 @@ class OutputActivity : ComponentActivity() {
         }
         if (!shown) return
         OutputPanel(
-            items.filter {
-                it.id == active || it.id in direct
-            },
+            visible,
             active,
             direct,
             pending,
@@ -305,6 +302,44 @@ class OutputActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+}
+
+// A transfer can temporarily remove its own destination during discovery.
+// Give the controller time to confirm it, without blocking the other rows for the full timeout.
+@Composable
+internal fun TransferMonitor(
+    pending: String?,
+    selected: String?,
+    available: Boolean,
+    confirmed: () -> Unit,
+    rejected: (String) -> Unit,
+) {
+    val target = pending ?: return
+    val success = selected == target
+    var completed by remember(target) { mutableStateOf(false) }
+    fun reject() {
+        if (completed) return
+        completed = true
+        rejected(target)
+    }
+    LaunchedEffect(target, success) {
+        if (success) {
+            delay(300)
+            if (!completed) {
+                completed = true
+                confirmed()
+            }
+        } else {
+            delay(4500)
+            reject()
+        }
+    }
+    LaunchedEffect(target, success, available) {
+        if (!success && !available) {
+            delay(850)
+            reject()
         }
     }
 }

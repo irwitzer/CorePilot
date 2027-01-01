@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.getSystemService
 import com.oppzippy.openscq30.R
+import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceConnectionManager
 import com.oppzippy.openscq30.lib.bindings.translateSettingId
 import com.oppzippy.openscq30.lib.wrapper.ModifiableSelectCommandInner
 import com.oppzippy.openscq30.lib.wrapper.MultiSelectWithRemoveCommandInner
@@ -85,6 +86,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun SettingCategoryScreen(
+    manager: DeviceConnectionManager,
     deviceModel: String,
     categoryId: String,
     settings: List<Pair<String, Setting>>,
@@ -94,12 +96,14 @@ fun SettingCategoryScreen(
     if (override != null) {
         override.Screen(settings, setSettings)
     } else {
-        FallbackSettingCategoryScreen(categoryId, settings, setSettings)
+        FallbackSettingCategoryScreen(manager, deviceModel, categoryId, settings, setSettings)
     }
 }
 
 @Composable
 private fun FallbackSettingCategoryScreen(
+    manager: DeviceConnectionManager,
+    deviceModel: String,
     category: String,
     settings: List<Pair<String, Setting>>,
     setSettings: (List<Pair<String, Value>>) -> Unit,
@@ -121,7 +125,7 @@ private fun FallbackSettingCategoryScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (category == "deviceInformation") {
-            com.oppzippy.openscq30.ui.deviceselection.ConnectedInspection()
+            com.oppzippy.openscq30.ui.deviceselection.ConnectedInspection(manager, deviceModel)
         }
         if (category == "buttonConfiguration") {
             Block {

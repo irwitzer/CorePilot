@@ -19,6 +19,20 @@ def variants(source):
 
 
 class CatalogTest(unittest.TestCase):
+    def test_driver_matrix_matches_android_candidates(self):
+        generate = runpy.run_path(str(ROOT / "tests/driver_inventory.py"))
+        self.assertEqual(generate["inventory"](), (ROOT / "docs/drivers.md").read_text(encoding="utf-8"))
+        with self.assertRaises(ValueError):
+            generate["runtime_matrix"]("OWL|SoundcoreA3968|dualConnections|dualConnectionsDevices|control")
+        matrix = (ROOT / "docs/driver-settings.md").read_text(encoding="utf-8")
+        rows = [line.split("|") for line in matrix.splitlines() if line.startswith("| [")]
+        self.assertCountEqual([row[1].split("]")[0].strip()[1:] for row in rows], generate["catalog"]()[0])
+        candidates = {"Soundcore" + row[1].split("]")[0].strip()[1:] for row in rows if row[-2].strip() == "Yes"}
+        source = (IMAGES.parent / "QuickSources.kt").read_text(encoding="utf-8")
+        table = source.split("val sourceModels = setOf(")[1].split(")")[0]
+        self.assertEqual(candidates, set(re.findall(r'"(Soundcore\w+)"', table)))
+
+
     def test_driver_names_and_artwork(self):
         registry = REGISTRY.read_text(encoding="utf-8")
         models = variants(registry)
