@@ -50,3 +50,9 @@ To check the installed dissector without hardware, run `python -I -B tools/wires
 ## Retrying device controls (3.4.10)
 
 On a linked device, release controls and request them again. While waiting, the product image, status, battery area and action row should stay in place. The progress ring surrounds the control button. A rejected request briefly colors that button and allows another attempt. The Bluetooth button and both retry entry points must ignore repeated input while the request is pending. Exercise immediate failure, two failures in succession, rotation, loss of a running control session with media still connected and eventual success. Compare with the emulator test in ControlsHeaderTest. Validate real controller contention separately.
+
+## Device names and local media output (3.4.11)
+
+- Open Display name on both a basic Bluetooth device and a driver-backed device. Check that Save changes only the OwlSwitch label. Use Android name should remove the local override. Rename in Android should request access for the selected device only if required. Cancel the request and verify the previous label survives. Grant access and verify the new name in Android and OwlSwitch. If the platform cannot rename, check the Bluetooth settings action. Simulated devices and remote multipoint sources should never offer Android rename.
+- Compare phone and tablet artwork in the output panel. Check the selected row, the Android picker when no output is available and rapid taps during a transfer. Repeat from the app and Quick Settings.
+- Emulator coverage includes the two name actions, dismissal, simulated sources, local artwork, empty output, shared sources with identical labels, earlier archive names and invalid archives. Real Bluetooth permission prompts and actual media transfers need separate hardware checks.

@@ -77,8 +77,9 @@ internal fun BasicDetails(
     // Every entry point already observes this device. A second set of Bluetooth
     // profile proxies here costs a bind on every open and may briefly disagree.
 
-    var name by remember { mutableStateOf(prefs.getString("name-$address", null)) }
-    var editing by remember { mutableStateOf(false) }
+    var name by remember(address) { mutableStateOf(prefs.getString("name-$address", null)) }
+    val alias = androidName(address) ?: entry.alias
+    var editing by androidx.compose.runtime.saveable.rememberSaveable(address) { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var output by remember(address, live) { mutableStateOf(false) }
     var playing by remember(address, live) { mutableStateOf(false) }
@@ -108,7 +109,7 @@ internal fun BasicDetails(
             }
             ProductArt(entry.artwork(), Modifier.fillMaxWidth().height(126.dp).cycle(carousel))
             DeviceDots(carousel)
-            Text(name ?: entry.alias, style = MaterialTheme.typography.headlineSmall)
+            Text(name ?: alias, style = MaterialTheme.typography.headlineSmall)
             Text(
                 if (live) {
                     tr(
@@ -205,27 +206,14 @@ internal fun BasicDetails(
         }
     }
     if (editing) {
-        var input by remember { mutableStateOf(name ?: entry.alias) }
-        fun save(value: String?) {
-            prefs.edit().putString("name-$address", value).apply()
-            name = value
-            editing = false
-        }
-        AlertDialog(
-            onDismissRequest = { editing = false },
-            text = {
-                Column {
-                    OutlinedTextField(input, { input = it.take(36) }, singleLine = true)
-                    TextButton(onClick = { save(null) }) { Text(tr("Android-Namen verwenden", "Use Android name")) }
-                    AndroidAliasButton(address, input) { save(null) }
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = input.isNotBlank(), onClick = {
-                    save(input.trim())
-                }) { Text(tr("Speichern", "Save")) }
-            },
-            dismissButton = { TextButton(onClick = { editing = false }) { Text(tr("Abbrechen", "Cancel")) } },
+        com.oppzippy.openscq30.ui.DisplayNameDialog(
+            address = address,
+            peer = null,
+            initialName = name ?: alias,
+            initialIcon = "bt",
+            demo = false,
+            dismiss = { editing = false },
+            changed = { name = prefs.getString("name-$address", null) },
         )
     }
     if (deleting &&
@@ -233,7 +221,7 @@ internal fun BasicDetails(
     ) {
         AlertDialog(
             onDismissRequest = { deleting = false },
-            title = { Text(name ?: entry.alias) },
+            title = { Text(name ?: alias) },
             text = {
                 Text(
                     tr(

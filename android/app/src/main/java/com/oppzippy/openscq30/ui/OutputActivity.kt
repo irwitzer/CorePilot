@@ -289,6 +289,7 @@ class OutputActivity : ComponentActivity() {
             failed,
             ::androidPicker,
         ) {
+            if (pending != null) return@OutputPanel
             val route = routes.transfers[it]
             when {
                 it == active -> finish()

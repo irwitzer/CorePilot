@@ -65,38 +65,6 @@ internal fun androidName(address: String): String? {
     return alias?.takeIf { it.isNotBlank() }
 }
 
-@Composable
-internal fun AndroidAliasButton(address: String, name: String, success: () -> Unit) {
-    val context = LocalContext.current
-    if (Build.VERSION.SDK_INT < 31) return
-    val associated = remember(address) {
-        runCatching {
-            context.getSystemService(android.companion.CompanionDeviceManager::class.java)
-                ?.associations?.contains(address) == true
-        }.getOrDefault(false)
-    }
-    if (!associated) return
-    TextButton(enabled = name.isNotBlank(), onClick = {
-        if (runCatching {
-                remote(context, address)?.let {
-                    it.setAlias(name.trim()) ==
-                        android.bluetooth.BluetoothStatusCodes.SUCCESS &&
-                        it.alias == name.trim()
-                } ==
-                    true
-            }.getOrDefault(false)
-        ) {
-            success()
-        } else {
-            android.widget.Toast.makeText(
-                context,
-                tr("Android hat den Namen abgelehnt", "Android rejected this name"),
-                android.widget.Toast.LENGTH_SHORT,
-            ).show()
-        }
-    }) { Text(tr("Android-Namen ändern", "Rename in Android")) }
-}
-
 internal data class MediaSink(val address: String, val name: String)
 
 internal fun matchesSamsungRoute(sinks: List<MediaSink>, address: String, route: String?, model: String): Boolean {

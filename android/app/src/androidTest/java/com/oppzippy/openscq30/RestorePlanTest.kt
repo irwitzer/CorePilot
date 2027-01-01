@@ -14,6 +14,8 @@ import com.oppzippy.openscq30.ui.settings.ArchiveProtection
 import com.oppzippy.openscq30.ui.settings.BackupDestination
 import com.oppzippy.openscq30.ui.settings.PasswordRequired
 import com.oppzippy.openscq30.ui.settings.WEEK_MS
+import com.oppzippy.openscq30.ui.settings.decodeArchive
+import com.oppzippy.openscq30.ui.settings.encodeArchive
 import com.oppzippy.openscq30.ui.settings.planRestore
 import com.oppzippy.openscq30.ui.slotOwner
 import java.io.File
@@ -25,6 +27,54 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RestorePlanTest {
+    @Test
+    fun currentAndLegacyArchivesKeepUnicodeNames() {
+        val payload = JSONObject().put("name", "Küche 🎧").toString()
+        val file = encodeArchive(payload)
+        assertEquals(payload, decodeArchive(file))
+        val legacy = JSONObject(String(file)).put("format", "CorePilot")
+        assertEquals(payload, decodeArchive(legacy.toString().toByteArray()))
+    }
+
+    @Test
+    fun rejectDamagedOrUnknownArchives() {
+        val file = encodeArchive("{}")
+        fun altered(key: String, value: Any) = JSONObject(String(file)).put(key, value).toString().toByteArray()
+        for (invalid in listOf(
+            byteArrayOf(),
+            file.copyOf(file.size / 2),
+            altered("payload", "[]"),
+            altered("version", 2),
+            altered("format", "Other"),
+        )) {
+            assertTrue(runCatching { decodeArchive(invalid) }.isFailure)
+        }
+    }
+
+    @Test
+    fun sameNamedSourcesRemainIndependentAcrossPrimariesAndDemos() {
+        val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("duplicate-test", 0)
+        prefs.edit().clear().commit()
+        val first = com.oppzippy.openscq30.ui.SourceBook(prefs, false)
+        val second = com.oppzippy.openscq30.ui.SourceBook(prefs, false)
+        val demo = com.oppzippy.openscq30.ui.SourceBook(prefs, true)
+        val a = "11:22:33:44:55:66"
+        val b = "11:22:33:44:55:77"
+        first.observe("AA:BB:CC:00:00:01", mapOf(a to "Notebook", b to "Notebook"))
+        demo.observe("demo", mapOf(a to "Simulator"))
+        prefs.edit().putString("name-${first.scope}-$a", "Home").commit()
+        second.observe("AA:BB:CC:00:00:02", mapOf(a to "Laptop"))
+        assertEquals("Home", second.label(a, "Laptop"))
+        assertEquals("Notebook", second.label(b, "Other"))
+        assertEquals("Simulator", demo.label(a, "Other"))
+        second.include(a, false)
+        assertEquals(listOf(b), first.order)
+        assertEquals(listOf(a), demo.order)
+        first.include(a, true)
+        assertEquals(listOf(b, a), second.order)
+        assertEquals("Home", second.label(a, "Other"))
+    }
+
     @Test
     fun driveCreatesFolderUploadsAndFindsProtectedCopiesWithoutAccountAccess() {
         val replies = ArrayDeque(

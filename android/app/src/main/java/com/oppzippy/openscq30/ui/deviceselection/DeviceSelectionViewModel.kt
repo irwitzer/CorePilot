@@ -86,16 +86,7 @@ class DeviceSelectionViewModel @Inject constructor(
     }
 
     private fun pairReal(activity: Activity, pairedDevice: PairedDevice, onPaired: () -> Unit) {
-        val pairingRequest = AssociationRequest.Builder()
-            .apply {
-                this.setSingleDevice(true)
-                this.addDeviceFilter(
-                    BluetoothDeviceFilter.Builder().apply {
-                        this.setAddress(pairedDevice.macAddress)
-                    }.build(),
-                )
-            }
-            .build()
+        val pairingRequest = singleDeviceRequest(pairedDevice.macAddress)
         val deviceManager = activity.getSystemService(CompanionDeviceManager::class.java)
         deviceManager.associate(
             pairingRequest,

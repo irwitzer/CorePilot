@@ -59,6 +59,9 @@ internal fun OutputPanel(
                 style = MaterialTheme.typography.headlineSmall,
             )
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                if (items.isEmpty()) {
+                    Text(tr("Keine Ausgabe verfügbar", "No output available"), Modifier.padding(12.dp), color = dim)
+                }
                 for (item in items) {
                     val current = item.id == active
                     val busy = item.id == pending
@@ -81,6 +84,8 @@ internal fun OutputPanel(
                                 null
                             ) {
                                 Image(painterResource(item.image), null, Modifier.size(44.dp))
+                            } else if (item.icon == "phone" || item.icon == "tablet") {
+                                LocalOutputArtwork(tablet = item.icon == "tablet")
                             } else {
                                 Glyph(item.icon, if (current) mint else dim, 26)
                             }

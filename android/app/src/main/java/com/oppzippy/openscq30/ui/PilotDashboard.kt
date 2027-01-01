@@ -195,7 +195,7 @@ internal fun Dashboard(
             onPeersOpened()
         }
     }
-    var editing by remember { mutableStateOf<String?>(null) }
+    var editing by androidx.compose.runtime.saveable.rememberSaveable(address) { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<String?>(null) }
     val deviceName = translateDeviceModel(model).removePrefix("Soundcore ")
     val androidAlias = if (!demo) com.oppzippy.openscq30.ui.deviceselection.androidName(address) else null
