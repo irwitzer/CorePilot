@@ -32,6 +32,7 @@ where
     T: Has<DualConnections> + Clone + Send + Sync,
 {
     pub fn add_dual_connections(&mut self, packet_io: Arc<PacketIOController>) {
+        self.status_reader = Some(Box::new(SourceStatus));
         self.packet_handlers.set_handler(
             packet_handler::DualConnectionsDevicePacketHandler::COMMAND,
             Box::new(packet_handler::DualConnectionsDevicePacketHandler::default()),
@@ -47,14 +48,50 @@ where
     }
 }
 
-// Unlike unsolicited updates, an explicit query provides a request boundary.
+struct SourceStatus;
+
+#[async_trait::async_trait]
+impl<T: Has<DualConnections> + Send + Sync> super::StatusReader<T> for SourceStatus {
+    async fn read(
+        &self,
+        io: &PacketIOController,
+        state: &tokio::sync::watch::Sender<T>,
+    ) -> device::Result<bool> {
+        let before = state.borrow().get().clone();
+        if !before.is_enabled {
+            return Ok(false);
+        }
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            take_dual_connection_devices(io),
+        )
+        .await;
+        let peers = result.ok().and_then(Result::ok).unwrap_or_default();
+        let mut complete = false;
+        state.send_if_modified(|state| {
+            let dual = state.get_mut();
+            // An unsolicited update during our read supersedes this snapshot.
+            if !dual.is_enabled || dual.devices != before.devices {
+                return false;
+            }
+            complete = !peers.is_empty();
+            if dual.devices == peers {
+                return false;
+            }
+            dual.devices = peers;
+            true
+        });
+        Ok(complete)
+    }
+}
+
 fn valid_list(devices: &[DualConnectionsDevice]) -> bool {
     let mut ids = std::collections::HashSet::with_capacity(devices.len());
     devices.iter().all(|peer| ids.insert(peer.mac_address))
         && devices.iter().filter(|peer| peer.is_connected).count() <= 2
 }
 
-// Collect distinct fragments in wire order, even when the last one arrives first.
+// An explicit query has a request boundary. Collect distinct fragments in wire order.
 #[derive(Default)]
 struct InitialList {
     invalid: bool,
@@ -128,6 +165,52 @@ pub async fn take_dual_connection_devices(
 mod tests {
     use super::*;
     use packet::inbound::DualConnectionsDevicePacket;
+
+    #[tokio::test(start_paused = true)]
+    async fn t22_t24_read_only_source_check_requires_enabled_and_complete_reply() {
+        use crate::api::connection::test_stub::StubRfcommConnection;
+        use crate::devices::soundcore::common::{
+            modules::StatusReader, packet::outbound::ToPacket,
+        };
+        use openscq30_lib_macros::Has;
+        #[derive(Has)]
+        struct Sources {
+            dual: DualConnections,
+        }
+        let (connection, sender, mut writes) = StubRfcommConnection::new();
+        let (io, _events) =
+            PacketIOController::new(Arc::new(connection), packet::ChecksumKind::Suffix)
+                .await
+                .unwrap();
+        let (state, _) = tokio::sync::watch::channel(Sources {
+            dual: DualConnections::new(false, vec![]),
+        });
+        assert!(!SourceStatus.read(&io, &state).await.unwrap());
+        assert!(writes.try_recv().is_err());
+        state.send_modify(|s| s.dual.is_enabled = true);
+        let mut reply = DualConnectionsDevicePacket::demo();
+        for complete in [true, false] {
+            reply.total_packets = if complete { 1 } else { 2 };
+            let responder = async {
+                let sent = writes.recv().await.unwrap();
+                assert_eq!(
+                    sent,
+                    packet::outbound::request_dual_connections_devices().bytes_with_checksum()
+                );
+                sender
+                    .send(reply.to_packet().bytes_with_checksum())
+                    .await
+                    .unwrap();
+            };
+            let (result, _) = tokio::join!(SourceStatus.read(&io, &state), responder);
+            assert_eq!(result.unwrap(), complete);
+            assert_eq!(
+                state.borrow().dual.devices.len(),
+                if complete { reply.devices.len() } else { 0 }
+            );
+            assert!(writes.try_recv().is_err());
+        }
+    }
 
     #[test]
     fn partial_response_never_provides_a_free_slot() {

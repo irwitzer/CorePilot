@@ -791,6 +791,34 @@ where
         change_receiver
     }
 
+    async fn inspect_status(&self) -> device::Result<bool> {
+        if self.packet_io_controller.is_demo() {
+            return Ok(false);
+        }
+        let allowed = match self.device_model {
+            DeviceModel::SoundcoreA3968 => matches!(
+                self.setting(&SettingId::DualConnections),
+                Some(Setting::Toggle { value: true })
+            ),
+            DeviceModel::SoundcoreA3118 | DeviceModel::SoundcoreA31B1 => {
+                let profile = if self.device_model == DeviceModel::SoundcoreA3118 {
+                    crate::inspection::Profile::MotionBoom
+                } else {
+                    crate::inspection::Profile::SelectGo
+                };
+                matches!(self.setting(&SettingId::FirmwareVersion), Some(Setting::Information { value, .. })
+                    if profile.required_firmware() == Some(value.as_str()))
+            }
+            _ => false,
+        };
+        if !allowed {
+            return Ok(false);
+        }
+        self.module_collection
+            .inspect_status(&self.packet_io_controller, &self.state_sender)
+            .await
+    }
+
     async fn set_setting_values(
         &self,
         setting_values: Vec<(SettingId, Value)>,

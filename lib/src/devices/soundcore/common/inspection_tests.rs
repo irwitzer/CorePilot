@@ -64,3 +64,33 @@ fn t11_t16_t17_strict_speaker_variants() {
         assert!(Inbound::take_with_checksum::<VerboseError<_>>(&bytes).is_err());
     }
 }
+
+#[tokio::test(start_paused = true)]
+async fn t16_t17_live_reader_requests_exactly_one_frame_and_never_writes_settings() {
+    use super::{
+        modules::{StatusReader, speaker::Status},
+        packet::{ChecksumKind, Outbound, PacketIOController},
+    };
+    use crate::api::connection::test_stub::StubRfcommConnection;
+    use std::sync::Arc;
+    async fn check<S: Speaker>(frame: Inbound) {
+        let (connection, sender, mut writes) = StubRfcommConnection::new();
+        let (io, _events) = PacketIOController::new(Arc::new(connection), ChecksumKind::Suffix)
+            .await
+            .unwrap();
+        let (state, _) = tokio::sync::watch::channel(S::decode(&frame.body).unwrap());
+        let responder = async {
+            let sent = writes.recv().await.unwrap();
+            assert_eq!(
+                sent,
+                Outbound::new(frame.command, vec![]).bytes_with_checksum()
+            );
+            sender.send(frame.bytes_with_checksum()).await.unwrap();
+        };
+        let (result, _) = tokio::join!(Status.read(&io, &state), responder);
+        assert!(result.unwrap());
+        assert!(writes.try_recv().is_err());
+    }
+    check::<Boom>(fixture(false)).await;
+    check::<Go>(fixture(true)).await;
+}

@@ -145,6 +145,30 @@ pub async fn initial<S: Speaker>(io: &PacketIOController) -> device::Result<S> {
     }
 }
 
+pub(crate) struct Status;
+
+#[async_trait]
+impl<S: Speaker> super::StatusReader<S> for Status {
+    async fn read(
+        &self,
+        io: &PacketIOController,
+        state: &watch::Sender<S>,
+    ) -> device::Result<bool> {
+        let reply = io
+            .send_once_with_response(&packet::Outbound::new(S::STATUS, vec![]))
+            .await?;
+        let actual = S::decode(&reply.body)?;
+        state.send_if_modified(|current| {
+            if *current == actual {
+                return false;
+            }
+            *current = actual;
+            true
+        });
+        Ok(true)
+    }
+}
+
 pub struct Write(pub Arc<PacketIOController>);
 #[async_trait]
 impl<S: Speaker> StateModifier<S> for Write {

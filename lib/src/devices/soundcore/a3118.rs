@@ -257,6 +257,7 @@ soundcore_device!(
         modules
             .setting_manager
             .add_handler(CategoryId::Equalizer, Curves(profiles));
+        modules.status_reader = Some(Box::new(speaker::Status));
         modules.state_modifiers.push(Box::new(Write(io)));
     },
     {

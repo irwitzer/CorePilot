@@ -22,12 +22,10 @@ import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceConnectionM
 import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
 import com.oppzippy.openscq30.lib.bindings.InspectionPlan
 import com.oppzippy.openscq30.lib.bindings.InspectionSnapshot
-import com.oppzippy.openscq30.lib.bindings.SettingIdValuePair
 import com.oppzippy.openscq30.lib.bindings.inspectProfile
 import com.oppzippy.openscq30.lib.bindings.inspectSources
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.wrapper.Setting
-import com.oppzippy.openscq30.lib.wrapper.toValue
 import com.oppzippy.openscq30.ui.AudioCodec
 import com.oppzippy.openscq30.ui.Block
 import com.oppzippy.openscq30.ui.LAB_LEARN
@@ -180,8 +178,12 @@ internal fun InspectionPanel(
         }
         if (stale) Text(tr("Frühere Beobachtungen sind veraltet.", "Previous evidence is stale."))
         if (plan.reason == "SourceStatus") SourceFindings(settings)
-        if (driver && plan.reason == "Driver" && manager != null) {
-            VerifySpeaker(manager, profile, firmware, attempted) { attempted = true }
+        val sources =
+            plan.reason == "SourceStatus" && (settings["dualConnections"] as? Setting.ToggleSetting)?.value == true
+        if (lab && (plan.reason == "Driver" || sources) && manager != null) {
+            key(manager.sessionId, report.timestamp) {
+                VerifyStatus(manager, profile, firmware, sources, attempted) { attempted = true }
+            }
         }
         EvidenceExport(report, plan)
     }
@@ -219,10 +221,11 @@ private fun SourceFindings(settings: Map<String, Setting>) {
 }
 
 @Composable
-private fun VerifySpeaker(
+private fun VerifyStatus(
     manager: DeviceConnectionManager,
     profile: String,
     firmware: String,
+    sources: Boolean,
     attempted: Boolean,
     onAttempt: () -> Unit,
 ) {
@@ -230,14 +233,24 @@ private fun VerifySpeaker(
     var ask by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
-    val ready = (profile == "Motion Boom" && firmware == "00.55") ||
+    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(manager) {
+        onPauseOrDispose {
+            ask = false
+            job?.cancel()
+        }
+    }
+    val ready = sources || (profile == "Motion Boom" && firmware == "00.55") ||
         (profile == "Select 4 Go" && firmware == "4.3.6")
     if (!ready) {
         Text(tr("Kein zusätzlicher Test für diese Firmware.", "No additional test for this firmware."))
         return
     }
     OutlinedButton(enabled = !attempted && !running, onClick = { ask = true }) {
-        Text(tr("Status prüfen", "Verify status"))
+        Text(if (sources) tr("Quellen prüfen", "Check sources") else tr("Status prüfen", "Verify status"))
+    }
+    if (running) {
+        TextButton(onClick = { job?.cancel() }) { Text(tr("Prüfung abbrechen", "Cancel check")) }
     }
     result?.let { Text(it) }
     if (attempted && !running && result == null) {
@@ -246,13 +259,20 @@ private fun VerifySpeaker(
     if (ask) {
         AlertDialog(
             onDismissRequest = { ask = false },
-            title = { Text("$profile · $firmware") },
+            title = { Text(if (firmware.isBlank()) profile else "$profile · $firmware") },
             text = {
                 Text(
-                    tr(
-                        "Gesamtstatus einmal über die aktive Steuerung lesen?",
-                        "Read status once using the active controller?",
-                    ),
+                    if (sources) {
+                        tr(
+                            "Quellenliste einmal lesen? Es wird keine Verbindung geändert.",
+                            "Read the source list once? Connections will remain unchanged.",
+                        )
+                    } else {
+                        tr(
+                            "Gesamtstatus einmal über die aktive Steuerung lesen?",
+                            "Read status once using the active controller?",
+                        )
+                    },
                 )
             },
             confirmButton = {
@@ -261,17 +281,17 @@ private fun VerifySpeaker(
                     ask = false
                     running = true
                     onAttempt()
-                    scope.launch {
+                    job = scope.launch {
                         result = try {
-                            val ok = withTimeoutOrNull(5000) {
-                                if (manager !== DeviceService.current.value || manager.switchLock.isLocked) {
+                            val ok = withTimeoutOrNull(6000) {
+                                if (manager !== DeviceService.current.value || !manager.switchLock.tryLock()) {
                                     return@withTimeoutOrNull false
                                 }
-                                manager.device.setSettingValues(
-                                    listOf(SettingIdValuePair("boomRefresh", true.toValue())),
-                                )
-                                manager === DeviceService.current.value &&
-                                    manager.device.readSettings("miscellaneous").any { it.id == "boomPlayback" }
+                                try {
+                                    manager.device.inspectStatus() && manager === DeviceService.current.value
+                                } finally {
+                                    manager.switchLock.unlock()
+                                }
                             }
                             if (ok == true) {
                                 tr("Status gelesen", "Status received")
@@ -279,6 +299,7 @@ private fun VerifySpeaker(
                                 tr("Keine Bestätigung", "Unconfirmed")
                             }
                         } catch (cancelled: CancellationException) {
+                            result = tr("Prüfung abgebrochen", "Check cancelled")
                             throw cancelled
                         } catch (_: Exception) {
                             tr("Steuerung nicht verfügbar", "Controls unavailable")

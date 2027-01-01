@@ -136,6 +136,24 @@ impl PacketIOController {
         })
     }
 
+    /// One physical request. Neither a diagnostic read nor a destructive command
+    /// should be retransmitted when the acknowledgement is uncertain.
+    pub async fn send_once_with_response(
+        &self,
+        packet: &packet::Outbound,
+    ) -> device::Result<packet::Inbound> {
+        let mut handle = self.packet_queues.add(packet.command);
+        handle.wait_for_start().await;
+        self.connection
+            .write(&packet.bytes(self.checksum_kind))
+            .await?;
+        tokio::time::timeout(Duration::from_secs(2), handle.receive())
+            .await
+            .map_err(|_| device::Error::ActionTimedOut {
+                action: "single request",
+            })
+    }
+
     /// Sends a request packet, and then receives up to `limit` responses via `on_receive` until `on_receive` returns `false`.
     /// Times out after 2s of no packets received.
     #[tracing::instrument(level = "warn", skip(self, on_receive, packet), fields(command = ?packet.command))]
@@ -390,6 +408,26 @@ mod tests {
             .send_with_response(&set_sound_modes)
             .await
             .expect("we should recover from garbage data being sent and receive the ack");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn single_request_never_retries_and_releases_the_queue() {
+        let (connection, sender, mut writes) = StubRfcommConnection::new();
+        let (io, _events) = PacketIOController::new(Arc::new(connection), ChecksumKind::Suffix)
+            .await
+            .unwrap();
+        let request = SetSoundModes::default().to_packet();
+        assert!(io.send_once_with_response(&request).await.is_err());
+        writes.recv().await.unwrap();
+        assert!(writes.try_recv().is_err());
+        let reply = request.ack();
+        let responder = async {
+            writes.recv().await.unwrap();
+            sender.send(reply.bytes_with_checksum()).await.unwrap();
+        };
+        let (result, _) = tokio::join!(io.send_once_with_response(&request), responder);
+        assert!(result.is_ok());
+        assert!(writes.try_recv().is_err());
     }
 
     #[tokio::test(start_paused = true)]

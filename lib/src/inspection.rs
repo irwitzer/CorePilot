@@ -44,7 +44,7 @@ impl Profile {
         }
     }
 
-    fn required_firmware(self) -> Option<&'static str> {
+    pub(crate) fn required_firmware(self) -> Option<&'static str> {
         match self {
             Self::MotionBoom => Some("00.55"),
             Self::SelectGo => Some("4.3.6"),

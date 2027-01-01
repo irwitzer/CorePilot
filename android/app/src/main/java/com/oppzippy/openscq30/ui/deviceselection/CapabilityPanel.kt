@@ -90,7 +90,7 @@ internal fun CapabilityPanel(
                         }
                     }
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    report = report.copy(phase = ScanPhase.CANCELLED)
+                    if (requested) report = report.copy(phase = ScanPhase.CANCELLED)
                     throw cancelled
                 } finally {
                     requested = false
@@ -120,8 +120,27 @@ internal fun CapabilityPanel(
                     seconds++
                 }
             }
+            var waiting by remember(report) { mutableStateOf(false) }
+            LaunchedEffect(report) {
+                kotlinx.coroutines.delay(5000)
+                waiting = true
+            }
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(tr("Bisher $seconds s · maximal 70 s", "Elapsed $seconds s · up to 70 s"))
+            if (waiting) {
+                Text(
+                    tr(
+                        "Noch keine weitere Antwort. Du kannst warten oder mit dem Teilergebnis fortfahren.",
+                        "No new reply yet. You can wait or continue with the partial result.",
+                    ),
+                )
+                TextButton(onClick = {
+                    requested = false
+                    cache.consume()
+                    cache.save(report)
+                    report = report.copy(phase = ScanPhase.PARTIAL)
+                }) { Text(tr("Mit Teilergebnis fortfahren", "Continue with partial result")) }
+            }
         }
         if (report.all.isNotEmpty()) {
             val sources = buildList {

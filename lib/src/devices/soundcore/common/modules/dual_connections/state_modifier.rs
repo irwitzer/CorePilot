@@ -119,7 +119,7 @@ where
         return Err(conflict());
     }
     packet_io
-        .send_with_response(&packet::outbound::dual_connections_forget(address))
+        .send_once_with_response(&packet::outbound::dual_connections_forget(address))
         .await?;
     state_sender.send_if_modified(|state| {
         let Some(live) = state.maybe_get_mut() else {

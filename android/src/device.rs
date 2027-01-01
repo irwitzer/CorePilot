@@ -90,6 +90,10 @@ impl OpenSCQ30Device {
         *self.watch_for_changes_callback.lock().unwrap() = Some(callback);
     }
 
+    pub async fn inspect_status(&self) -> Result<bool, crate::OpenSCQ30Error> {
+        self.inner.inspect_status().await.map_err(Into::into)
+    }
+
     pub fn model(&self) -> serializable::DeviceModel {
         serializable::DeviceModel(self.inner.model())
     }

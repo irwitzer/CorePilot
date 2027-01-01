@@ -40,7 +40,19 @@ pub mod sound_modes_v2;
 pub mod speaker;
 pub mod tws_status;
 
+/// Diagnostic readers have no write path or setting payload. Registration is
+/// independent of whether the normal driver supports changing a setting.
+#[async_trait::async_trait]
+pub(crate) trait StatusReader<T>: Send + Sync {
+    async fn read(
+        &self,
+        io: &packet::PacketIOController,
+        state: &watch::Sender<T>,
+    ) -> device::Result<bool>;
+}
+
 pub struct ModuleCollection<StateType> {
+    pub(crate) status_reader: Option<Box<dyn StatusReader<StateType>>>,
     write_lock: tokio::sync::Mutex<()>,
     pub setting_manager: SettingsManager<StateType>,
     pub packet_handlers: PacketManager<StateType>,
@@ -50,6 +62,7 @@ pub struct ModuleCollection<StateType> {
 impl<T> Default for ModuleCollection<T> {
     fn default() -> Self {
         Self {
+            status_reader: None,
             write_lock: Default::default(),
             setting_manager: Default::default(),
             packet_handlers: Default::default(),
@@ -62,6 +75,20 @@ impl<StateType> ModuleCollection<StateType>
 where
     StateType: Clone,
 {
+    pub async fn inspect_status(
+        &self,
+        io: &packet::PacketIOController,
+        state: &watch::Sender<StateType>,
+    ) -> device::Result<bool> {
+        let Some(reader) = self.status_reader.as_ref() else {
+            return Ok(false);
+        };
+        let Ok(_lock) = self.write_lock.try_lock() else {
+            return Ok(false);
+        };
+        reader.read(io, state).await
+    }
+
     pub async fn set_setting_values(
         &self,
         state_sender: &watch::Sender<StateType>,
