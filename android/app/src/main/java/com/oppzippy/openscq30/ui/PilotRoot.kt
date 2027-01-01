@@ -72,6 +72,7 @@ internal fun PilotRoot(
     // Restore active navigation on rotation. Changing the default must not jump out of Settings.
     var tab by rememberSaveable { mutableStateOf(start) }
     val taps = remember { ControlTaps() }
+    val deviceTab = remember { DeviceTab() }
     val doubleTapMs = androidx.compose.ui.platform.LocalViewConfiguration.current.doubleTapTimeoutMillis
     var adding by rememberSaveable { mutableStateOf(false) }
     var accent by remember { mutableStateOf(prefs.accent()) }
@@ -342,6 +343,7 @@ internal fun PilotRoot(
         val guard = remember { ExitGuard() }
         CompositionLocalProvider(
             LocalContentColor provides ink,
+            LocalDeviceTab provides deviceTab,
             LocalExitGuard provides guard,
             LocalControlsScroll provides scroll,
             LocalPreview provides previews,
@@ -606,6 +608,7 @@ internal fun PilotRoot(
                         }
                         adding = false
                         detail = null
+                        if (next == PilotTab.Devices && tab == next) deviceTab.reselect()
                         tab = next
                         if (jump && !working) {
                             val audio = activity.getSystemService(android.media.AudioManager::class.java)
@@ -697,3 +700,13 @@ internal class ControlTaps {
         return false
     }
 }
+
+internal class DeviceTab {
+    var revision by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+    fun reselect() {
+        revision++
+    }
+}
+
+internal val LocalDeviceTab = androidx.compose.runtime.staticCompositionLocalOf { DeviceTab() }

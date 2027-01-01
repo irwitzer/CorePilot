@@ -13,10 +13,11 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -29,10 +30,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -61,6 +66,7 @@ internal data class LinkRequest(
 internal class BluetoothActions(
     val pending: LinkRequest? = null,
     val failure: LinkRequest? = null,
+    val settingsShortcut: (() -> Unit)? = null,
     val disconnectSpeaker: (String) -> Unit = {},
     val toggle: (String, Boolean, Boolean) -> Unit = { _, _, _ -> },
 ) {
@@ -220,7 +226,11 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
             if (!disconnect) connect(address)
         }
     }
-    return BluetoothActions(pending, failure, { start(it, true, true, true) }) { address, disconnect, openControls ->
+    return BluetoothActions(
+        pending,
+        failure,
+        disconnectSpeaker = { start(it, true, true, true) },
+    ) { address, disconnect, openControls ->
         start(address, disconnect, openControls)
     }
 }
@@ -250,10 +260,33 @@ internal fun LinkButton(
     } else {
         tr("Bluetooth verbinden", "Connect Bluetooth")
     }
-    IconButton(
-        modifier = Modifier.testTag("bluetooth-link").semantics { contentDescription = label },
-        enabled = !opening && actions.pending == null,
-        onClick = { actions.toggle(address, connected, dashboard) },
+    val context = LocalContext.current
+    val drag = LocalDeviceDrag.current
+    DisposableEffect(drag, address) {
+        onDispose { drag?.shortcuts?.remove(address) }
+    }
+    val canToggle = !opening && actions.pending == null
+    Box(
+        modifier = Modifier.size(48.dp).clip(CircleShape).testTag("bluetooth-link")
+            .onGloballyPositioned { drag?.shortcuts?.put(address, it) }
+            .semantics {
+                contentDescription = label
+                if (!canToggle) disabled()
+            }
+            .combinedClickable(
+                role = Role.Button,
+                onLongClickLabel = tr("Bluetooth-Einstellungen öffnen", "Open Bluetooth settings"),
+                onLongClick = actions.settingsShortcut ?: {
+                    try {
+                        context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                        Unit
+                    }
+                },
+                onClick = { if (canToggle) actions.toggle(address, connected, dashboard) },
+            ),
+        contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(35.dp), contentAlignment = Alignment.Center) {
             Glyph(

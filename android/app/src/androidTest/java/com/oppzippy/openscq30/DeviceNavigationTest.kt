@@ -1,0 +1,91 @@
+package com.oppzippy.openscq30
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import com.oppzippy.openscq30.ui.Accent
+import com.oppzippy.openscq30.ui.BluetoothActions
+import com.oppzippy.openscq30.ui.DeviceTab
+import com.oppzippy.openscq30.ui.LinkButton
+import com.oppzippy.openscq30.ui.LocalBluetooth
+import com.oppzippy.openscq30.ui.LocalDeviceTab
+import com.oppzippy.openscq30.ui.PilotColors
+import com.oppzippy.openscq30.ui.PilotTab
+import com.oppzippy.openscq30.ui.TabBar
+import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
+import com.oppzippy.openscq30.ui.deviceselection.screens.DeviceListingScreen
+import com.oppzippy.openscq30.ui.tr
+import dagger.hilt.android.testing.HiltAndroidTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+@HiltAndroidTest
+class DeviceNavigationTest : EmptyActivityTestBase() {
+    private val id = "11:22:33:44:55:66"
+
+    @Test
+    fun devicesTabClosesBasicInfoAndChainDoesNotActivateCard() {
+        val tab = DeviceTab()
+        val entry = AudioEntry(id, "ACTON", "ACTON", null)
+        var settings = 0
+        var toggles = 0
+        val actions = BluetoothActions(settingsShortcut = { settings++ }) { _, _, _ -> toggles++ }
+        composeRule.setContent {
+            PilotColors(true, Accent.Petrol) {
+                CompositionLocalProvider(LocalDeviceTab provides tab, LocalBluetooth provides actions) {
+                    Column {
+                        Box(Modifier.weight(1f)) {
+                            DeviceListingScreen(emptyList(), basics = listOf(entry))
+                        }
+                        TabBar(PilotTab.Devices) { if (it == PilotTab.Devices) tab.reselect() }
+                    }
+                }
+            }
+        }
+        composeRule.onNodeWithTag("bluetooth-link").performTouchInput { longClick() }
+        assertEquals(1, settings)
+        assertEquals(0, toggles)
+        val info = composeRule.onNodeWithText(tr("Geräteinfo", "Device info"))
+        repeat(2) {
+            info.performClick()
+            composeRule.onNodeWithText(tr("‹ Zurück", "‹ Back")).assertExists()
+            composeRule.onNodeWithTag("tab-Devices").performClick()
+            info.assertExists()
+        }
+        assertEquals(0, toggles)
+    }
+
+    @Test
+    fun shortcutIsIndependentOfLinkStateAndPendingControl() {
+        val busy = mutableStateOf(false)
+        val connected = mutableStateOf(false)
+        var settings = 0
+        val toggles = mutableListOf<Boolean>()
+        val actions =
+            BluetoothActions(settingsShortcut = { settings++ }) { _, disconnect, _ -> toggles.add(disconnect) }
+        composeRule.setContent {
+            PilotColors(false, Accent.Petrol) {
+                CompositionLocalProvider(LocalBluetooth provides actions) {
+                    LinkButton(id, connected.value, dashboard = true, opening = busy.value)
+                }
+            }
+        }
+        val link = composeRule.onNodeWithTag("bluetooth-link")
+        link.performTouchInput { longClick() }
+        link.performClick()
+        composeRule.runOnIdle { connected.value = true }
+        link.performTouchInput { longClick() }
+        link.performClick()
+        composeRule.runOnIdle { busy.value = true }
+        link.performTouchInput { longClick() }
+        assertEquals(3, settings)
+        assertEquals(listOf(false, true), toggles)
+    }
+}

@@ -113,7 +113,12 @@ private fun DeviceSelectionContent(
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = com.oppzippy.openscq30.ui.pilotPreferences()
     var basic by remember { mutableStateOf(prefs.getStringSet("basic", emptySet()).orEmpty().toSet()) }
-    var addedBasic by remember { mutableStateOf<AudioEntry?>(null) }
+    val revision = com.oppzippy.openscq30.ui.LocalDeviceTab.current.revision
+    var addedBasic by remember(revision) { mutableStateOf<AudioEntry?>(null) }
+    val initialRevision = remember { revision }
+    LaunchedEffect(revision) {
+        if (revision != initialRevision) navController.popBackStack<Screen.Connect>(false)
+    }
     fun saveBasic(next: Set<String>) {
         if (next.isNotEmpty() && !prefs.contains("show-demo")) prefs.edit().putBoolean("show-demo", false).apply()
         basic = next

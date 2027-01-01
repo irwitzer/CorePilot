@@ -34,7 +34,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 
+internal val LocalDeviceDrag = androidx.compose.runtime.staticCompositionLocalOf<PeerDrag?> { null }
+
 internal class PeerDrag {
+    val shortcuts = mutableMapOf<String, LayoutCoordinates>()
     val areas = mutableMapOf<String, Rect>()
     var held by mutableStateOf<String?>(null)
     var finger by mutableStateOf(Offset.Zero)
@@ -61,6 +64,14 @@ internal class PeerDrag {
                 try {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        // A press on the Bluetooth shortcut must never reorder the card.
+                        val shortcut = shortcuts[id]?.takeIf { it.isAttached }
+                        if (shortcut != null && layout?.localToRoot(down.position)?.let {
+                                it in shortcut.boundsInRoot()
+                            } == true
+                        ) {
+                            return@awaitEachGesture
+                        }
                         val first = if (quick) {
                             awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
                         } else {

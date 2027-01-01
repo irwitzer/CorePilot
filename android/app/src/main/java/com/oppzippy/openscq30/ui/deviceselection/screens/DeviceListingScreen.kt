@@ -178,7 +178,9 @@ private fun DeviceList(
     onDeviceClick: (device: PairedDevice) -> Unit = {},
     onUnpair: (device: PairedDevice) -> Unit = {},
 ) {
-    var details by remember { mutableStateOf<AudioEntry?>(null) }
+    val revision = com.oppzippy.openscq30.ui.LocalDeviceTab.current.revision
+    var details by remember(revision) { mutableStateOf<AudioEntry?>(null) }
+    val scroll = rememberScrollState()
     var version by remember { mutableStateOf(0) }
     details?.let { entry ->
         fun close() {
@@ -213,58 +215,59 @@ private fun DeviceList(
 
     if (details != null) return
     val prefs = com.oppzippy.openscq30.ui.pilotPreferences()
-    val scroll = rememberScrollState()
     val bluetooth = LocalBluetooth.current
     val drag = remember { PeerDrag() }
     val addresses = devices.map { it.macAddress } + basics.map { it.address }
     var order by remember(addresses) {
         mutableStateOf(orderedDevices(addresses, prefs.getString("devices-order", null)))
     }
-    Column(
-        modifier.then(drag.edge(scroll)).verticalScroll(scroll).padding(bottom = 84.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        order.forEach { id ->
-            key(id, version) {
-                val device = devices.find { it.macAddress == id }
-                val entry = basics.find { it.address == id }
-                val move = drag.handle(id, scroll, false, {}) { to ->
-                    order = reorderSubset(order, order, id, to)
-                    prefs.edit { putString("devices-order", order.joinToString(",")) }
-                }
-                Box(Modifier.then(drag.item(id, scroll, false, order = order)).then(move).padding(bottom = 12.dp)) {
-                    if (device != null) {
-                        val label = translateDeviceModel(device.model)
-                        ConnectToDeviceCard(
-                            modifier = Modifier.clickable {
-                                if (device.isDemo || id in live) {
-                                    onDeviceClick(device)
-                                } else {
-                                    bluetooth.toggle(id, false, false)
-                                }
-                            },
-                            model = device.model,
-                            name = entries.find { it.address == id }?.alias ?: label,
-                            macAddress = id,
-                            isDemo = device.isDemo,
-                            connected = id in live,
-                            callsOnly = media != null && id in live && id !in media,
-                            details = { details = AudioEntry(id, label, label, device.model) },
-                        )
-                    } else if (entry != null) {
-                        ConnectToDeviceCard(
-                            modifier = Modifier.clickable {
-                                if (id in live) onBasicSelected(id) else bluetooth.toggle(id, false, false)
-                            },
-                            name = entry.alias,
-                            model = entry.model.orEmpty(),
-                            macAddress = id,
-                            isDemo = false,
-                            connected = id in live,
-                            callsOnly = media != null && id in live && id !in media,
-                            details = { details = entry },
-                            basic = entry,
-                        )
+    androidx.compose.runtime.CompositionLocalProvider(com.oppzippy.openscq30.ui.LocalDeviceDrag provides drag) {
+        Column(
+            modifier.then(drag.edge(scroll)).verticalScroll(scroll).padding(bottom = 84.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            order.forEach { id ->
+                key(id, version) {
+                    val device = devices.find { it.macAddress == id }
+                    val entry = basics.find { it.address == id }
+                    val move = drag.handle(id, scroll, false, {}) { to ->
+                        order = reorderSubset(order, order, id, to)
+                        prefs.edit { putString("devices-order", order.joinToString(",")) }
+                    }
+                    Box(Modifier.then(drag.item(id, scroll, false, order = order)).then(move).padding(bottom = 12.dp)) {
+                        if (device != null) {
+                            val label = translateDeviceModel(device.model)
+                            ConnectToDeviceCard(
+                                modifier = Modifier.clickable {
+                                    if (device.isDemo || id in live) {
+                                        onDeviceClick(device)
+                                    } else {
+                                        bluetooth.toggle(id, false, false)
+                                    }
+                                },
+                                model = device.model,
+                                name = entries.find { it.address == id }?.alias ?: label,
+                                macAddress = id,
+                                isDemo = device.isDemo,
+                                connected = id in live,
+                                callsOnly = media != null && id in live && id !in media,
+                                details = { details = AudioEntry(id, label, label, device.model) },
+                            )
+                        } else if (entry != null) {
+                            ConnectToDeviceCard(
+                                modifier = Modifier.clickable {
+                                    if (id in live) onBasicSelected(id) else bluetooth.toggle(id, false, false)
+                                },
+                                name = entry.alias,
+                                model = entry.model.orEmpty(),
+                                macAddress = id,
+                                isDemo = false,
+                                connected = id in live,
+                                callsOnly = media != null && id in live && id !in media,
+                                details = { details = entry },
+                                basic = entry,
+                            )
+                        }
                     }
                 }
             }
