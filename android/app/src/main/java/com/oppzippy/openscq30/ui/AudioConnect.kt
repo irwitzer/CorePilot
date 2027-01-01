@@ -57,12 +57,13 @@ internal fun audioStep(permission: Boolean, state: Int, bond: Int, linked: Boole
     else -> AudioStep.SETTINGS
 }
 
-private enum class Stage { CHECK, PERMISSION, SYSTEM, PAIR, AUDIO, POWER, BLOCKED, DENIED, TIMEOUT }
+internal fun sameBluetoothDevice(reported: String?, target: String) = reported.equals(target, ignoreCase = true)
+
+private enum class Stage { CHECK, PERMISSION, APP_SETTINGS, SYSTEM, PAIR, AUDIO, POWER, BLOCKED, DENIED, TIMEOUT }
 private data class Attempt(
     val address: String,
     val stage: Stage = Stage.CHECK,
     val returned: Boolean = false,
-    val directRequested: Boolean = false,
     val trace: ConnectionTrace = ConnectionTrace().apply { mark(Event.AUDIO_REQUEST) },
 )
 
@@ -72,12 +73,14 @@ internal fun rememberAudioConnect(
     links: Set<String>?,
     busy: (Boolean) -> Unit = {},
     failed: ((String) -> Unit)? = null,
+    cancelled: () -> Unit = {},
     ready: (String) -> Unit,
 ): (String) -> Unit {
     val activity = LocalActivity.current!!
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val resumed by lifecycle.currentStateFlow.collectAsState()
     val onReady by rememberUpdatedState(ready)
+    val onCancel by rememberUpdatedState(cancelled)
     val onFailed by rememberUpdatedState(failed)
     var pending by remember { mutableStateOf<Attempt?>(null) }
     fun fail() {
@@ -103,7 +106,7 @@ internal fun rememberAudioConnect(
         )
     }
     val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        pending = pending?.copy(stage = Stage.CHECK, returned = true)
+        pending = pending?.copy(stage = Stage.CHECK, returned = pending?.stage == Stage.SYSTEM)
     }
     fun system(app: Boolean = false) {
         val intent = if (app) {
@@ -115,7 +118,7 @@ internal fun rememberAudioConnect(
             Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
         }
         pending?.trace?.mark(Event.AUDIO_SETTINGS)
-        pending = pending?.copy(stage = Stage.SYSTEM)
+        pending = pending?.copy(stage = if (app) Stage.APP_SETTINGS else Stage.SYSTEM)
         try {
             settings.launch(intent)
         } catch (_: ActivityNotFoundException) {
@@ -159,15 +162,16 @@ internal fun rememberAudioConnect(
                 delay(if (request.stage == Stage.PAIR) 60_000 else 10_000)
                 if (pending == request) {
                     request.trace.mark(Event.AUDIO_TIMEOUT)
-                    if (onFailed != null && request.stage == Stage.AUDIO) {
-                        fail()
-                    } else {
-                        pending = request.copy(stage = Stage.TIMEOUT)
-                    }
+                    pending = request.copy(stage = Stage.TIMEOUT)
                 }
             }
         }
         LaunchedEffect(request, linked, revision, resumed) {
+            if (pending == request && linked && request.stage == Stage.TIMEOUT && resumed == Lifecycle.State.RESUMED) {
+                pending = null
+                onReady(address)
+                return@LaunchedEffect
+            }
             if (pending != request || resumed != Lifecycle.State.RESUMED ||
                 request.stage !in setOf(Stage.CHECK, Stage.POWER, Stage.PAIR, Stage.AUDIO)
             ) {
@@ -176,13 +180,21 @@ internal fun rememberAudioConnect(
             if (request.returned && !linked && request.stage == Stage.CHECK) {
                 // Profile broadcasts may follow the activity result on some OEMs.
                 delay(650)
+                if (pending != request) return@LaunchedEffect
+                request.trace.mark(Event.CANCELLED)
+                pending = null
+                onCancel()
+                return@LaunchedEffect
             }
             fun fallback(afterDirect: Boolean = false) {
                 if (request.returned) {
                     fail()
                 } else {
-                    if (afterDirect) pending = request.copy(directRequested = true)
-                    system()
+                    if (afterDirect) {
+                        pending = request.copy(stage = Stage.TIMEOUT)
+                    } else {
+                        system()
+                    }
                 }
             }
             try {
@@ -249,20 +261,28 @@ internal fun rememberAudioConnect(
 
                     AudioStep.DIRECT -> {
                         if (request.stage == Stage.AUDIO) return@LaunchedEffect
-                        if (request.directRequested) {
-                            fail()
-                            return@LaunchedEffect
-                        }
                         val associated = Build.VERSION.SDK_INT >= 37 &&
                             activity.getSystemService(CompanionDeviceManager::class.java)?.myAssociations
-                                ?.any { it.deviceMacAddress?.toString() == address } == true
+                                ?.any { sameBluetoothDevice(it.deviceMacAddress?.toString(), address) } == true
                         if (!associated || Build.VERSION.SDK_INT < 37) {
+                            request.trace.mark(Event.NO_ASSOCIATION)
                             fallback()
                         } else {
-                            when (device.connect()) {
+                            request.trace.mark(Event.DIRECT_CONNECT)
+                            val result = device.connect()
+                            request.trace.mark(
+                                if (result ==
+                                    BluetoothStatusCodes.SUCCESS
+                                ) {
+                                    Event.ACCEPTED
+                                } else {
+                                    Event.REJECTED
+                                },
+                            )
+                            when (result) {
                                 BluetoothStatusCodes.SUCCESS ->
                                     pending =
-                                        request.copy(stage = Stage.AUDIO, directRequested = true)
+                                        request.copy(stage = Stage.AUDIO)
 
                                 BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED ->
                                     pending =

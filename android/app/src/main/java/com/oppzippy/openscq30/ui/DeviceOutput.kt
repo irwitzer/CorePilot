@@ -162,7 +162,7 @@ internal fun OutputButton(address: String? = null) {
     }
     IconButton(
         modifier = Modifier.testTag("audio-output").semantics { contentDescription = label },
-        onClick = { chooseOutput(context) },
+        onClick = { openOutput(context) },
     ) {
         Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
             Glyph("output", if (active) mint else ink, 24)

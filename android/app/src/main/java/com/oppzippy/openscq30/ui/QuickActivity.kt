@@ -97,6 +97,7 @@ class QuickActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
         ensureNative(this)
         setFinishOnTouchOutside(true)
         setContent {
@@ -132,6 +133,15 @@ class QuickActivity : ComponentActivity() {
         val candidates = sourceCandidates(saved.orEmpty(), links.orEmpty(), manager?.address, sources != null) {
             prefs.getBoolean("peers-ready-$it", true)
         }.mapValues { translateDeviceModel(it.value) }
+        val output = rememberOutput(links.orEmpty())
+        var initial by remember { mutableStateOf(!fromAction) }
+        LaunchedEffect(saved, links, candidates, output, initial) {
+            if (!initial || saved == null || links == null || candidates.isEmpty()) return@LaunchedEffect
+            // Wait briefly for the asynchronous route callback, never re-enter after Back.
+            if (candidates.size > 1 && output == null) kotlinx.coroutines.delay(450)
+            selected = initialSourceDevice(candidates.keys, output)
+            initial = false
+        }
         val address = when {
             fromAction -> manager?.address
             selected in candidates -> selected
@@ -264,10 +274,16 @@ class QuickActivity : ComponentActivity() {
                         address != null && manager?.address != address ->
                             LinearProgressIndicator(Modifier.fillMaxWidth())
 
+                        initial && candidates.size > 1 -> LinearProgressIndicator()
+
                         candidates.size > 1 -> {
                             Text(tr("Gerät auswählen", "Choose device"))
                             candidates.forEach { (id, name) ->
-                                Choice(prefs.getString("name-$id", null) ?: androidName(id) ?: name, "›") {
+                                Choice(
+                                    prefs.getString("name-$id", null) ?: androidName(id) ?: name,
+                                    "›",
+                                    output = id.equals(output, true),
+                                ) {
                                     selected = id
                                 }
                             }
@@ -309,6 +325,7 @@ class QuickActivity : ComponentActivity() {
         status: String,
         enabled: Boolean = true,
         pinned: Boolean = false,
+        output: Boolean = false,
         action: () -> Unit,
     ) {
         Row(
@@ -324,6 +341,7 @@ class QuickActivity : ComponentActivity() {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (output) Glyph("output", mint, 16)
             Text(
                 status,
                 style = MaterialTheme.typography.labelLarge,

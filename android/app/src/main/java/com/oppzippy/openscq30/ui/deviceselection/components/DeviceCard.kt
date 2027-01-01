@@ -119,7 +119,6 @@ internal fun DeviceLinkRow(address: String, connected: Boolean, details: (() -> 
         )
         LinkButton(address, connected, callsOnly = callsOnly)
     }
-    LocalBluetooth.current.message(address)?.let { Text(it, color = linkColor(address), fontSize = 12.sp) }
 }
 
 @Composable

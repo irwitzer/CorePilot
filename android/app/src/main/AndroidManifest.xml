@@ -80,6 +80,26 @@
         </service>
 
         <activity
+            android:name=".ui.OutputActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:screenOrientation="sensorPortrait"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="${applicationId}.output"
+            android:theme="@android:style/Theme.Material.Dialog.NoActionBar" />
+
+        <service
+            android:name=".ui.OutputTile"
+            android:exported="true"
+            android:label="@string/output_tile"
+            android:icon="@drawable/output_speaker"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <activity
             android:name=".TestActivity"
             android:exported="false" />
 

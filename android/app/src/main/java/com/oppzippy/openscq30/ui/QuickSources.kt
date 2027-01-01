@@ -33,6 +33,9 @@ internal fun sourceCandidates(
         (if (address.equals(current, true)) ready else previouslyReady(address))
 }
 
+internal fun initialSourceDevice(candidates: Set<String>, output: String?) =
+    candidates.singleOrNull() ?: candidates.singleOrNull { it.equals(output, true) }
+
 internal fun sourceIcon(name: String, custom: String?): String {
     if (custom in deviceIcons) return requireNotNull(custom)
     val raw = name.lowercase()

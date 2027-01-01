@@ -31,7 +31,9 @@ import com.oppzippy.openscq30.features.soundcoredevice.service.createQuickChanne
 import com.oppzippy.openscq30.ui.ActionRow
 import com.oppzippy.openscq30.ui.Block
 import com.oppzippy.openscq30.ui.CorePilotTile
+import com.oppzippy.openscq30.ui.OutputTile
 import com.oppzippy.openscq30.ui.PilotToggle
+import com.oppzippy.openscq30.ui.Strip
 import com.oppzippy.openscq30.ui.dim
 import com.oppzippy.openscq30.ui.pilotPreferences
 import com.oppzippy.openscq30.ui.tr
@@ -58,13 +60,28 @@ internal fun QuickSettings(background: Boolean, permanent: Boolean, update: (Boo
         onPauseOrDispose { }
     }
     Block {
+        Text(tr("Audioausgabe", "Audio output"), fontWeight = FontWeight.Bold)
+        var custom by remember { mutableStateOf(prefs.getBoolean("custom-output", false)) }
+        Strip(listOf("Android", "OwlSwitch"), if (custom) 1 else 0) {
+            custom = it == 1
+            prefs.edit().putBoolean("custom-output", custom).apply()
+        }
+        Text(
+            tr(
+                "Die Kachel „Audioausgabe“ öffnet immer OwlSwitch. Bei Bedarf übernimmt Android die Auswahl.",
+                "The Audio output tile always opens OwlSwitch. Android handles selection when needed.",
+            ),
+            color = dim,
+        )
+    }
+    Block {
         Text(tr("Schnellzugriff", "Quick access"), fontWeight = FontWeight.Bold)
         if (Build.VERSION.SDK_INT >= 33) {
-            ActionRow("plus", tr("OwlSwitch-Kachel hinzufügen", "Add OwlSwitch tile")) {
+            fun addTile(component: Class<*>, label: String, icon: Int) {
                 context.getSystemService(StatusBarManager::class.java).requestAddTileService(
-                    ComponentName(context, CorePilotTile::class.java),
-                    "OwlSwitch",
-                    Icon.createWithResource(context, R.drawable.pilot_owl_small),
+                    ComponentName(context, component),
+                    label,
+                    Icon.createWithResource(context, icon),
                     context.mainExecutor,
                 ) { result ->
                     val text = when (result) {
@@ -79,6 +96,12 @@ internal fun QuickSettings(background: Boolean, permanent: Boolean, update: (Boo
                     }
                     Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
                 }
+            }
+            ActionRow("plus", tr("OwlSwitch-Kachel hinzufügen", "Add OwlSwitch tile")) {
+                addTile(CorePilotTile::class.java, "OwlSwitch", R.drawable.pilot_owl_small)
+            }
+            ActionRow("plus", tr("Audioausgabe-Kachel hinzufügen", "Add audio output tile")) {
+                addTile(OutputTile::class.java, context.getString(R.string.output_tile), R.drawable.output_speaker)
             }
         }
         Text(

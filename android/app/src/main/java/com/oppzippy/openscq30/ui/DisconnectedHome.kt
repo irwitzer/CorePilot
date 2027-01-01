@@ -58,42 +58,35 @@ internal fun DisconnectedHome(
     val prefs = pilotPreferences()
     val saved = savedAudio(devices.orEmpty(), prefs.getString("last", null))
     val counts = saved.groupingBy { it.model }.eachCount()
-    val sky = tint
+    val dark = base.luminance() < .5f
+    val sky = prefs.option("sky", Sky.Ocean)
+    val art = prefs.graphic()
+    val fade = Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, base))
     Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(sky, base, base)))
-            .verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
+        Modifier.fillMaxSize().background(base)
+            .verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val hasAudio = saved.any { it.macAddress.uppercase() in audio }
-        Text(
-            owlSwitchLabel,
-            color = mint,
-            fontWeight = FontWeight.Bold,
-            fontSize = 26.sp,
-            textAlign = TextAlign.Center,
-        )
-        Box(Modifier.fillMaxWidth().height(162.dp), contentAlignment = Alignment.Center) {
-            val accent = mint
-            Canvas(Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                repeat(12) { i ->
-                    val f = i / 11f
-                    val path = Path().apply {
-                        moveTo(0f, h * (.35f + .34f * f))
-                        cubicTo(w * .26f, h * (1.15f - .4f * f), w * .68f, h * (-.48f + f), w, h * (.35f + .28f * f))
+        Column(
+            Modifier.fillMaxWidth().background(sky.gradient(dark)).background(fade).padding(top = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(owlSwitchLabel, color = ink, fontWeight = FontWeight.Bold, fontSize = 26.sp)
+            Box(Modifier.fillMaxWidth().height(162.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(142.dp).artwork(art, dark))
+                Box(
+                    Modifier.size(118.dp).background(blue.copy(alpha = .14f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.size(104.dp).background(base, CircleShape), contentAlignment = Alignment.Center) {
+                        androidx.compose.foundation.Image(
+                            androidx.compose.ui.res.painterResource(com.oppzippy.openscq30.R.drawable.pilot_owl),
+                            null,
+                            Modifier.size(94.dp).background(Color(prefs.accent().night), CircleShape),
+                        )
                     }
-                    drawPath(path, accent.copy(alpha = .17f), style = Stroke(1.dp.toPx()))
                 }
-                drawCircle(accent.copy(alpha = .08f), h * .44f)
-                drawCircle(accent.copy(alpha = .12f), h * .36f)
-            }
-            Box(Modifier.size(96.dp).background(Color(0xff54e4cf), CircleShape), contentAlignment = Alignment.Center) {
-                androidx.compose.foundation.Image(
-                    androidx.compose.ui.res.painterResource(com.oppzippy.openscq30.R.drawable.pilot_owl),
-                    null,
-                    Modifier.size(90.dp),
-                )
             }
         }
         Text(

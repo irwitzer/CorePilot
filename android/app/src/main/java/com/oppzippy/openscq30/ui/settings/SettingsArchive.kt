@@ -79,6 +79,7 @@ class SettingsArchive @Inject constructor(
             "corepilot.peers",
             "corepilot.noise",
             "warn-last",
+            "custom-output",
         ) -> "boolean"
 
         key == "basic" || key.startsWith("hidden-") -> "set"

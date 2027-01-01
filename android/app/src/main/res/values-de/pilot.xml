@@ -1,4 +1,5 @@
 <resources>
     <string name="pilot_copied">Protokoll kopiert</string>
     <string name="pilot_copy_failed">Kopieren fehlgeschlagen</string>
+    <string name="output_tile">Audioausgabe</string>
 </resources>

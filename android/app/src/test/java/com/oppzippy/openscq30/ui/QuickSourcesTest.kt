@@ -4,12 +4,38 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import com.oppzippy.openscq30.features.soundcoredevice.service.PlaybackTarget
 import com.oppzippy.openscq30.features.soundcoredevice.service.actionTarget
+import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QuickSourcesTest {
+    @Test
+    fun onlyRouteToUniqueBluetoothNames() {
+        val entries = listOf(AudioEntry("A", "X20", "Old", null), AudioEntry("B", "X20", "New", null))
+        assertEquals("B", routeOwner(entries, "New"))
+        assertNull(routeOwner(entries, "X20"))
+        assertNull(routeOwner(entries, ""))
+        assertNull(routeOwner(entries, "other"))
+    }
+
+    @Test
+    fun onlyPreselectAnUnambiguousOutputOrTheOnlyDevice() {
+        assertEquals("a", initialSourceDevice(setOf("a"), null))
+        assertEquals("b", initialSourceDevice(setOf("a", "b"), "B"))
+        assertNull(initialSourceDevice(setOf("a", "b"), "other"))
+        assertNull(initialSourceDevice(setOf("a", "b"), null))
+        assertNull(initialSourceDevice(emptySet(), "b"))
+    }
+
+    @Test
+    fun companionAddressesIgnoreCaseButRequireExactDevice() {
+        assertEquals(true, sameBluetoothDevice("aa:bb:cc:dd:ee:ff", "AA:BB:CC:DD:EE:FF"))
+        assertEquals(false, sameBluetoothDevice("00:bb:cc:dd:ee:ff", "AA:BB:CC:DD:EE:FF"))
+        assertEquals(false, sameBluetoothDevice(null, "AA:BB:CC:DD:EE:FF"))
+    }
+
     @Test fun playingSinkWinsOverStaleRouteAndSurvivesPauseUntilDisconnect() {
         val tracker = PlaybackTarget()
         tracker.links = setOf("X20", "SELECT")

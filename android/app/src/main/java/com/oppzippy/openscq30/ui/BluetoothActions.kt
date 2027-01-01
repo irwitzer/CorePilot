@@ -93,6 +93,7 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
     }
     val connect = rememberAudioConnect(
         profiles.reachable,
+        cancelled = { pending = null },
         failed = { if (pending?.address.equals(it, true)) finish(false) },
     ) { if (pending?.address.equals(it, true)) finish(true) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -140,7 +141,9 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
         LaunchedEffect(attempt, settings, returned) {
             if (settings && !returned) return@LaunchedEffect
             delay(if (returned) 1600 else 10_000)
-            if (pending === attempt) finish(false)
+            if (pending === attempt) {
+                if (returned) pending = null else finish(false)
+            }
         }
     }
     LaunchedEffect(profiles, failure) {
@@ -201,7 +204,17 @@ internal fun LinkButton(
         onClick = { actions.toggle(address, connected, dashboard) },
     ) {
         Box(Modifier.size(35.dp), contentAlignment = Alignment.Center) {
-            Glyph(if (connected) "chain" else "unlinked", if (connected) mint else dim, 23)
+            Glyph(
+                if (connected) "chain" else "unlinked",
+                if (flash) {
+                    MaterialTheme.colorScheme.error
+                } else if (connected) {
+                    mint
+                } else {
+                    dim
+                },
+                23,
+            )
             if (busy) {
                 CircularProgressIndicator(Modifier.size(35.dp), color = blue, strokeWidth = 2.dp)
             } else if (flash) {

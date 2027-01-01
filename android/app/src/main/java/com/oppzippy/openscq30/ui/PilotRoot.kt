@@ -308,25 +308,27 @@ internal fun PilotRoot(
                             Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                 Text(
                                     tr("Mehr", "More"),
-                                    Modifier.weight(1f),
+                                    Modifier.align(Alignment.CenterStart),
                                     fontSize = 28.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
-                                androidx.compose.material3.IconButton(
-                                    onClick = { detail = "app" },
-                                    modifier = Modifier.semantics {
-                                        contentDescription = tr("Einstellungen", "Settings")
-                                    },
-                                ) { Glyph("gear", mint) }
                                 Text(
                                     owlSwitchLabel,
-                                    Modifier.testTag("app-version"),
+                                    Modifier.testTag("app-version").padding(horizontal = 78.dp),
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     color = mint,
                                     fontSize = 14.sp,
                                 )
+                                androidx.compose.material3.IconButton(
+                                    onClick = { detail = "app" },
+                                    modifier = Modifier.align(Alignment.CenterEnd).semantics {
+                                        contentDescription = tr("Einstellungen", "Settings")
+                                    },
+                                ) { Glyph("gear", mint) }
                             }
                             Block {
                                 Text(

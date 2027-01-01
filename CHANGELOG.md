@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add an optional OwlSwitch media output picker and a separate Quick Settings tile. Keep the system picker as the default.
+- Open the current output in the Multipoint tile and mark it in the device list. Back returns to the list.
+- Match companion device addresses regardless of letter case for Android 17 reconnects. Clear pending state on return from Bluetooth settings.
+- Apply the selected background and graphic to the disconnected home screen and center the app label on More.
+
 ### OwlSwitch 3.4
 
 - Move the device indicator beside the Controls title and compact the device cards. Tap the checked speaker to select an output or the chain to manage Bluetooth.
