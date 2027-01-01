@@ -60,7 +60,7 @@ class NotificationTest : OpenSCQ30RootTestBase() {
         }.apply()
     }
 
-    private fun note(id: Int) = system.activeNotifications.firstOrNull { it.id == id }?.notification
+    private fun note(id: Int) = system.activeNotifications.firstOrNull { it.id == id && it.tag == null }?.notification
 
     // Inflate the actual RemoteViews and exercise their PendingIntents, including slot visibility.
     private fun controls(id: Int): List<android.view.View> {
@@ -92,7 +92,10 @@ class NotificationTest : OpenSCQ30RootTestBase() {
         connect()
         composeRule.waitUntil(8000) { note(PEER_ID) != null && note(NOISE_ID) != null }
         val notes = listOf(DeviceService.NOTIFICATION_ID, PEER_ID, NOISE_ID)
-        assertEquals(3, notes.map { note(it)?.channelId }.distinct().size)
+        composeRule.waitUntil(8000) {
+            system.activeNotifications.filter { it.tag == null && it.id in notes }
+                .map { it.notification.channelId }.distinct().size == 3
+        }
         context.sendBroadcast(Intent(DeviceService.ACTION_DISCONNECT).setPackage(context.packageName))
         composeRule.waitUntil(8000) { notes.all { note(it) == null } }
     }

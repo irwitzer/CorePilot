@@ -158,6 +158,8 @@ class SettingTest : OpenSCQ30RootTestBase() {
             val payload = archive.preview(uri)
             check(!prefs.contains("name-a"))
             archive.restore(payload)
+            check(archive.hasPoint)
+            check(!org.json.JSONObject(archive.recovery()).getJSONObject("pilot").has("name-a"))
             check(prefs.getString("cards-a", null) == "PROMPT,TIMER")
             check(prefs.getStringSet("hidden-cards-a", null) == setOf("TIMER"))
             check(prefs.getBoolean("lab", false))

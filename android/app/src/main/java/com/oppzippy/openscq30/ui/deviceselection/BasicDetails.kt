@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -65,120 +66,124 @@ internal fun BasicDetails(
 ) {
     val context = LocalContext.current
     val prefs = pilotPreferences()
-    val audio = remember { context.getSystemService(AudioManager::class.java)!! }
+    val audio = remember(live) { if (live) context.getSystemService(AudioManager::class.java) else null }
     val address = entry.address
     // Every entry point already observes this device. A second set of Bluetooth
     // profile proxies here costs a bind on every open and may briefly disagree.
-    val connect = rememberAudioConnect(if (live) setOf(address.uppercase()) else emptySet()) { }
+
     var name by remember { mutableStateOf(prefs.getString("name-$address", null)) }
     var editing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var output by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     androidx.lifecycle.compose.LifecycleStartEffect(live) {
-        val job = kotlinx.coroutines.CoroutineScope(Dispatchers.Main.immediate).launch {
-            while (isActive) {
-                output = live && audio.isOutput(address, context)
-                playing = output && audio.isMusicActive
-                delay(1200)
-            }
-        }
-        onStopOrDispose { job.cancel() }
-    }
-    Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(
-                Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                TextButton(onClick = close, modifier = Modifier.align(Alignment.Start)) {
-                    Text(tr("‹ Zurück", "‹ Back"))
+        val job = if (audio != null) {
+            kotlinx.coroutines.CoroutineScope(Dispatchers.Main.immediate).launch {
+                while (isActive) {
+                    output = live && audio.isOutput(address, context)
+                    playing = output && audio.isMusicActive
+                    delay(1200)
                 }
-                Image(painterResource(entry.artwork()), null, Modifier.fillMaxWidth().height(126.dp).cycle(carousel))
-                DeviceDots(carousel)
-                Text(name ?: entry.alias, style = MaterialTheme.typography.headlineSmall)
+            }
+        } else {
+            null
+        }
+        onStopOrDispose { job?.cancel() }
+    }
+    androidx.activity.compose.BackHandler(onBack = close)
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TextButton(onClick = close, modifier = Modifier.align(Alignment.Start)) {
+                Text(tr("‹ Zurück", "‹ Back"))
+            }
+            ProductArt(entry.artwork(), Modifier.fillMaxWidth().height(126.dp).cycle(carousel))
+            DeviceDots(carousel)
+            Text(name ?: entry.alias, style = MaterialTheme.typography.headlineSmall)
+            Text(
+                if (live) {
+                    tr(
+                        "Bluetooth verbunden",
+                        "Bluetooth connected",
+                    )
+                } else {
+                    tr("Nicht verbunden", "Disconnected")
+                },
+            )
+            Text(tr("Basismodus · Android verwaltet die Kopplung.", "Basic mode · Android manages pairing."))
+            if (retry != null) {
                 Text(
                     if (live) {
                         tr(
-                            "Bluetooth verbunden",
-                            "Bluetooth connected",
+                            "Die Modellsteuerung antwortet nicht. Falls eine andere App oder ein zweites Gerät die Steuerung nutzt, beende sie dort. Bluetooth kann verbunden bleiben.",
+                            "Model controls are unavailable. If another app or device is controlling this product, close its controls. Bluetooth can stay connected.",
                         )
                     } else {
-                        tr("Nicht verbunden", "Disconnected")
+                        tr("Die Steuerung ist nicht erreichbar.", "Controls unavailable.")
                     },
                 )
-                Text(tr("Basismodus · Android verwaltet die Kopplung.", "Basic mode · Android manages pairing."))
-                if (retry != null) {
-                    Text(
-                        if (live) {
-                            tr(
-                                "Die Modellsteuerung antwortet nicht. Falls eine andere App oder ein zweites Gerät die Steuerung nutzt, beende sie dort. Bluetooth kann verbunden bleiben.",
-                                "Model controls are unavailable. If another app or device is controlling this product, close its controls. Bluetooth can stay connected.",
-                            )
-                        } else {
-                            tr("Die Steuerung ist nicht erreichbar.", "Controls unavailable.")
-                        },
-                    )
-                    Button(onClick = retry) { Text(tr("Steuerung erneut versuchen", "Retry controls")) }
+                Button(onClick = retry) { Text(tr("Steuerung erneut versuchen", "Retry controls")) }
+            }
+            if (upgrade != null) {
+                Button(onClick = upgrade) { Text(tr("Modellsteuerung einrichten", "Enable model controls")) }
+            }
+            if (live) {
+                com.oppzippy.openscq30.ui.systemBattery(address)?.let {
+                    Text(tr("Akku", "Battery") + " · $it %")
                 }
-                if (upgrade != null) {
-                    Button(onClick = upgrade) { Text(tr("Modellsteuerung einrichten", "Enable model controls")) }
-                }
-                if (live) {
-                    com.oppzippy.openscq30.ui.systemBattery(address)?.let {
-                        Text(tr("Akku", "Battery") + " · $it %")
-                    }
-                    com.oppzippy.openscq30.ui.AudioCodec(address)
-                }
-                if (!registered) CapabilityPanel(address, live, label = entry.name)
-                HorizontalDivider()
-                Text(
-                    if (output) {
-                        tr("Android-Medienausgabe aktiv", "Android media output active")
-                    } else {
-                        tr("Medienausgabe nicht eindeutig zugeordnet", "Media route not confirmed")
-                    },
-                )
+                com.oppzippy.openscq30.ui.AudioCodec(address)
+            }
+            if (!registered) CapabilityPanel(address, live, label = entry.name)
+            HorizontalDivider()
+            Text(
                 if (output) {
-                    Text(
-                        if (playing) {
-                            tr(
-                                "Wiedergabe aktiv",
-                                "Playing",
-                            )
-                        } else {
-                            tr("Keine aktive Musik", "No music playing")
-                        },
-                    )
-                    Row {
-                        OutlinedButton(onClick = {
-                            if (live && audio.isOutput(address, context)) {
-                                runCatching {
-                                    for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
-                                        audio.dispatchMediaKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
-                                    }
+                    tr("Android-Medienausgabe aktiv", "Android media output active")
+                } else {
+                    tr("Medienausgabe nicht eindeutig zugeordnet", "Media route not confirmed")
+                },
+            )
+            if (output && audio != null) {
+                Text(
+                    if (playing) {
+                        tr(
+                            "Wiedergabe aktiv",
+                            "Playing",
+                        )
+                    } else {
+                        tr("Keine aktive Musik", "No music playing")
+                    },
+                )
+                Row {
+                    OutlinedButton(onClick = {
+                        if (live && audio.isOutput(address, context)) {
+                            runCatching {
+                                for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                                    audio.dispatchMediaKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
                                 }
                             }
-                        }) { Text("Play / Pause") }
-                    }
+                        }
+                    }) { Text("Play / Pause") }
                 }
-                TextButton(onClick = { editing = true }) { Text(tr("Anzeigename", "Display name")) }
-                if (!live) {
-                    Button(onClick = { connect(address) }) {
-                        Text(tr("Verbinden", "Connect"))
-                    }
+            }
+            TextButton(onClick = { editing = true }) { Text(tr("Anzeigename", "Display name")) }
+            if (!live) {
+                val connect = rememberAudioConnect(emptySet()) { }
+                Button(onClick = { connect(address) }) {
+                    Text(tr("Verbinden", "Connect"))
                 }
-                TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) {
-                    Text(tr("Bluetooth-Einstellungen", "Bluetooth settings"))
-                }
-                if (remove !=
-                    null
-                ) {
-                    TextButton(onClick = {
-                        deleting = true
-                    }) { Text(tr("Aus OwlSwitch entfernen", "Remove from OwlSwitch")) }
-                }
+            }
+            TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) {
+                Text(tr("Bluetooth-Einstellungen", "Bluetooth settings"))
+            }
+            if (remove !=
+                null
+            ) {
+                TextButton(onClick = {
+                    deleting = true
+                }) { Text(tr("Aus OwlSwitch entfernen", "Remove from OwlSwitch")) }
             }
         }
     }
@@ -229,5 +234,25 @@ internal fun BasicDetails(
             },
             dismissButton = { TextButton(onClick = { deleting = false }) { Text(tr("Abbrechen", "Cancel")) } },
         )
+    }
+}
+
+// Decode product photographs away from the first UI frame. Reserve the exact
+// image area so the title, buttons and swipe target stay in place as it arrives.
+@Composable
+private fun ProductArt(id: Int, modifier: Modifier) {
+    val resources = LocalContext.current.resources
+    val art by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, id, resources) {
+        value = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            android.graphics.BitmapFactory.decodeResource(resources, id)?.asImageBitmap()
+        }
+    }
+    androidx.compose.foundation.layout.Box(modifier, contentAlignment = Alignment.Center) {
+        val image = art
+        if (image != null) {
+            Image(image, null, Modifier.fillMaxSize())
+        } else {
+            com.oppzippy.openscq30.ui.Glyph("bt", size = 40)
+        }
     }
 }

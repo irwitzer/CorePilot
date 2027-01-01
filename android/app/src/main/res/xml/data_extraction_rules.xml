@@ -3,9 +3,11 @@
     <cloud-backup>
         <exclude domain="sharedpref" path="audio-check.xml"/>
         <exclude domain="sharedpref" path="corepilot-backup.xml"/>
+        <exclude domain="sharedpref" path="owlswitch-drive.xml"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="audio-check.xml"/>
         <exclude domain="sharedpref" path="corepilot-backup.xml"/>
+        <exclude domain="sharedpref" path="owlswitch-drive.xml"/>
     </device-transfer>
 </data-extraction-rules>

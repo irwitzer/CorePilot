@@ -11,9 +11,6 @@ import javax.inject.Inject
 @HiltAndroidApp
 class OpenSCQ30Application : Application() {
 
-    @Inject
-    lateinit var preferences: Preferences
-
     init {
         Native.initialize()
     }
@@ -27,13 +24,14 @@ class OpenSCQ30Application : Application() {
             )
         }
         initializeI18n(resources.configuration.locales)
-        if (preferences.backgroundAutoConnect) {
-            startService(Intent(this, AutoConnectService::class.java))
-        }
     }
 }
 
+private var installedLocales: android.os.LocaleList? = null
+
+@Synchronized
 internal fun initializeI18n(locales: android.os.LocaleList) {
+    if (locales == installedLocales) return
     val languageIdentifiers = (0..<locales.size()).map { i ->
         val locale = locales[i]
         LanguageIdentifier(
@@ -44,4 +42,5 @@ internal fun initializeI18n(locales: android.os.LocaleList) {
         )
     }
     Native.initializeI18n(languageIdentifiers)
+    installedLocales = locales
 }

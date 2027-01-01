@@ -1,0 +1,328 @@
+Android
+
+androidx.activity:activity 1.13.0 · Apache-2.0
+androidx.activity:activity-compose 1.13.0 · Apache-2.0
+androidx.activity:activity-ktx 1.13.0 · Apache-2.0
+androidx.annotation:annotation 1.10.0 · Apache-2.0
+androidx.annotation:annotation-experimental 1.5.0 · Apache-2.0
+androidx.annotation:annotation-jvm 1.10.0 · Apache-2.0
+androidx.appcompat:appcompat 1.8.0 · Apache-2.0
+androidx.appcompat:appcompat-resources 1.8.0 · Apache-2.0
+androidx.arch.core:core-common 2.2.0 · Apache-2.0
+androidx.arch.core:core-runtime 2.2.0 · Apache-2.0
+androidx.autofill:autofill 1.0.0 · Apache-2.0
+androidx.collection:collection 1.6.0 · Apache-2.0
+androidx.collection:collection-jvm 1.6.0 · Apache-2.0
+androidx.collection:collection-ktx 1.6.0 · Apache-2.0
+androidx.compose:compose-bom 2026.11.01 · Apache-2.0
+androidx.compose.animation:animation 1.13.0 · Apache-2.0
+androidx.compose.animation:animation-android 1.13.0 · Apache-2.0
+androidx.compose.animation:animation-core 1.13.0 · Apache-2.0
+androidx.compose.animation:animation-core-android 1.13.0 · Apache-2.0
+androidx.compose.foundation:foundation 1.13.0 · Apache-2.0
+androidx.compose.foundation:foundation-android 1.13.0 · Apache-2.0
+androidx.compose.foundation:foundation-layout 1.13.0 · Apache-2.0
+androidx.compose.foundation:foundation-layout-android 1.13.0 · Apache-2.0
+androidx.compose.material:material-ripple 1.13.0 · Apache-2.0
+androidx.compose.material:material-ripple-android 1.13.0 · Apache-2.0
+androidx.compose.material3:material3 1.5.0 · Apache-2.0
+androidx.compose.material3:material3-android 1.5.0 · Apache-2.0
+androidx.compose.material3:material3-ripple 1.5.0 · Apache-2.0
+androidx.compose.material3:material3-ripple-android 1.5.0 · Apache-2.0
+androidx.compose.runtime:runtime 1.13.0 · Apache-2.0
+androidx.compose.runtime:runtime-android 1.13.0 · Apache-2.0
+androidx.compose.runtime:runtime-annotation 1.13.0 · Apache-2.0
+androidx.compose.runtime:runtime-annotation-android 1.13.0 · Apache-2.0
+androidx.compose.runtime:runtime-retain 1.13.0 · Apache-2.0
+androidx.compose.runtime:runtime-retain-android 1.13.0 · Apache-2.0
+androidx.compose.runtime:runtime-saveable 1.13.0 · Apache-2.0
+androidx.compose.runtime:runtime-saveable-android 1.13.0 · Apache-2.0
+androidx.compose.ui:ui 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-android 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-geometry 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-geometry-android 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-graphics 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-graphics-android 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-test-manifest 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-text 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-text-android 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-tooling 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-tooling-android 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-tooling-data 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-tooling-data-android 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-tooling-preview 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-tooling-preview-android 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-unit 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-unit-android 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-util 1.13.0 · Apache-2.0
+androidx.compose.ui:ui-util-android 1.13.0 · Apache-2.0
+androidx.concurrent:concurrent-futures 1.1.0 · Apache-2.0
+androidx.concurrent:concurrent-futures-ktx 1.1.0 · Apache-2.0
+androidx.core:core 1.19.0 · Apache-2.0
+androidx.core:core-ktx 1.19.0 · Apache-2.0
+androidx.core:core-remoteviews 1.1.0 · Apache-2.0
+androidx.core:core-viewtree 1.0.0 · Apache-2.0
+androidx.cursoradapter:cursoradapter 1.0.0 · Apache-2.0
+androidx.customview:customview 1.0.0 · Apache-2.0
+androidx.customview:customview-poolingcontainer 1.0.0 · Apache-2.0
+androidx.datastore:datastore 1.0.0 · Apache-2.0
+androidx.datastore:datastore-core 1.0.0 · Apache-2.0
+androidx.datastore:datastore-preferences 1.0.0 · Apache-2.0
+androidx.datastore:datastore-preferences-core 1.0.0 · Apache-2.0
+androidx.drawerlayout:drawerlayout 1.0.0 · Apache-2.0
+androidx.emoji2:emoji2 1.7.0 · Apache-2.0
+androidx.emoji2:emoji2-views-helper 1.7.0 · Apache-2.0
+androidx.fragment:fragment 1.5.4 · Apache-2.0
+androidx.glance:glance 1.2.0 · Apache-2.0
+androidx.glance:glance-appwidget 1.2.0 · Apache-2.0
+androidx.glance:glance-appwidget-external-protobuf 1.2.0 · BSD-3-Clause
+androidx.glance:glance-appwidget-proto 1.2.0 · Apache-2.0
+androidx.glance:glance-material3 1.2.0 · Apache-2.0
+androidx.graphics:graphics-path 1.1.0 · Apache-2.0
+androidx.graphics:graphics-shapes 1.0.1 · Apache-2.0
+androidx.graphics:graphics-shapes-android 1.0.1 · Apache-2.0
+androidx.hilt:hilt-lifecycle-viewmodel 1.4.0 · Apache-2.0
+androidx.hilt:hilt-lifecycle-viewmodel-compose 1.4.0 · Apache-2.0
+androidx.hilt:hilt-navigation-compose 1.4.0 · Apache-2.0
+androidx.interpolator:interpolator 1.0.0 · Apache-2.0
+androidx.lifecycle:lifecycle-common 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-common-java8 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-common-jvm 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-livedata 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-livedata-core 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-livedata-core-ktx 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-process 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-runtime 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-runtime-android 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-runtime-compose 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-runtime-compose-android 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-runtime-ktx 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-runtime-ktx-android 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-service 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-viewmodel 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-viewmodel-android 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-viewmodel-compose 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-viewmodel-compose-android 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-viewmodel-ktx 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-viewmodel-savedstate 2.11.1 · Apache-2.0
+androidx.lifecycle:lifecycle-viewmodel-savedstate-android 2.11.1 · Apache-2.0
+androidx.loader:loader 1.0.0 · Apache-2.0
+androidx.navigation:navigation-common 2.10.2 · Apache-2.0
+androidx.navigation:navigation-common-android 2.10.2 · Apache-2.0
+androidx.navigation:navigation-compose 2.10.2 · Apache-2.0
+androidx.navigation:navigation-compose-android 2.10.2 · Apache-2.0
+androidx.navigation:navigation-runtime 2.10.2 · Apache-2.0
+androidx.navigation:navigation-runtime-android 2.10.2 · Apache-2.0
+androidx.navigationevent:navigationevent 1.1.2 · Apache-2.0
+androidx.navigationevent:navigationevent-android 1.1.2 · Apache-2.0
+androidx.navigationevent:navigationevent-compose 1.1.2 · Apache-2.0
+androidx.navigationevent:navigationevent-compose-android 1.1.2 · Apache-2.0
+androidx.profileinstaller:profileinstaller 1.4.0 · Apache-2.0
+androidx.resourceinspection:resourceinspection-annotation 1.0.1 · Apache-2.0
+androidx.room:room-common 2.8.5 · Apache-2.0
+androidx.room:room-common-jvm 2.8.5 · Apache-2.0
+androidx.room:room-ktx 2.8.5 · Apache-2.0
+androidx.room:room-runtime 2.8.5 · Apache-2.0
+androidx.room:room-runtime-android 2.8.5 · Apache-2.0
+androidx.savedstate:savedstate 1.5.0 · Apache-2.0
+androidx.savedstate:savedstate-android 1.5.0 · Apache-2.0
+androidx.savedstate:savedstate-compose 1.5.0 · Apache-2.0
+androidx.savedstate:savedstate-compose-android 1.5.0 · Apache-2.0
+androidx.savedstate:savedstate-ktx 1.5.0 · Apache-2.0
+androidx.sqlite:sqlite 2.6.2 · Apache-2.0
+androidx.sqlite:sqlite-android 2.6.2 · Apache-2.0
+androidx.sqlite:sqlite-framework 2.6.2 · Apache-2.0
+androidx.sqlite:sqlite-framework-android 2.6.2 · Apache-2.0
+androidx.startup:startup-runtime 1.1.1 · Apache-2.0
+androidx.tracing:tracing 1.2.0 · Apache-2.0
+androidx.tracing:tracing-ktx 1.2.0 · Apache-2.0
+androidx.vectordrawable:vectordrawable 1.1.0 · Apache-2.0
+androidx.vectordrawable:vectordrawable-animated 1.1.0 · Apache-2.0
+androidx.versionedparcelable:versionedparcelable 1.1.1 · Apache-2.0
+androidx.viewpager:viewpager 1.0.0 · Apache-2.0
+androidx.window:window 1.5.0 · Apache-2.0
+androidx.window:window-core 1.5.0 · Apache-2.0
+androidx.window:window-core-android 1.5.0 · Apache-2.0
+androidx.work:work-runtime 2.12.0 · Apache-2.0
+androidx.work:work-runtime-ktx 2.12.0 · Apache-2.0
+com.google.accompanist:accompanist-permissions 0.37.3 · Apache-2.0
+com.google.code.findbugs:jsr305 3.0.2 · Apache-2.0
+com.google.dagger:dagger 2.60.1 · Apache-2.0
+com.google.dagger:dagger-lint-aar 2.60.1 · Apache-2.0
+com.google.dagger:hilt-android 2.60.1 · Apache-2.0
+com.google.dagger:hilt-core 2.60.1 · Apache-2.0
+com.google.guava:listenablefuture 1.0 · Apache-2.0
+jakarta.inject:jakarta.inject-api 2.0.1 · Apache-2.0
+javax.inject:javax.inject 1 · Apache-2.0
+net.java.dev.jna:jna 5.19.1 · Apache-2.0 / LGPL-2.1-or-later
+org.jetbrains:annotations 23.0.0 · Apache-2.0
+org.jetbrains.kotlin:kotlin-parcelize-runtime 2.4.21 · Apache-2.0
+org.jetbrains.kotlin:kotlin-stdlib 2.4.21 · Apache-2.0
+org.jetbrains.kotlinx:kotlinx-coroutines-android 1.9.0 · Apache-2.0
+org.jetbrains.kotlinx:kotlinx-coroutines-bom 1.9.0 · Apache-2.0
+org.jetbrains.kotlinx:kotlinx-coroutines-core 1.9.0 · Apache-2.0
+org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm 1.9.0 · Apache-2.0
+org.jetbrains.kotlinx:kotlinx-serialization-bom 1.13.0 · Apache-2.0
+org.jetbrains.kotlinx:kotlinx-serialization-core 1.13.0 · Apache-2.0
+org.jetbrains.kotlinx:kotlinx-serialization-core-jvm 1.13.0 · Apache-2.0
+org.jetbrains.kotlinx:kotlinx-serialization-json 1.13.0 · Apache-2.0
+org.jetbrains.kotlinx:kotlinx-serialization-json-jvm 1.13.0 · Apache-2.0
+org.jspecify:jspecify 1.0.0 · Apache-2.0
+
+Rust
+
+aho-corasick v1.1.5 · Unlicense OR MIT
+android_log-sys v0.3.2 · MIT OR Apache-2.0
+android_logger v0.15.1 · MIT OR Apache-2.0
+anyhow v1.0.105 · MIT OR Apache-2.0
+approx v0.5.1 · Apache-2.0
+arc-swap v1.9.5 · MIT OR Apache-2.0
+async-compat v0.2.7 · Apache-2.0 OR MIT
+async-trait v0.1.92 · MIT OR Apache-2.0
+basic-toml v0.1.10 · MIT OR Apache-2.0
+bitflags v2.13.2 · MIT OR Apache-2.0
+block-buffer v0.12.1 · MIT OR Apache-2.0
+by_address v1.2.1 · MIT OR Apache-2.0
+bytes v1.12.2 · MIT
+camino v1.2.6 · MIT OR Apache-2.0
+cargo-platform v0.3.3 · MIT OR Apache-2.0
+cargo_metadata v0.23.1 · MIT
+cfg-if v1.0.5 · MIT OR Apache-2.0
+const-oid v0.10.3 · Apache-2.0 OR MIT
+cpufeatures v0.3.1 · MIT OR Apache-2.0
+crypto-common v0.2.2 · MIT OR Apache-2.0
+deprecate-until v1.0.0 · Apache-2.0/MIT
+digest v0.11.3 · MIT OR Apache-2.0
+displaydoc v0.2.7 · MIT OR Apache-2.0
+either v1.19.0 · MIT OR Apache-2.0
+env_filter v0.1.4 · MIT OR Apache-2.0
+equivalent v1.0.3 · Apache-2.0 OR MIT
+errno v0.3.15 · MIT OR Apache-2.0
+fallible-iterator v0.3.0 · MIT/Apache-2.0
+fallible-streaming-iterator v0.1.9 · MIT/Apache-2.0
+fastrand v2.5.0 · Apache-2.0 OR MIT
+find-crate v0.6.3 · Apache-2.0 OR MIT
+fluent v0.17.0 · Apache-2.0 OR MIT
+fluent-bundle v0.16.0 · Apache-2.0 OR MIT
+fluent-langneg v0.13.1 · Apache-2.0 OR MIT
+fluent-syntax v0.12.0 · Apache-2.0 OR MIT
+foldhash v0.2.0 · Zlib
+fs-err v3.3.2 · MIT OR Apache-2.0
+futures v0.3.34 · MIT OR Apache-2.0
+futures-channel v0.3.34 · MIT OR Apache-2.0
+futures-core v0.3.34 · MIT OR Apache-2.0
+futures-executor v0.3.34 · MIT OR Apache-2.0
+futures-io v0.3.34 · MIT OR Apache-2.0
+futures-macro v0.3.34 · MIT OR Apache-2.0
+futures-sink v0.3.34 · MIT OR Apache-2.0
+futures-task v0.3.34 · MIT OR Apache-2.0
+futures-util v0.3.34 · MIT OR Apache-2.0
+getrandom v0.4.3 · MIT OR Apache-2.0
+hashbrown v0.17.2 · MIT OR Apache-2.0
+hashlink v0.12.2 · MIT OR Apache-2.0
+heck v0.5.0 · MIT OR Apache-2.0
+hybrid-array v0.4.15 · MIT OR Apache-2.0
+i18n-config v0.4.8 · MIT
+i18n-embed v0.16.0 · MIT
+i18n-embed-fl v0.10.1 · MIT
+i18n-embed-impl v0.8.4 · MIT
+indexmap v2.14.2 · Apache-2.0 OR MIT
+integer-sqrt v0.1.5 · Apache-2.0/MIT
+intl-memoizer v0.5.3 · Apache-2.0 OR MIT
+intl_pluralrules v7.0.2 · Apache-2.0/MIT
+itertools v0.15.0 · MIT OR Apache-2.0
+itoa v1.0.19 · MIT OR Apache-2.0
+libc v0.2.191 · MIT OR Apache-2.0
+libsqlite3-sys v0.40.0 · MIT
+linux-raw-sys v0.12.1 · Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
+lock_api v0.4.14 · MIT OR Apache-2.0
+log v0.4.35 · MIT OR Apache-2.0
+macaddr v1.0.1 · Apache-2.0 OR MIT
+memchr v2.8.3 · Unlicense OR MIT
+mime v0.3.18 · MIT OR Apache-2.0
+mime_guess v2.0.5 · MIT
+nom v8.0.0 · MIT
+nom-language v0.1.0 · MIT
+num-traits v0.2.19 · MIT OR Apache-2.0
+once_cell v1.21.4 · MIT OR Apache-2.0
+palette v0.7.7 · MIT OR Apache-2.0
+palette_derive v0.7.7 · MIT OR Apache-2.0
+palette_math v0.7.7 · MIT OR Apache-2.0
+parking_lot v0.12.5 · MIT OR Apache-2.0
+parking_lot_core v0.9.12 · MIT OR Apache-2.0
+paste v1.0.15 · MIT OR Apache-2.0
+pathfinding v4.16.0 · Apache-2.0/MIT
+phf v0.13.1 · MIT
+phf_generator v0.13.1 · MIT
+phf_macros v0.13.1 · MIT
+phf_shared v0.13.1 · MIT
+pin-project-lite v0.2.18 · Apache-2.0 OR MIT
+proc-macro-error-attr3 v3.1.1 · MIT OR Apache-2.0
+proc-macro-error3 v3.1.1 · MIT OR Apache-2.0
+proc-macro2 v1.0.107 · MIT OR Apache-2.0
+quote v1.0.47 · MIT OR Apache-2.0
+regex v1.13.2 · MIT OR Apache-2.0
+regex-automata v0.4.19 · MIT OR Apache-2.0
+regex-syntax v0.8.12 · MIT OR Apache-2.0
+rusqlite v0.43.0 · MIT
+rust-embed v8.14.0 · MIT
+rust-embed-impl v8.14.0 · MIT
+rust-embed-utils v8.14.0 · MIT
+rustc-hash v2.1.3 · Apache-2.0 OR MIT
+rustix v1.1.6 · Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
+rustversion v1.0.23 · MIT OR Apache-2.0
+same-file v1.0.6 · Unlicense/MIT
+scopeguard v1.2.0 · MIT OR Apache-2.0
+self_cell v1.3.0 · Apache-2.0 OR GPL-2.0-only
+semver v1.0.28 · MIT OR Apache-2.0
+serde v1.0.229 · MIT OR Apache-2.0
+serde_core v1.0.229 · MIT OR Apache-2.0
+serde_derive v1.0.229 · MIT OR Apache-2.0
+serde_json v1.0.154 · MIT OR Apache-2.0
+serde_spanned v1.1.3 · MIT OR Apache-2.0
+sha2 v0.11.1 · MIT OR Apache-2.0
+siphasher v1.0.4 · MIT OR Apache-2.0
+slab v0.4.12 · MIT
+smallvec v1.16.6 · MIT OR Apache-2.0
+static_assertions v1.1.0 · MIT OR Apache-2.0
+strsim v0.11.1 · MIT
+strum v0.28.0 · MIT
+strum_macros v0.28.0 · MIT
+syn v2.0.119 · MIT OR Apache-2.0
+syn v3.0.10 · MIT OR Apache-2.0
+sys-locale v0.3.2 · MIT OR Apache-2.0
+tempfile v3.27.0 · MIT OR Apache-2.0
+thiserror v1.0.69 · MIT OR Apache-2.0
+thiserror v2.0.21 · MIT OR Apache-2.0
+thiserror-impl v1.0.69 · MIT OR Apache-2.0
+thiserror-impl v2.0.21 · MIT OR Apache-2.0
+tinystr v0.8.5 · Unicode-3.0
+tokio v1.54.1 · MIT
+tokio-macros v2.7.2 · MIT
+toml v0.5.11 · MIT/Apache-2.0
+toml v1.2.3+spec-1.1.0 · MIT OR Apache-2.0
+toml_datetime v1.1.3+spec-1.1.0 · MIT OR Apache-2.0
+toml_parser v1.1.7+spec-1.1.0 · MIT OR Apache-2.0
+toml_writer v1.2.0+spec-1.1.0 · MIT OR Apache-2.0
+tracing v0.1.44 · MIT
+tracing-attributes v0.1.31 · MIT
+tracing-core v0.1.36 · MIT
+type-map v0.5.1 · MIT/Apache-2.0
+typenum v1.20.1 · MIT OR Apache-2.0
+unic-langid v0.9.6 · MIT OR Apache-2.0
+unic-langid-impl v0.9.6 · MIT OR Apache-2.0
+unicase v2.10.0 · MIT OR Apache-2.0
+unicode-ident v1.0.27 · (MIT OR Apache-2.0) AND Unicode-3.0
+uniffi v0.33.0 · MPL-2.0
+uniffi_core v0.33.0 · MPL-2.0
+uniffi_internal_macros v0.33.0 · MPL-2.0
+uniffi_macros v0.33.0 · MPL-2.0
+uniffi_meta v0.33.0 · MPL-2.0
+uniffi_pipeline v0.33.0 · MPL-2.0
+uuid v1.29.3 · Apache-2.0 OR MIT
+walkdir v2.5.1 · Unlicense/MIT
+winapi-util v0.1.11 · Unlicense OR MIT
+windows-link v0.2.1 · MIT OR Apache-2.0
+windows-sys v0.61.2 · MIT OR Apache-2.0
+winnow v1.0.5 · MIT
+zmij v1.0.23 · MIT

@@ -199,6 +199,7 @@ private fun DeviceList(
         )
     }
 
+    if (details != null) return
     val prefs = com.oppzippy.openscq30.ui.pilotPreferences()
     val scroll = rememberScrollState()
     val drag = remember { PeerDrag() }

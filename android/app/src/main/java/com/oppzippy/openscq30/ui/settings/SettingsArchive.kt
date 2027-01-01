@@ -48,28 +48,17 @@ class SettingsArchive @Inject constructor(
 ) {
     private val lock = Mutex()
     private val resolver = context.contentResolver
-    private val schedule = context.getSharedPreferences("corepilot-backup", 0)
-    private val preferences = listOf("pilot", "preferences")
+    internal val local = BackupDestination(context, false)
+    internal val drive = BackupDestination(context, true)
+    private val point = android.util.AtomicFile(java.io.File(context.noBackupFilesDir, "restore.owlswitch"))
+    val hasPoint get() = point.baseFile.isFile
+    private val preferences = listOf("preferences", "pilot")
     private val tables = mapOf(
         "QuickPresetSlot" to listOf("deviceModel", "slotIndex", "name"),
         "FeaturedSettingSlot" to listOf("deviceModel", "slotIndex", "settingId"),
         "custom_equalizer_profile" to
             listOf("name", "band100", "band200", "band400", "band800", "band1600", "band3200", "band6400", "band12800"),
     )
-    val folder get() = schedule.getString("folder", null)
-    val last get() = schedule.getLong("last", 0)
-    val failed get() = schedule.getBoolean("failed", false)
-    private val grants = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-
-    fun configure(uri: Uri?) {
-        val old = folder
-        if (uri != null) resolver.takePersistableUriPermission(uri, grants)
-        if (old != uri?.toString()) {
-            schedule.edit().clear().putString("folder", uri?.toString()).apply()
-            if (old != null) runCatching { resolver.releasePersistableUriPermission(Uri.parse(old), grants) }
-        }
-    }
-
     private fun kind(group: String, key: String): String? = when {
         group == "preferences" -> when (key) {
             "autoConnect", "backgroundConnect", "dynamicColor" -> "boolean"
@@ -204,7 +193,7 @@ class SettingsArchive @Inject constructor(
         }
     }
 
-    suspend fun preview(uri: Uri): String = withContext(Dispatchers.IO) {
+    suspend fun preview(uri: Uri, password: CharArray? = null): String = withContext(Dispatchers.IO) {
         lock.withLock {
             val bytes = requireNotNull(resolver.openInputStream(uri)).use { input ->
                 val out = java.io.ByteArrayOutputStream()
@@ -212,12 +201,12 @@ class SettingsArchive @Inject constructor(
                 while (true) {
                     val n = input.read(buf)
                     if (n < 0) break
-                    require(out.size() + n <= LIMIT)
+                    require(out.size() + n <= 2 * LIMIT)
                     out.write(buf, 0, n)
                 }
                 out.toByteArray()
             }
-            val payload = decodeArchive(bytes)
+            val payload = ArchiveProtection.import(bytes, password)
             val root = JSONObject(payload)
             editors(root)
             session.get().restoreSettings(root.getString("native"), false)
@@ -228,71 +217,112 @@ class SettingsArchive @Inject constructor(
 
     private suspend fun replace(root: JSONObject) {
         val updates = editors(root)
-        session.get().restoreSettings(root.getString("native"), true)
-        rows(root, true)
+        val native = root.getString("native")
+        session.get().restoreSettings(native, false)
+        rows(root, false)
         updates.forEach { check(it.commit()) }
+        session.get().restoreSettings(native, true)
+        rows(root, true)
+        val pilot = context.getSharedPreferences("pilot", 0)
+        val clear = pilot.edit()
+        pilot.all.keys.filter { it.startsWith("local-source-") || it.startsWith("peers-ready-") }.forEach(clear::remove)
+        clear.apply()
+    }
+
+    private fun checkpoint(snapshot: String) {
+        val bytes = ArchiveProtection.protect(snapshot.toByteArray(), "recovery").toByteArray()
+        val out = point.startWrite()
+        try {
+            out.write(bytes)
+            point.finishWrite(out)
+        } catch (e: Exception) {
+            point.failWrite(out)
+            throw e
+        }
+    }
+
+    suspend fun recovery(): String = withContext(Dispatchers.IO) {
+        lock.withLock {
+            ArchiveProtection.recover(String(point.readFully()), "recovery").toString(Charsets.UTF_8)
+        }
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    internal suspend fun match(payload: String): RestorePlan = withContext(Dispatchers.IO) {
+        val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
+        check(adapter != null && adapter.isEnabled)
+        val bonded = requireNotNull(adapter.bondedDevices).mapTo(mutableSetOf()) { it.address.uppercase() }
+        planRestore(payload, bonded)
     }
 
     suspend fun restore(payload: String) = withContext(Dispatchers.IO + NonCancellable) {
         lock.withLock {
-            val before = JSONObject(snapshot())
+            val before = snapshot()
+            checkpoint(before)
             try {
                 replace(JSONObject(payload))
             } catch (e: Exception) {
-                replace(before)
+                replace(JSONObject(before))
                 throw e
             }
         }
     }
 
-    private fun write(uri: Uri, data: String) {
-        val bytes = encodeArchive(data)
-        requireNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+    suspend fun resetPreferences() = withContext(Dispatchers.IO + NonCancellable) {
+        lock.withLock {
+            val before = snapshot()
+            checkpoint(before)
+            val root = JSONObject(before)
+            val pilot = root.getJSONObject("pilot")
+            val keep = setOf("devices-order", "basic", "last")
+            pilot.keys().asSequence().toList().filter { deviceOwner(it) == null && it !in keep }.forEach(pilot::remove)
+            root.put("preferences", JSONObject())
+            editors(root).forEach { check(it.commit()) }
+            local.disable()
+            drive.disable()
+        }
     }
 
-    suspend fun save(uri: Uri) = withContext(Dispatchers.IO) {
-        lock.withLock { write(uri, snapshot()) }
+    suspend fun save(uri: Uri, password: CharArray? = null) = withContext(Dispatchers.IO) {
+        lock.withLock { local.write(uri, ArchiveProtection.export(snapshot(), password)) }
     }
+
+    internal suspend fun configure(target: BackupDestination, uri: Uri?, password: CharArray?) =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                if (uri ==
+                    null
+                ) {
+                    target.disable()
+                } else {
+                    target.configure(uri, snapshot(), password, System.currentTimeMillis())
+                }
+            }
+        }
 
     suspend fun weekly() = withContext(Dispatchers.IO) {
-        val location = folder ?: return@withContext
         val now = System.currentTimeMillis()
-        if (!archiveDue(now, last)) return@withContext
+        val targets = listOf(local, drive)
+        if (targets.none { it.due(now) }) return@withContext
         lock.withLock {
-            if (location != folder || !archiveDue(now, last)) return@withLock
-            try {
-                val contents = snapshot()
-                val hash = fingerprint(contents)
-                if (hash == schedule.getString("hash", null)) return@withLock
-                val tree = Uri.parse(location)
-                val parent = DocumentsContract.buildDocumentUriUsingTree(
-                    tree,
-                    DocumentsContract.getTreeDocumentId(tree),
-                )
-                val file =
-                    requireNotNull(
-                        DocumentsContract.createDocument(
-                            resolver,
-                            parent,
-                            "application/octet-stream",
-                            "OwlSwitch-$now.owlswitch",
-                        ),
-                    )
+            val due = targets.filter { it.due(now) }
+            if (due.isEmpty()) return@withLock
+            val data = try {
+                snapshot()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                due.forEach { it.failure() }
+                return@withLock
+            }
+            due.forEach {
                 try {
-                    write(file, contents)
-                } catch (e: Exception) {
-                    runCatching { DocumentsContract.deleteDocument(resolver, file) }
-                    throw e
+                    it.weekly(data, now)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    it.failure()
                 }
-                if (folder ==
-                    location
-                ) {
-                    schedule.edit().putString("hash", hash).putLong("last", now).putBoolean("failed", false).apply()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (folder == location) schedule.edit().putBoolean("failed", true).apply()
             }
         }
     }

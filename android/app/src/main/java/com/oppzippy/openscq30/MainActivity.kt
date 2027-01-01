@@ -34,6 +34,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         initializeI18n(resources.configuration.locales)
+        if (preferences.backgroundAutoConnect) {
+            startService(Intent(this, com.oppzippy.openscq30.features.autoconnect.AutoConnectService::class.java))
+        }
         enableEdgeToEdge()
 
         lifecycleScope.launch {

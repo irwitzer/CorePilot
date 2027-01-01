@@ -1,21 +1,30 @@
 package com.oppzippy.openscq30.ui.settings
 
 import android.app.ActivityManager
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.oppzippy.openscq30.ui.ActionRow
@@ -30,12 +39,18 @@ import org.json.JSONObject
 internal fun ArchivePanel(archive: SettingsArchive) {
     val activity = LocalActivity.current ?: return
     val scope = rememberCoroutineScope()
-    var pending by remember { mutableStateOf<String?>(null) }
-    var reset by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<RestorePlan?>(null) }
+    var reset by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var folder by remember { mutableStateOf(archive.folder) }
-    var last by remember { mutableLongStateOf(archive.last) }
+    var target by remember { mutableStateOf(archive.local) }
+    var weekly by remember { mutableStateOf(false) }
+    var password by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    var encrypt by remember { mutableStateOf(false) }
+    var locked by remember { mutableStateOf<Uri?>(null) }
+    var unlock by remember { mutableStateOf("") }
+    var revision by remember { mutableIntStateOf(0) }
     fun runTask(action: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -45,168 +60,325 @@ internal fun ArchivePanel(archive: SettingsArchive) {
                 action()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
+            } catch (_: SecurityException) {
+                note = tr("Zugriff fehlt. Bluetooth und Dateifreigabe prüfen.", "Check Bluetooth and file permissions.")
             } catch (_: Exception) {
                 note =
-                    tr(
-                        "Vorgang fehlgeschlagen. Datei, Format und Zugriff prüfen.",
-                        "Operation failed. Check file, format and access.",
-                    )
+                    tr("Datei, Passwort, Bluetooth und Zugriff prüfen.", "Check file, password, Bluetooth and access.")
             } finally {
                 busy = false
+                revision++
             }
         }
     }
-    val create =
-        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-            if (uri != null) {
-                runTask {
-                    archive.save(uri)
-                    note = tr("Sicherung gespeichert", "Backup saved")
+    fun preview(uri: Uri, pass: CharArray? = null) {
+        runTask {
+            try {
+                val data = archive.preview(uri, pass)
+                pending = archive.match(data)
+                locked = null
+            } catch (_: PasswordRequired) {
+                locked = uri
+            } finally {
+                pass?.fill('\u0000')
+                unlock = ""
+            }
+        }
+    }
+    val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { preview(it) } }
+    fun result(uri: Uri?) {
+        if (uri == null) return
+        if ((uri.authority == DRIVE_AUTHORITY) != target.drive) {
+            note = tr("Bitte den gewählten Speicherort verwenden.", "Please choose the selected destination.")
+            return
+        }
+        runTask {
+            val secret = password.takeIf { encrypt }?.toCharArray()
+            try {
+                if (weekly) archive.configure(target, uri, secret) else archive.save(uri, secret)
+                note = if (weekly) {
+                    tr("Wöchentliche Sicherung eingerichtet", "Weekly backup configured")
+                } else {
+                    tr("Sicherung gespeichert", "Backup saved")
                 }
-            }
-        }
-    fun save() = create.launch("OwlSwitch-${java.time.LocalDate.now()}.owlswitch")
-    val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runTask { pending = archive.preview(uri) }
-    }
-    val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
-            runTask {
-                archive.configure(uri)
-                folder = archive.folder
-                archive.weekly()
-                last = archive.last
-                note =
-                    if (archive.failed) {
-                        tr(
-                            "Ordner nicht beschreibbar",
-                            "Cannot write to folder",
-                        )
-                    } else {
-                        tr("Sicherung eingerichtet", "Backup configured")
-                    }
+            } finally {
+                secret?.fill('\u0000')
+                password = ""
+                confirmation = ""
             }
         }
     }
+    val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree(), ::result)
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (it.resultCode == android.app.Activity.RESULT_OK) result(it.data?.data)
+    }
+    fun choose(destination: BackupDestination, recurring: Boolean) {
+        if (busy) return
+        if (encrypt && (password.length !in 8..256 || password != confirmation)) {
+            note = tr("Passwort prüfen · mindestens 8 Zeichen", "Check password · at least 8 characters")
+            return
+        }
+        target = destination
+        weekly = recurring
+        if (recurring && !destination.drive) {
+            tree.launch(null)
+            return
+        }
+        // Drive generally grants a document rather than a whole folder. A persistent
+        // grant for one visible file is enough to refresh the weekly copy.
+        val label = if (recurring) "weekly" else java.time.LocalDate.now().toString()
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            putExtra(Intent.EXTRA_TITLE, "OwlSwitch-$label.owlswitch")
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+            )
+            if (destination.drive) {
+                putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildRootsUri(DRIVE_AUTHORITY))
+            } else {
+                putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+            }
+        }
+        create.launch(intent)
+    }
+    fun finish(locale: String) {
+        activity.stopService(
+            Intent(activity, com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService::class.java),
+        )
+        activity.stopService(
+            Intent(activity, com.oppzippy.openscq30.features.autoconnect.AutoConnectService::class.java),
+        )
+        activity.finishAffinity()
+        androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
+            androidx.core.os.LocaleListCompat.forLanguageTags(locale),
+        )
+    }
+
     Block {
         Text(tr("Sicherung & Wiederherstellung", "Backup & restore"), fontWeight = FontWeight.Bold)
         Text(
             tr(
-                "Geräte, Namen, Reihenfolge, Profile und App-Einstellungen. Die Datei enthält Geräteadressen und ist unverschlüsselt. Wähle einen privaten Ordner.",
-                "Devices, names, order, profiles and app preferences. The file contains device addresses and is unencrypted. Choose a private folder.",
+                "Enthält Namen, Geräteadressen, Profile und Einstellungen. Wähle einen privaten Ordner.",
+                "Includes names, device addresses, presets and preferences. Choose a private folder.",
             ),
             color = dim,
             fontSize = 13.sp,
         )
-        if (!busy) {
-            ActionRow("save", tr("Sicherung erstellen", "Create backup"), ".owlswitch") { save() }
-            ActionRow("reset", tr("Sicherung einspielen", "Restore backup")) { load.launch(arrayOf("*/*")) }
-            PilotToggle(tr("Wöchentlich sichern", "Weekly backup"), folder != null) {
-                if (it) {
-                    tree.launch(null)
-                } else {
-                    runTask {
-                        archive.configure(null)
-                        folder = null
-                        last = 0L
-                    }
-                }
-            }
-            if (folder != null) {
-                ActionRow(
-                    "list",
-                    tr("Ordner wechseln", "Change folder"),
-                    android.net.Uri.parse(folder).lastPathSegment.orEmpty().substringAfter(':'),
-                ) {
-                    tree.launch(null)
-                }
-                if (last >
-                    0
-                ) {
-                    Text(
-                        tr("Letzte Sicherung · ", "Last backup · ") +
-                            java.text.DateFormat.getDateInstance().format(java.util.Date(last)),
-                        color = dim,
-                    )
-                }
-                if (archive.failed) {
-                    Text(
-                        tr("Ordnerzugriff prüfen", "Check folder access"),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
+        PilotToggle(tr("Neue Sicherungen verschlüsseln", "Encrypt new backups"), encrypt) {
+            encrypt = it
+            password = ""
+            confirmation = ""
         }
-        Text(
-            tr(
-                "Erste Kopie bei der Einrichtung, danach nur bei Änderungen und geöffneter App.",
-                "First copy on setup, then only when settings change and the app is open.",
-            ),
-            color = dim,
-            fontSize = 13.sp,
-        )
+        if (encrypt) {
+            SecretField(password, tr("Passwort · mindestens 8 Zeichen", "Password · at least 8 characters")) {
+                password =
+                    it
+            }
+            SecretField(confirmation, tr("Passwort wiederholen", "Repeat password")) { confirmation = it }
+            Text(
+                tr(
+                    "Ohne Passwort ist die Sicherung nicht lesbar. Für den Wochenplan wird es lokal geschützt hinterlegt.",
+                    "You need this password to restore. Weekly backups keep it protected on this device.",
+                ),
+                color = dim,
+            )
+        }
         if (busy) Text(tr("Bitte warten …", "Please wait …"))
         if (note.isNotEmpty()) Text(note)
-        if (!busy) ActionRow("trash", tr("App zurücksetzen", "Reset app")) { reset = true }
+        if (!busy) {
+            for (dest in listOf(archive.local, archive.drive)) {
+                val title = if (dest.drive) "Google Drive" else tr("Lokal", "Local")
+                val active = remember(dest, revision) { dest.location != null }
+                HorizontalDivider()
+                Text(title, fontWeight = FontWeight.Bold)
+                Text(
+                    if (dest.drive) {
+                        tr(
+                            "In Drive den sichtbaren Ordner „OwlSwitch“ wählen oder anlegen. Der Wochenplan aktualisiert eine Datei.",
+                            "Choose or create the visible OwlSwitch folder in Drive. Weekly backups update one file.",
+                        )
+                    } else {
+                        tr(
+                            "Wochenplan · die letzten zehn automatischen Kopien bleiben im gewählten Ordner.",
+                            "Weekly · keeps the last ten automatic copies in your selected folder.",
+                        )
+                    },
+                    color = dim,
+                    fontSize = 13.sp,
+                )
+                ActionRow("save", tr("Jetzt sichern", "Back up now"), ".owlswitch") { choose(dest, false) }
+                PilotToggle(tr("Wöchentlich sichern", "Weekly backup"), active) {
+                    if (it) choose(dest, true) else runTask { archive.configure(dest, null, null) }
+                }
+                if (active) {
+                    val status = if (dest.protected) {
+                        tr(
+                            "Verschlüsselt",
+                            "Encrypted",
+                        )
+                    } else {
+                        tr("Unverschlüsselt", "Unencrypted")
+                    }
+                    Text(status + " · " + java.text.DateFormat.getDateInstance().format(java.util.Date(dest.last)))
+                    ActionRow("edit", tr("Ziel oder Passwort ändern", "Change destination or password")) {
+                        choose(dest, true)
+                    }
+                    if (dest.failed) Text(tr("Zugriff prüfen", "Check access"), color = MaterialTheme.colorScheme.error)
+                }
+            }
+            Text(
+                tr(
+                    "Erste Kopie beim Einrichten, danach bei Änderungen und geöffneter App.",
+                    "First copy on setup, then only when settings change and the app is open.",
+                ),
+                color = dim,
+                fontSize = 13.sp,
+            )
+            HorizontalDivider()
+            ActionRow("reset", tr("Sicherung einspielen", "Restore backup")) { load.launch(arrayOf("*/*")) }
+            if (archive.hasPoint) {
+                ActionRow("clock", tr("Lokaler Wiederherstellungspunkt", "Local recovery point")) {
+                    runTask { pending = archive.match(archive.recovery()) }
+                }
+            }
+            ActionRow("reset", tr("App-Einstellungen zurücksetzen", "Reset app preferences")) { reset = "settings" }
+            ActionRow("trash", tr("Vollständig zurücksetzen", "Reset everything")) { reset = "all" }
+        }
     }
-    pending?.let { payload ->
-        val data = remember(payload) { JSONObject(payload) }
-        val db = remember(payload) { JSONObject(data.getString("native")) }
-        val devices =
-            db.getJSONArray("devices").length() + (data.getJSONObject("pilot").optJSONArray("basic")?.length() ?: 0)
-        val count = db.getJSONArray("presets").length() + db.getJSONArray("equalizers").length()
+    locked?.let { uri ->
+        AlertDialog(
+            onDismissRequest = {
+                locked = null
+                unlock = ""
+            },
+            title = { Text(tr("Sicherung entsperren", "Unlock backup")) },
+            text = {
+                Column {
+                    SecretField(unlock, tr("Passwort", "Password")) { unlock = it }
+                    if (note.isNotBlank()) Text(note)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    preview(uri, unlock.toCharArray())
+                }) { Text(tr("Öffnen", "Open")) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    locked = null
+                    unlock = ""
+                }) { Text(tr("Abbrechen", "Cancel")) }
+            },
+        )
+    }
+    pending?.let { plan ->
+        val count = plan.devices.count { it.matched }
         AlertDialog(
             onDismissRequest = { pending = null },
             title = { Text(tr("Sicherung einspielen?", "Restore backup?")) },
             text = {
-                Text(
-                    tr(
-                        "$devices Geräte und $count Profile. Ersetzt deine lokalen Geräte, Profile und Einstellungen. Bluetooth-Kopplungen und Ordnerfreigaben werden nicht übertragen. OwlSwitch anschließend neu öffnen.",
-                        "$devices devices and $count profiles. Replaces local devices, profiles and preferences. Bluetooth bonds and folder grants are not transferred. Reopen OwlSwitch afterwards.",
-                    ),
-                )
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        tr("Übernahme · $count von ${plan.devices.size}", "Import · $count of ${plan.devices.size}"),
+                        fontWeight = FontWeight.Bold,
+                    )
+                    plan.devices.forEach {
+                        Text((if (it.matched) "✓ " else "– ") + it.label + " · " + it.address.takeLast(5))
+                    }
+                    Text(
+                        tr(
+                            "Ersetzt alle lokalen Einstellungen, Geräte und Profile. Nur in Android gekoppelte Geräte (✓) werden übernommen. Kopplungen und Ordner bleiben unverändert. Ein lokaler Wiederherstellungspunkt wird angelegt. App danach neu öffnen.",
+                            "Replaces all local preferences, devices and presets. Only Android-paired devices (✓) are imported. Pairings and folders remain unchanged. A local recovery point is created. Reopen the app afterwards.",
+                        ),
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
                     pending = null
                     runTask {
-                        archive.restore(payload)
-                        val locale = data.getJSONObject("pilot").optString("language")
-                        activity.finishAffinity()
-                        androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
-                            androidx.core.os.LocaleListCompat.forLanguageTags(locale),
-                        )
+                        val checked = archive.match(plan.payload)
+                        check(checked.devices.all { it.matched })
+                        archive.restore(plan.payload)
+                        finish(JSONObject(plan.payload).getJSONObject("pilot").optString("language"))
                     }
                 }) { Text(tr("Ersetzen", "Replace")) }
             },
             dismissButton = { TextButton(onClick = { pending = null }) { Text(tr("Abbrechen", "Cancel")) } },
         )
     }
-    if (reset) {
+    reset?.let { mode ->
+        val full = mode == "all"
         AlertDialog(
-            onDismissRequest = { reset = false },
-            title = { Text(tr("Alle App-Daten löschen?", "Erase all app data?")) },
+            onDismissRequest = { reset = null },
+            title = {
+                Text(
+                    if (full) {
+                        tr(
+                            "Alle App-Daten löschen?",
+                            "Erase all app data?",
+                        )
+                    } else {
+                        tr("Einstellungen zurücksetzen?", "Reset preferences?")
+                    },
+                )
+            },
             text = {
                 Column {
                     Text(
-                        tr(
-                            "Entfernt alle Geräte, Profile, Einstellungen und Freigaben aus OwlSwitch. Externe Sicherungen und Bluetooth-Kopplungen bleiben erhalten. Die App wird beendet.",
-                            "Removes all devices, profiles, settings and grants from OwlSwitch. External backups and Bluetooth bonds remain. The app will close.",
-                        ),
+                        if (full) {
+                            tr(
+                                "Entfernt auch Profile und den lokalen Wiederherstellungspunkt. Alle Geräte müssen erneut in OwlSwitch hinzugefügt werden. Android-Kopplungen und externe Sicherungen bleiben erhalten.",
+                                "Deletes presets and the local recovery point. Add all devices to OwlSwitch again. Android pairings and external backups remain.",
+                            )
+                        } else {
+                            tr(
+                                "Geräte, Profile und individuelle Einstellungen bleiben erhalten. Wochenpläne werden deaktiviert.",
+                                "Devices, presets and individual settings are kept. Weekly schedules are disabled.",
+                            )
+                        },
                     )
                     TextButton(onClick = {
-                        reset = false
-                        save()
+                        reset = null
+                        choose(archive.local, false)
                     }) { Text(tr("Zuerst sichern", "Back up first")) }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    reset = false
-                    runTask { check(activity.getSystemService(ActivityManager::class.java).clearApplicationUserData()) }
-                }) { Text(tr("Alles löschen", "Erase all"), color = MaterialTheme.colorScheme.error) }
+                    reset = null
+                    runTask {
+                        if (full) {
+                            check(activity.getSystemService(ActivityManager::class.java).clearApplicationUserData())
+                        } else {
+                            archive.resetPreferences()
+                            finish("")
+                        }
+                    }
+                }) {
+                    Text(
+                        if (full) tr("Alles löschen", "Erase all") else tr("Zurücksetzen", "Reset"),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             },
-            dismissButton = { TextButton(onClick = { reset = false }) { Text(tr("Abbrechen", "Cancel")) } },
+            dismissButton = { TextButton(onClick = { reset = null }) { Text(tr("Abbrechen", "Cancel")) } },
         )
     }
+}
+
+@Composable
+private fun SecretField(value: String, label: String, edit: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { if (it.length <= 256) edit(it) },
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
+        ),
+    )
 }

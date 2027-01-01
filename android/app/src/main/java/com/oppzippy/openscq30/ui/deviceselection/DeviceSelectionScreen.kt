@@ -164,6 +164,7 @@ private fun DeviceSelectionContent(
             },
         )
     }
+    if (addedBasic != null) return
     NavHost(
         navController = navController,
         startDestination = Screen.Connect,

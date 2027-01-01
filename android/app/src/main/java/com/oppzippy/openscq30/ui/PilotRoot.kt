@@ -43,9 +43,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.oppzippy.openscq30.features.preferences.prefersDarkTheme
 import com.oppzippy.openscq30.features.soundcoredevice.service.ConnectionStatus
 import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
+import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.wrapper.PairedDevice
 import com.oppzippy.openscq30.ui.deviceselection.DeviceSelectionScreen
 import com.oppzippy.openscq30.ui.deviceselection.DeviceSelectionViewModel
+import com.oppzippy.openscq30.ui.deviceselection.androidName
 import com.oppzippy.openscq30.ui.devicesettings.DeviceSettingsScreen
 import com.oppzippy.openscq30.ui.devicesettings.Screen
 import com.oppzippy.openscq30.ui.settings.Settings
@@ -196,32 +198,46 @@ internal fun PilotRoot(
         fallback = failedAddress?.takeIf { it == attempted && tab == PilotTab.Home }
     }
     PilotColors(dark, accent) {
-        basicScreen?.let { address ->
-            val alias = prefs.getString("basic-$address", null) ?: "Bluetooth"
-            androidx.compose.runtime.key(address) {
-                com.oppzippy.openscq30.ui.deviceselection.BasicDetails(
-                    entry = com.oppzippy.openscq30.ui.deviceselection.AudioEntry(address, alias, alias, null),
-                    live = address in reachable,
-                    close = { basicScreen = null },
-                    carousel = carousel(address),
-                )
+        if (basicScreen != null || fallback != null) {
+            androidx.compose.runtime.key(basicScreen, fallback) {
+                basicScreen?.let { address ->
+                    val alias = prefs.getString("basic-$address", null) ?: "Bluetooth"
+                    androidx.compose.runtime.key(address) {
+                        com.oppzippy.openscq30.ui.deviceselection.BasicDetails(
+                            entry = com.oppzippy.openscq30.ui.deviceselection.AudioEntry(address, alias, alias, null),
+                            live = address in reachable,
+                            close = { basicScreen = null },
+                            carousel = carousel(address),
+                        )
+                    }
+                }
+                paired.orEmpty().firstOrNull { !it.isDemo && it.macAddress == fallback }?.let { device ->
+                    val address = device.macAddress
+                    val model = translateDeviceModel(device.model)
+                    val alias = androidName(address) ?: model
+                    com.oppzippy.openscq30.ui.deviceselection.BasicDetails(
+                        entry = com.oppzippy.openscq30.ui.deviceselection.AudioEntry(
+                            address,
+                            model,
+                            alias,
+                            device.model,
+                        ),
+                        live = address.uppercase() in reachable,
+                        registered = true,
+                        carousel = carousel(address),
+                        close = { fallback = null },
+                        retry = {
+                            fallback = null
+                            if (address.uppercase() in reachable) choose(device) else select(device)
+                        },
+                    )
+                }
             }
         }
-        paired.orEmpty().firstOrNull { !it.isDemo && it.macAddress == fallback }?.let { device ->
-            val address = device.macAddress
-            val model = com.oppzippy.openscq30.lib.bindings.translateDeviceModel(device.model)
-            val alias = com.oppzippy.openscq30.ui.deviceselection.androidName(address) ?: model
-            com.oppzippy.openscq30.ui.deviceselection.BasicDetails(
-                entry = com.oppzippy.openscq30.ui.deviceselection.AudioEntry(address, model, alias, device.model),
-                live = address.uppercase() in reachable,
-                registered = true,
-                carousel = carousel(address),
-                close = { fallback = null },
-                retry = {
-                    fallback = null
-                    if (address.uppercase() in reachable) choose(device) else select(device)
-                },
-            )
+        if (basicScreen != null ||
+            (fallback != null && paired.orEmpty().any { it.macAddress == fallback })
+        ) {
+            return@PilotColors
         }
         val guard = remember { ExitGuard() }
         CompositionLocalProvider(LocalContentColor provides ink, LocalExitGuard provides guard) {

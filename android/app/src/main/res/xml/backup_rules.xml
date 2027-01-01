@@ -3,4 +3,5 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="audio-check.xml"/>
     <exclude domain="sharedpref" path="corepilot-backup.xml"/>
+    <exclude domain="sharedpref" path="owlswitch-drive.xml"/>
 </full-backup-content>

@@ -38,20 +38,19 @@ class InspectionTimingTest {
         val cache = AudioCache(instrumentation.targetContext, address)
         val current = mutableStateOf<AudioEntry?>(null)
         val timings = StringBuilder()
-        var baseline = emptyList<android.view.View>()
         var frame = AtomicLong()
         compose.setContent {
+            val view = androidx.compose.ui.platform.LocalView.current
             current.value?.let { item ->
                 BasicDetails(item, live = false, close = {})
                 if (Build.VERSION.SDK_INT >= 29 && rounds > 1) {
-                    // Observe the dialog's first submitted frame independently of
+                    // Observe the page’s first submitted frame independently of
                     // Compose idleness, window animation and UI test polling.
                     SideEffect {
                         val target = frame
-                        WindowInspector.getGlobalWindowViews().firstOrNull { it !in baseline }
-                            ?.viewTreeObserver?.registerFrameCommitCallback {
-                                target.compareAndSet(0, SystemClock.elapsedRealtimeNanos())
-                            }
+                        view.viewTreeObserver.registerFrameCommitCallback {
+                            target.compareAndSet(0, SystemClock.elapsedRealtimeNanos())
+                        }
                     }
                 }
             }
@@ -67,7 +66,6 @@ class InspectionTimingTest {
                     check(cache.load().standardProfile(item.name, true) == null)
                     val start = compose.runOnIdle {
                         if (Build.VERSION.SDK_INT >= 29 && rounds > 1) {
-                            baseline = WindowInspector.getGlobalWindowViews()
                             frame = AtomicLong()
                         }
                         SystemClock.elapsedRealtimeNanos().also { current.value = item }
