@@ -85,7 +85,17 @@ class DialControlSocketTest {
     }
 
     @Test
-    fun initialConnectionRetainsItsPlatformTimeout() = runTest {
+    fun stalledInitialConnectionClosesOnceWithoutRetry() = runTest {
+        val result = runCatching {
+            dialControlSocket(false, ::create, { error("unexpected retry") }) { awaitCancellation() }
+        }
+        assertTrue(result.exceptionOrNull() is IOException)
+        assertTrue(sockets.single().closed)
+        assertEquals(12000L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun initialConnectionAllowsSlowServiceDiscovery() = runTest {
         val connected = dialControlSocket(false, ::create, { error("unexpected retry") }) { delay(10_000) }
         assertSame(sockets.single(), connected)
         assertFalse(connected.closed)

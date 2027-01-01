@@ -20,7 +20,7 @@ The Multipoint tile opens the headset currently playing media when Android ident
 
 Under **More → App settings → Audio output**, choose Android (default) or OwlSwitch for the speaker button. The **Audio output** tile also checks for direct switching. On Android 11 and later, OwlSwitch checks the system routes exposed by the device. It requests Nearby devices access when needed for Bluetooth route discovery. If destinations cannot be identified and selected directly, Android’s chooser or Bluetooth settings open immediately. The picker verifies a transfer against the system controller. A failed transfer stays in the picker.
 
-OwlSwitch shares one Multipoint source list across supported headsets on this installation. Edit a name, icon, order or visibility once. A source marked **Not paired yet** still needs Bluetooth pairing with that headset. Removing it from the list keeps the hardware pairing. Choose **Add back** to show it again.
+OwlSwitch shares one Multipoint source list across supported headsets on this installation. Edit a name, icon, order or visibility once. A source marked **Not reported here** is saved in the app but missing from this headset’s current list. An **Unknown source** shows the last two address bytes until a name becomes available. Removing it from the list keeps the hardware pairing. Choose **Add back** to show it again.
 
 Under **More → App settings → Backup & restore**, choose local storage or [set up Google Drive](docs/build-android.md#optional-google-drive-backups). Each destination has its own weekly switch. Keep your optional backup password somewhere safe. The restore preview shows which devices are already paired on this Android device.
 

@@ -71,3 +71,12 @@ On a linked device, release controls and request them again. While waiting, the 
 ## Background and navigation checks (3.4.14)
 
 VisualScenariosTest renders every artwork and sky combination in both themes. Pass the instrumentation argument `-e preview true` to save the grid as `files/backgrounds.png` in the test target. Check the tinted strokes on pale backgrounds and verify the corresponding preview, welcome view and controls header. In basic controls, open Device info and reselect Controls. The same product should remain selected.
+
+## Sport X20 control contention (3.4.15)
+
+On Android 17 with two paired Sport X20 sets, match the RFCOMM connection to the selected pair before attributing a result. Soundcore 5.0.50 displayed one model entry. Android reported an open service channel 10 for one pair while both Bluetooth links remained present.
+
+- With Soundcore holding that channel, the initial OwlSwitch 3.4.14 dial remained pending for over 100 seconds. Ending Soundcore closed its channel but did not complete the pending dial. Start a fresh attempt after release.
+- In 3.4.15 the initial dial failed cleanly after 12.03 seconds under contention. With a free channel, two new attempts reached the connected state in 0.51 and 0.97 seconds and received peer lists in 0.76 and 1.12 seconds. These are individual observations on one phone. Remote takeover remains unverified.
+- Check **Retry** in the Multipoint tile after a failed connection. The initial socket has a 12-second limit. Switching products and explicit control requests retain two attempts of up to four seconds each, separated by 250 ms. Only opening a socket is retried.
+- For shared sources, load a legacy list with an unnamed entry. Verify the short address suffix, remove the source, then simulate a report with a name on a second headset. The name should be visible under **Add back** without restoring the source automatically.

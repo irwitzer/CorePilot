@@ -176,8 +176,9 @@ class QuickActivity : ComponentActivity() {
             prefs.getString("name-$it", null) ?: androidName(it) ?: candidates[it]
                 ?: saved?.get(it)?.let(::translateDeviceModel)
         }
-        LaunchedEffect(address) {
-            if (fromAction || address == null || address == manager?.address || address == failed) {
+        var retry by remember(address) { mutableStateOf(0) }
+        LaunchedEffect(address, retry) {
+            if (fromAction || address == null || address == manager?.address || (address == failed && retry == 0)) {
                 return@LaunchedEffect
             }
             prefs.edit().putString("last", address).apply()
@@ -330,8 +331,12 @@ class QuickActivity : ComponentActivity() {
 
                         saved == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
 
-                        address != null && failed == address ->
+                        address != null && failed == address -> {
                             Text(tr("Steuerung nicht verfügbar.", "Controls unavailable."))
+                            if (!fromAction) {
+                                TextButton(onClick = { retry++ }) { Text(tr("Erneut versuchen", "Retry")) }
+                            }
+                        }
 
                         address != null && manager?.address != address ->
                             LinearProgressIndicator(Modifier.fillMaxWidth())

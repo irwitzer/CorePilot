@@ -13,7 +13,9 @@ internal class SourceBook(private val prefs: SharedPreferences, private val demo
     val hidden get() = prefs.getStringSet(hiddenKey, null).orEmpty().toSet()
     val order get() = prefs.getString(orderKey, null).orEmpty().split(",").filter(String::isNotBlank).distinct()
     fun label(id: String, raw: String) = prefs.getString("name-$scope-$id", null)
-        ?: sourceLabel(prefs.getString("name-raw-$scope-$id", null) ?: raw, demo).ifBlank { id.takeLast(5) }
+        ?.takeIf { it.isNotBlank() }
+        ?: sourceLabel(prefs.getString("name-raw-$scope-$id", null)?.takeIf { it.isNotBlank() } ?: raw, demo)
+            .ifBlank { tr("Unbekannte Quelle", "Unknown source") + " · " + id.takeLast(5) }
     fun icon(id: String) = prefs.getString("icon-$scope-$id", null)
     fun alternatives(id: String) = prefs.getStringSet("hidden-aliases-$scope-$id", null).orEmpty()
 
@@ -46,7 +48,7 @@ internal class SourceBook(private val prefs: SharedPreferences, private val demo
             }
             for ((id, name) in reported) {
                 val key = "name-raw-$scope-$id"
-                if (name.isNotBlank() && !prefs.contains(key)) putString(key, name)
+                if (name.isNotBlank() && prefs.getString(key, null).isNullOrBlank()) putString(key, name)
             }
         }
     }

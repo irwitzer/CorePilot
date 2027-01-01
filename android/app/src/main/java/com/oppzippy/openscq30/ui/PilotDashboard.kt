@@ -808,7 +808,7 @@ internal fun Dashboard(
                                                 ) {
                                                     tr("Gespeichert", "Saved")
                                                 } else {
-                                                    tr("Noch nicht gekoppelt", "Not paired yet")
+                                                    tr("Hier nicht gemeldet", "Not reported here")
                                                 }
                                             },
                                             color = dim,

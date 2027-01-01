@@ -225,7 +225,7 @@ internal class AndroidRfcommConnectionBackendImpl(
 /**
  * A cancelled RFCOMM dial can briefly occupy the Android stack. When browsing
  * connected products, allow one fresh socket after a short cooldown. Keep the
- * platform timeout on first connection. Never retry a write or a model command.
+ * first attempt bounded even if Android never returns. Never retry a write or a model command.
  */
 internal suspend fun <T : Closeable> dialControlSocket(
     switching: Boolean,
@@ -243,11 +243,8 @@ internal suspend fun <T : Closeable> dialControlSocket(
         val socket = create()
         var opened = false
         try {
-            if (switching || explicit) {
-                withTimeoutOrNull(4000) { connect(socket) } ?: throw IOException("RFCOMM dial timed out")
-            } else {
-                connect(socket)
-            }
+            val timeoutMs = if (switching || explicit) 4000L else 12000L
+            withTimeoutOrNull(timeoutMs) { connect(socket) } ?: throw IOException("RFCOMM dial timed out")
             currentCoroutineContext().ensureActive()
             opened = true
             return socket

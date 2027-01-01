@@ -119,6 +119,27 @@ class RestorePlanTest {
     }
 
     @Test
+    fun unnamedSourcesStayDistinctAndRemovedSourcesStayRemoved() {
+        val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("unnamed-test", 0)
+        val a = "AA:BB:CC:00:00:01"
+        val b = "AA:BB:CC:00:00:02"
+        val id = "11:22:33:44:55:66"
+        val other = "11:22:33:44:55:77"
+        prefs.edit().clear().putString("order-$b", id).putString("name-raw-sources-$id", " ").commit()
+        val book = com.oppzippy.openscq30.ui.SourceBook(prefs, false)
+        book.observe(a, mapOf(other to ""))
+        assertTrue(book.label(id, "").endsWith(" · 55:66"))
+        assertTrue(book.label(other, "").endsWith(" · 55:77"))
+        book.include(id, false)
+        book.observe(b, mapOf(id to "Notebook"))
+        assertEquals(listOf(other), book.order)
+        assertEquals("Notebook", book.label(id, ""))
+        book.include(id, true)
+        assertEquals(listOf(other, id), book.order)
+        prefs.edit().clear().commit()
+    }
+
+    @Test
     fun sharedSourcesSurvivePartialReportsRemovalAndRecreation() {
         val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("sources-test", 0)
         val a = "AA:BB:CC:00:00:01"
