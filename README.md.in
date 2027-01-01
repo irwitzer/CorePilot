@@ -1,10 +1,14 @@
-# CorePilot
+# OwlSwitch
 
-CorePilot is an Android development fork of [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30) by Kyle Scheuing and contributors. See the [license](LICENSE.txt) (GPL-3.0-or-later). The launcher uses CorePilot and retains the upstream package namespace. Upstream links, screenshots and downloads below describe OpenSCQ30.
+OwlSwitch is an Android development fork of [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30) by Kyle Scheuing and contributors. See the [license](LICENSE.txt) (GPL-3.0-or-later). The launcher uses OwlSwitch and retains the upstream package namespace. Upstream links, screenshots and downloads below describe OpenSCQ30.
 
 ### Android controls
 
-CorePilot 2.17 adds a read-only [capability check and developer guide](docs/adding-devices.md). Unknown audio devices get generic speaker, headphone or earbud artwork. A name match suggests a model and requires confirmation.
+OwlSwitch 2.19 updates the existing CorePilot installation in place. The Android package, tile component and notification channel IDs remain stable. Existing `.corepilot` backups can still be imported. New backups use `.owlswitch`.
+
+Long-press the OwlSwitch tile to open the app on systems that honor the tile preferences action. Under **Geräte**, choose **Geräteinfo** to inspect Bluetooth services even after setting up model controls. If a speaker stops responding while audio is connected, close its controls on the other phone or tablet, then choose **Steuerung erneut versuchen**. Leave Bluetooth pairing intact.
+
+OwlSwitch 2.17 adds a read-only [capability check and developer guide](docs/adding-devices.md). Unknown audio devices get generic speaker, headphone or earbud artwork. A name match suggests a model and requires confirmation.
 
 **Neutral** keeps the original EQ preset. **Flat** is separate. **Auf 0 dB** resets the editable bands, which may already be at zero.
 
@@ -18,23 +22,23 @@ On **Keine Verbindung**, tap a saved device to reconnect or **Gerät hinzufügen
 
 Tap a disconnected source or drag the headset or active secondary source to it. Tap a connected source to disconnect without forgetting the bond. Hold a tile to sort, then drag onto the pen to edit or the bin to review removal. Disconnect before removal. In **Multipoint**, tap the active pin to release it, hide a tile with the eye, drag the label vertically or use **Reihenfolge** for arrows. Hidden sources still occupy slots. If neither source is pinned and playback history is unknown, select which connection should stay. **Neue Quelle koppeln** can free a slot on request and watch for a new connection. Activate pairing on the headphones.
 
-**Mehr → App-Einstellungen** saves a versioned, unencrypted `.corepilot` file via the system picker. Keep it private. Files contain device addresses, names, profiles and settings. Restore replaces local settings after validation and confirmation. Reopen the app and check Android pairing and permissions on a new phone. Weekly backups require a writable folder and run on activation, then on changes after seven days with the app open. Older files remain in the folder. Reset erases local app data and exits. External backups and Android Bluetooth bonds remain.
+**Mehr → App-Einstellungen** saves a versioned, unencrypted `.owlswitch` file via the system picker. Keep it private. Files contain device addresses, names, profiles and settings. Restore replaces local settings after validation and confirmation. Reopen the app and check Android pairing and permissions on a new phone. Weekly backups require a writable folder and run on activation, then on changes after seven days with the app open. Older files remain in the folder. Reset erases local app data and exits. External backups and Android Bluetooth bonds remain.
 
-CorePilot checks the complete source list before changing a connection. With recovery enabled, it tries to restore the previous source if the slot remains vacant and allows one delayed retry. A new selection supersedes pending recovery. Headset sounds are independent. The dashboard also exposes the device’s power-off options when available.
+OwlSwitch checks the complete source list before changing a connection. With recovery enabled, it tries to restore the previous source if the slot remains vacant and allows one delayed retry. A new selection supersedes pending recovery. Headset sounds are independent. The dashboard also exposes the device’s power-off options when available.
 
-Add the **CorePilot** tile in Android Quick Settings. Android 13 and later also offer a shortcut under **Mehr → App-Einstellungen**. Open the tile to choose a visible Multipoint source. Without a control session you can choose a saved device. On Android 17 and later CorePilot attempts a direct media connection for an eligible companion association. Other devices use Android Bluetooth settings. A pairing prompt requires an explicit tap.
+Add the **OwlSwitch** tile in Android Quick Settings. Android 13 and later also offer a shortcut under **Mehr → App-Einstellungen**. Open the tile to choose a visible Multipoint source. Without a control session you can choose a saved device. On Android 17 and later OwlSwitch attempts a direct media connection for an eligible companion association. Other devices use Android Bluetooth settings. A pairing prompt requires an explicit tap.
 
 **App-Einstellungen** offers independent Android categories for Multipoint switching, noise control and a minimal service notification. All three are optional by default. Android requires the service notification in background mode. Quick actions require an active session and the corresponding controls. Up to three inactive, visible sources appear in saved order. If both slots are occupied and neither source is pinned, choose which one to keep. Tap a source label in the Multipoint list to toggle its connection. You can disable the warning before disconnecting the last source.
 
 **Mehr** switches German and English, light and dark mode, accent and the halo or wave backdrop. Use **Klang** for the equalizer and 3D sound. **Schnellprofile** stores a snapshot. Select which values to apply before activating a preset. Hidden legacy transfer tools remain in the codebase.
 
-CorePilot checks Android media links separately from device controls. Automatic controls are enabled by default for saved audio devices when the app is open. See [Bluetooth test cases](docs/bluetooth-tests.md) for the physical verification plan.
+OwlSwitch checks Android media links separately from device controls. Automatic controls are enabled by default for saved audio devices when the app is open. See [Bluetooth test cases](docs/bluetooth-tests.md) for the physical verification plan.
 
 ### Interactive interface prototype
 
 Open [interface/index.html](interface/index.html) locally in a modern browser. Drag the headphones or the active source onto a destination, or select it directly. The pinned source stays connected. Use the desktop controls or **Mehr → Verbindung simulieren** to try a slow response or the next connection failing. **Mehr → Ersteinrichtung testen** opens the simulated permission flow. Reload to reset simulated state. The browser remembers **Mehr → Startansicht** when local storage is available. **Demo zurücksetzen** clears this preference too.
 
-The German prototype uses sample data and an illustrative product rendering. It never requests Bluetooth or changes system audio. The X20 curves come from the Rust module. The other models illustrate the navigation and do not claim hardware parity. To make a self-contained copy, run `python -I -B tools/package_interface.py ../CorePilot.html` with a new output path.
+The German prototype uses sample data and an illustrative product rendering. It never requests Bluetooth or changes system audio. The X20 curves come from the Rust module. The other models illustrate the navigation and do not claim hardware parity. To make a self-contained copy, run `python -I -B tools/package_interface.py ../OwlSwitch.html` with a new output path.
 
 With Chrome and the Playwright package available to Node, run `node tests/interface.cjs` to exercise the prototype. Pass a standalone HTML path as an optional argument to test the packaged copy.
 

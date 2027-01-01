@@ -28,13 +28,13 @@ internal fun fingerprint(payload: String) = MessageDigest.getInstance("SHA-256")
     .digest(payload.toByteArray()).joinToString("") { "%02x".format(it) }
 
 internal fun encodeArchive(data: String): ByteArray = JSONObject()
-    .put("format", "CorePilot").put("version", 1).put("created", System.currentTimeMillis())
+    .put("format", "OwlSwitch").put("version", 1).put("created", System.currentTimeMillis())
     .put("sha256", fingerprint(data)).put("payload", data).toString().toByteArray().also { require(it.size <= LIMIT) }
 
 internal fun decodeArchive(bytes: ByteArray): String {
     require(bytes.size in 1..LIMIT)
     val file = JSONObject(String(bytes, Charsets.UTF_8))
-    require(file.getString("format") == "CorePilot" && file.getInt("version") == 1)
+    require(file.getString("format") in setOf("OwlSwitch", "CorePilot") && file.getInt("version") == 1)
     val data = file.getString("payload")
     require(fingerprint(data) == file.getString("sha256"))
     return data
@@ -225,7 +225,7 @@ class SettingsArchive @Inject constructor(
                 if (hash == schedule.getString("hash", null)) return@withLock
                 val tree = Uri.parse(location)
                 val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-                val file = requireNotNull(DocumentsContract.createDocument(resolver, parent, "application/octet-stream", "CorePilot-$now.corepilot"))
+                val file = requireNotNull(DocumentsContract.createDocument(resolver, parent, "application/octet-stream", "OwlSwitch-$now.owlswitch"))
                 try {
                     write(file, contents)
                 } catch (e: Exception) {

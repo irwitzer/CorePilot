@@ -32,7 +32,7 @@ def launch(slot):
             cwd=lab, check=True, timeout=420, creationflags=subprocess.CREATE_NO_WINDOW,
         )
     if emulator_name() != ["CorePilot"]:
-        sys.exit("Expected the dedicated CorePilot emulator.")
+        sys.exit("Expected the dedicated project emulator.")
     # Avoid restarting a running session when the exact APK is already installed.
     package = "com.oppzippy.openscq30.debug"
     location = subprocess.run(
@@ -53,7 +53,7 @@ def launch(slot):
     )
     if "Status: ok" not in result:
         sys.exit(result)
-    print("CorePilot debug app started in the headless emulator.")
+    print("OwlSwitch debug app started in the headless emulator.")
 
 
 if __name__ == "__main__":

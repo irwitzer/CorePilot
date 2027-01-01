@@ -100,7 +100,7 @@ private fun StatusNotificationInner(
         Block {
             Text(tr("Schnellzugriff", "Quick access"), fontWeight = FontWeight.Bold)
             Text(
-                tr("Starte deine Profile, ohne CorePilot zu öffnen.", "Apply presets without opening CorePilot."),
+                tr("Starte deine Profile, ohne OwlSwitch zu öffnen.", "Apply presets without opening OwlSwitch."),
                 color = dim,
             )
 

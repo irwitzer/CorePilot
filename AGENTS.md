@@ -1,4 +1,4 @@
-# Arbeitsregeln für CorePilot
+# Arbeitsregeln für OwlSwitch
 
 Vor jedem Auftrag diese Datei und den [Codex-Master](../../01_General/CODEX-MASTER.md) lesen. Fehlenden Zugriff melden. Es gilt der aktuelle Auftrag vor den Projektregeln vor dem Master.
 

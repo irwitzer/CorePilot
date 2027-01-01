@@ -116,7 +116,7 @@ internal fun DeviceListingScreen(
                 } else if (devices.isEmpty() && basics.isEmpty()) {
                     CenteredScrollableBox {
                         Block {
-                            Text(tr("Noch kein Gerät in CorePilot", "No devices in CorePilot yet"))
+                            Text(tr("Noch kein Gerät in OwlSwitch", "No devices in OwlSwitch yet"))
                             ActionRow("plus", tr("Gerät hinzufügen", "Add device"), go = onAddDeviceClick)
                         }
                     }
@@ -195,12 +195,14 @@ private fun DeviceList(
     var version by remember { mutableStateOf(0) }
     details?.let { entry ->
         fun close() { details = null; version++ }
+        val registered = devices.any { it.macAddress == entry.address }
         com.oppzippy.openscq30.ui.deviceselection.BasicDetails(
             entries.find { it.address == entry.address } ?: entry, entry.address in live, ::close,
-            upgrade = entries.find { it.address == entry.address && it.model != null }?.let { matched ->
+            upgrade = if (registered) null else entries.find { it.address == entry.address && it.model != null }?.let { matched ->
                 upgradeBasic?.let { apply -> { close(); apply(matched) } }
             },
-        ) { removeBasic(entry.address); close() }
+            remove = if (registered) null else ({ removeBasic(entry.address); close() }),
+        )
     }
 
     LazyColumn(
@@ -225,6 +227,10 @@ private fun DeviceList(
                 macAddress = device.macAddress,
                 isDemo = device.isDemo,
                 connected = device.macAddress in live,
+                details = if (device.isDemo) null else ({
+                    val label = translateDeviceModel(device.model)
+                    details = AudioEntry(device.macAddress, label, label, device.model)
+                }),
             )
         }
     }

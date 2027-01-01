@@ -44,6 +44,7 @@ fun ConnectToDeviceCard(
     macAddress: String,
     isDemo: Boolean,
     connected: Boolean = false,
+    details: (() -> Unit)? = null,
 ) {
     val alias = pilotPreferences().getString("name-$macAddress", null)
     DeviceCardContainer(
@@ -54,16 +55,19 @@ fun ConnectToDeviceCard(
         val label = if (isDemo || androidx.compose.ui.platform.LocalInspectionMode.current) name else com.oppzippy.openscq30.lib.bindings.translateDeviceModel(model)
         if (!isDemo && label != (alias ?: name)) Text(label, fontSize = 13.sp, color = com.oppzippy.openscq30.ui.dim)
         Spacer(Modifier.height(4.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (isDemo) {
-                    "CorePilot"
+                    "OwlSwitch"
                 } else {
                     "•• " + macAddress.takeLast(5)
                 },
                 fontSize = 11.sp,
                 color = com.oppzippy.openscq30.ui.dim,
             )
+            if (details != null) androidx.compose.material3.TextButton(onClick = details) {
+                Text(tr("Geräteinfo", "Device info"))
+            }
             if (connected) Text(tr("● Verbunden", "● Connected"), color = com.oppzippy.openscq30.ui.mint, fontSize = 12.sp)
             if (isDemo) {
                 Text(text = stringResource(R.string.demo))

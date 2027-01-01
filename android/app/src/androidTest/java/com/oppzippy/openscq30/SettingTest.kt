@@ -60,6 +60,10 @@ class SettingTest : OpenSCQ30RootTestBase() {
         try {
             prefs.edit().clear().putString("name-a", "Küche").putStringSet("hidden-a", setOf("b")).commit()
             archive.save(uri)
+            check(org.json.JSONObject(file.readText()).getString("format") == "OwlSwitch")
+            val current = archive.preview(uri)
+            file.writeText(file.readText().replace("OwlSwitch", "CorePilot"))
+            check(archive.preview(uri) == current)
             prefs.edit().clear().commit()
             val payload = archive.preview(uri)
             check(!prefs.contains("name-a"))

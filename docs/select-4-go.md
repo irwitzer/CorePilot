@@ -1,22 +1,28 @@
-# Soundcore Select 4 Go in CorePilot 2.15
+# Soundcore Select 4 Go in OwlSwitch 2.15
 
 ## Inbetriebnahme und Grenzen
 
-Auf dem Samsung SM-P619 mit Android 14 wurde die bereits gekoppelte Box zunächst nur von Android erkannt. Nach dem Update der Soundcore-App aus Google Play von 3.6.1 auf 5.0.50 erschien die Select 4 Go in der automatischen Suche. Die App wurde für die unabhängigen Protokolltests geschlossen. CorePilot hat die Box anschließend über die Geräteauswahl als eigenes Modell hinzugefügt. Das violett-gelbe Produktbild ist eine generierte Illustration nach der Gerätedarstellung der Hersteller-App.
+Auf dem Samsung SM-P619 mit Android 14 wurde die bereits gekoppelte Box zunächst nur von Android erkannt. Nach dem Update der Soundcore-App aus Google Play von 3.6.1 auf 5.0.50 erschien die Select 4 Go in der automatischen Suche. Die App wurde für die unabhängigen Protokolltests geschlossen. OwlSwitch hat die Box anschließend über die Geräteauswahl als eigenes Modell hinzugefügt. Das violett-gelbe Produktbild ist eine generierte Illustration nach der Gerätedarstellung der Hersteller-App.
 
-Die [Produktseite von Anker Japan](https://www.ankerjapan.com/products/a31x1) führt die Select 4 Go unter A31X1. Der interne CorePilot-Schlüssel `SoundcoreA31B1` bezeichnet hier das gemessene Bluetooth-Profil mit dem Dienstsuffix 31b1. Er ist kein Nachweis für eine bestimmte aufgedruckte Artikelnummer. [Soundcore nennt zwei Versionen und zwei gleichzeitige Bluetooth-Verbindungen](https://service.soundcore.com/article-description/Soundcore-Select-4-Go-FAQ?urlName=Soundcore-Select-4-Go-FAQ). Geprüft wurde die vorliegende Box mit Firmware 4.3.6.
+Die [Produktseite von Anker Japan](https://www.ankerjapan.com/products/a31x1) führt die Select 4 Go unter A31X1. Der interne OwlSwitch-Schlüssel `SoundcoreA31B1` bezeichnet hier das gemessene Bluetooth-Profil mit dem Dienstsuffix 31b1. Er ist kein Nachweis für eine bestimmte aufgedruckte Artikelnummer. [Soundcore nennt zwei Versionen und zwei gleichzeitige Bluetooth-Verbindungen](https://service.soundcore.com/article-description/Soundcore-Select-4-Go-FAQ?urlName=Soundcore-Select-4-Go-FAQ). Geprüft wurde die vorliegende Box mit Firmware 4.3.6.
 
-Für den Wechsel der Android-Medienausgabe gibt es **Ausgabe wählen**. Nach Auswahl dieser Box ist **Hier übernehmen** verfügbar. Ohne lokalen Player fordert CorePilot zum Start der Musik auf. Der Name der anderen Quelle ist eine lokale Merkhilfe. **Freigeben** pausiert die bisherige Wiedergabe. Die andere Quelle muss selbst starten. Der [PC-Helfer](motion-boom.md) wurde mit der Motion Boom praktisch geprüft. Die Select 4 Go war nur mit dem Tablet verbunden. Für eine zweite Kopplung nennt der Hersteller einen Druck auf die Bluetooth-Taste.
+Für den Wechsel der Android-Medienausgabe gibt es **Ausgabe wählen**. Nach Auswahl dieser Box ist **Hier übernehmen** verfügbar. Ohne lokalen Player fordert OwlSwitch zum Start der Musik auf. Der Name der anderen Quelle ist eine lokale Merkhilfe. **Freigeben** pausiert die bisherige Wiedergabe. Die andere Quelle muss selbst starten. Der [PC-Helfer](motion-boom.md) wurde mit der Motion Boom praktisch geprüft. Die Select 4 Go war nur mit dem Tablet verbunden. Für eine zweite Kopplung nennt der Hersteller einen Druck auf die Bluetooth-Taste.
+
+## Gleichzeitige App-Steuerung
+
+Am Tablet war eine Steuerverbindung zur Select 4 Go aktiv. Auf einem zweiten Android-Gerät öffnete sich der RFCOMM-Kanal bei vier Versuchen in 156–293 ms. Die Statusabfrage scheiterte jeweils nach insgesamt 6,20–6,35 s. Nach dem Beenden der steuernden App auf dem Tablet erreichte das zweite Gerät den Zustand „Audio und Steuerung verbunden“ in 373 ms. Die Audiokopplungen blieben erhalten. Das spricht für einen Konflikt bei gleichzeitiger Steuerung. Eine feste Grenze für alle Firmwarevarianten lässt sich daraus nicht ableiten.
+
+Beim Gegentest mit OwlSwitch 2.19 und aktiver Steuerung am Telefon scheiterte die Modellsteuerung am Tablet nach 6,8 s. Auf dem Tablet blieb die Basisansicht mit Funktionsprüfung und erneutem Verbindungsversuch verfügbar. Das Telefon konnte die Box weiterhin steuern.
 
 ## Messaufbau
 
-Android-HCI über einen temporären lokalen ADB-Tunnel, TShark 5.0.1, Soundcore 5.0.50, eine zeitweilige Android-Testanwendung für gezielte RFCOMM-Befehle und danach CorePilot selbst. Die Aufzeichnung wurde auf 30.241 vollständige HCI-Datensätze begrenzt. Das beim Beenden angefangene letzte Paket wurde verworfen. 74 vollständige Statusauswertungen ergaben Firmware 4.3.6. Der Test lief ohne Ausschalten, Rücksetzen, Aufheben der Kopplung oder Firmwarewechsel.
+Android-HCI über einen temporären lokalen ADB-Tunnel, TShark 5.0.1, Soundcore 5.0.50, eine zeitweilige Android-Testanwendung für gezielte RFCOMM-Befehle und danach OwlSwitch selbst. Die Aufzeichnung wurde auf 30.241 vollständige HCI-Datensätze begrenzt. Das beim Beenden angefangene letzte Paket wurde verworfen. 74 vollständige Statusauswertungen ergaben Firmware 4.3.6. Der Test lief ohne Ausschalten, Rücksetzen, Aufheben der Kopplung oder Firmwarewechsel.
 
 Wireshark-Einstellung **Select 4 Go** oder `-o soundcore.select_go:TRUE` nur für passende Verbindungen aktivieren. Bei gleichzeitig aktivierter Motion-Boom-Option hat Select 4 Go Vorrang. Der Decoder erkennt auch vollständige kurze RFCOMM-UIH-Rahmen bei bereits laufenden Verbindungen ohne aufgezeichneten Kanalaufbau. Steuerdaten in einer gemischten Aufzeichnung vor der Interpretation nach Verbindung trennen.
 
 ## Protokoll
 
-Bluetooth Classic mit RFCOMM über den Dienst `0cf12d31-fac3-4553-bd80-d6832e7b31b1`. Das Rahmenformat entspricht dem [Aufbau der Motion Boom](motion-boom.md). Die Befehlsnummern unterscheiden sich. Für den Gesamtstatus sendet CorePilot `08 ee 00 00 00 01 01 0a 00 02`. Die Antwort enthält 64 Nutzbytes und 10 Rahmenbytes.
+Bluetooth Classic mit RFCOMM über den Dienst `0cf12d31-fac3-4553-bd80-d6832e7b31b1`. Das Rahmenformat entspricht dem [Aufbau der Motion Boom](motion-boom.md). Die Befehlsnummern unterscheiden sich. Für den Gesamtstatus sendet OwlSwitch `08 ee 00 00 00 01 01 0a 00 02`. Die Antwort enthält 64 Nutzbytes und 10 Rahmenbytes.
 
 | Offset ab null | Bedeutung |
 |---|---|
@@ -49,7 +55,7 @@ Bluetooth Classic mit RFCOMM über den Dienst `0cf12d31-fac3-4553-bd80-d6832e7b3
 | 0106, 0108, 0109, 0110, 0121, 0401 | Auf explizite Leseversuche leere Antworten, auch bei Nummern mit asynchronen Meldungen |
 | 0501, 0581 | Beim Öffnen der Hersteller-App beobachtet. Keine Umsetzung von Firmwarefunktionen |
 
-Neun Bänder in Hz mit 80, 150, 300, 600, 1200, 2500, 5000, 9800 und 20000. Band i verwendet die Maske 1 verschoben um i Bits, beginnend bei 0. Die Verstärkung ist 120 + 10 × dB mit ±6 dB. Bei 600 Hz wechselte der Wert von 60 auf 70 und zurück, bei 20 kHz von 180 auf 173 und zurück. Die Hersteller-App sendete für 600 Hz bei −5 dB die Nutzdaten `fe 00 08 46 07 14`. Alle neun Einzelmasken wurden mit den ursprünglichen Werten bestätigt. CorePilot verändert nur abweichende Bänder und liest den Gesamtstatus nach.
+Neun Bänder in Hz mit 80, 150, 300, 600, 1200, 2500, 5000, 9800 und 20000. Band i verwendet die Maske 1 verschoben um i Bits, beginnend bei 0. Die Verstärkung ist 120 + 10 × dB mit ±6 dB. Bei 600 Hz wechselte der Wert von 60 auf 70 und zurück, bei 20 kHz von 180 auf 173 und zurück. Die Hersteller-App sendete für 600 Hz bei −5 dB die Nutzdaten `fe 00 08 46 07 14`. Alle neun Einzelmasken wurden mit den ursprünglichen Werten bestätigt. OwlSwitch verändert nur abweichende Bänder und liest den Gesamtstatus nach.
 
 Die Box bestätigte Änderungen mit dem jeweiligen Code ohne Nutzdaten. Empfangene Datenblöcke können mehrere einzelne Rahmen enthalten. Ein erfolgreiches Schreiben oder eine leere Antwort allein belegt keine Funktion.
 

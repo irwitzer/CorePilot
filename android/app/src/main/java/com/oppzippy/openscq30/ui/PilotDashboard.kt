@@ -911,7 +911,7 @@ internal fun Dashboard(
                         else -> {
                             Text(tr("Ein Platz ist frei. Starte den Kopplungsmodus am Kopfhörer und wähle ihn auf dem neuen Gerät über Bluetooth aus.",
                                 "One slot is free. Start pairing on your headphones, then select them in Bluetooth on the new device."))
-                            Text(tr("CorePilot wartet auf die Bestätigung des Kopfhörers.", "Waiting for confirmation from the headphones."), color = dim)
+                            Text(tr("OwlSwitch wartet auf die Bestätigung des Kopfhörers.", "Waiting for confirmation from the headphones."), color = dim)
                         }
                     }
                 }

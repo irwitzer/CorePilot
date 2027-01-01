@@ -166,7 +166,7 @@ internal fun DisconnectedHome(
                     }
                     Text(
                         when {
-                            failed == device.macAddress -> tr("Erneut versuchen", "Try again")
+                            failed == device.macAddress && device.macAddress.uppercase() in audio -> tr("Basisansicht", "Basic view")
                             device.macAddress.uppercase() in audio -> tr("Steuern", "Controls")
                             else -> tr("Verbinden", "Connect")
                         },
@@ -192,7 +192,7 @@ internal fun DisconnectedHome(
             if (saved.isEmpty()) {
                 Text(
                     tr(
-                        "Schon per Bluetooth gekoppelt? Erlaube CorePilot den Zugriff und wähle dein Modell aus.",
+                        "Schon per Bluetooth gekoppelt? Erlaube OwlSwitch den Zugriff und wähle dein Modell aus.",
                         "Already paired? Allow Bluetooth access and choose your model.",
                     ),
                     Modifier.padding(horizontal = 15.dp),

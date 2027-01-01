@@ -122,7 +122,12 @@ internal fun PilotRoot(
     val requestAudio = rememberAudioConnect(links, busy = { manual = it }) { address ->
         selected?.takeIf { it.macAddress.equals(address, true) }?.let(::choose)
     }
+    var fallback by rememberSaveable { mutableStateOf<String?>(null) }
     fun select(device: PairedDevice) {
+        if (!device.isDemo && failedAddress == device.macAddress && device.macAddress.uppercase() in links.orEmpty()) {
+            fallback = device.macAddress
+            return
+        }
         if (device.isDemo || device.macAddress.uppercase() in links.orEmpty()) choose(device)
         else {
             selected = device
@@ -152,7 +157,25 @@ internal fun PilotRoot(
     BackHandler(enabled = detail != null || tab != PilotTab.Home) {
         if (detail != null) detail = null else tab = PilotTab.Home
     }
+    // Keep the registered model intact. Only the view falls back to Android audio.
+    LaunchedEffect(failedAddress) {
+        fallback = failedAddress?.takeIf { it == attempted && tab == PilotTab.Home }
+    }
     PilotColors(dark, violet) {
+        paired.orEmpty().firstOrNull { !it.isDemo && it.macAddress == fallback }?.let { device ->
+            val address = device.macAddress
+            val model = com.oppzippy.openscq30.lib.bindings.translateDeviceModel(device.model)
+            val alias = com.oppzippy.openscq30.ui.deviceselection.androidName(address) ?: model
+            com.oppzippy.openscq30.ui.deviceselection.BasicDetails(
+                entry = com.oppzippy.openscq30.ui.deviceselection.AudioEntry(address, model, alias, device.model),
+                live = address.uppercase() in links.orEmpty(),
+                close = { fallback = null },
+                retry = {
+                    fallback = null
+                    if (address.uppercase() in links.orEmpty()) choose(device) else select(device)
+                },
+            )
+        }
         CompositionLocalProvider(LocalContentColor provides ink) {
             Column(Modifier.fillMaxSize().background(base)) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {

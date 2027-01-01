@@ -1,33 +1,33 @@
 # Bluetooth-Tests und Sniffing
 
-## CorePilot 2.18.0
+## OwlSwitch 2.18.0
 
 Die Debug-Ereignisse `AUDIO_REQUEST`, `AUDIO_SETTINGS`, `AUDIO_READY` und `AUDIO_TIMEOUT` messen ab der manuellen Gerätewahl. Zeit in den Systemeinstellungen zählt mit. Der anschließende Steuerungsaufbau verwendet eine eigene Messung von `REQUEST` bis `CONNECTED`. Beide Messungen enthalten weder Gerätenamen noch Adressen.
 
-- Auf einem Galaxy Tab unter Android 14 die CorePilot-Kachel über die App hinzufügen. Ohne aktive Steuerung erschienen vier gespeicherte Geräte. Beim Antippen der getrennten Motion Boom öffnete Android die Bluetooth-Einstellungen. Derselbe Weg funktionierte auf der Startseite.
+- Auf einem Galaxy Tab unter Android 14 die OwlSwitch-Kachel über die App hinzufügen. Ohne aktive Steuerung erschienen vier gespeicherte Geräte. Beim Antippen der getrennten Motion Boom öffnete Android die Bluetooth-Einstellungen. Derselbe Weg funktionierte auf der Startseite.
 - Im Android-17-Emulator im Sport-X20-Demo-Modus die Kachel öffnen, Tablet auswählen und die geschützte Verbindung prüfen. Beim Sortieren auf der Startseite müssen Vorschau und Nachbarn mitwandern. Über dem Stift muss das Ziel hervorgehoben werden und nach dem Loslassen der Namensdialog aufgehen.
 - Bei aktivem Multipoint bis zu drei freie, sichtbare Quellen anbieten. Nach einem Wechsel prüfen, dass die beiden anderen Tasten ihre Position behalten. Die Geräuschsteuerung und den Dienststatus unabhängig testen. Nach dem Trennen dürfen keine veralteten Schnellaktionen bleiben.
 - Noch am echten Gerät prüfen, ob Android 17 bei gültiger Companion-Zuordnung eine A2DP- oder LE-Audio-Verbindung herstellt. Ohne Zuordnung, nach verweigerter Berechtigung und bei ausgeschaltetem Bluetooth auch die Systemdialoge prüfen. Eine Telefonieverbindung allein genügt für den Medientest nicht.
 
-## CorePilot 2.17.0
+## OwlSwitch 2.17.0
 
 - In einer getrennten Testinstallation den Sport X20 über **Speichern und prüfen** in den Basismodus aufnehmen. Am Galaxy Tab S6 Lite mit aktiver Telefonieverbindung ohne A2DP lieferte SDP sieben Kennungen. Fünf davon waren bekannt (SPP, HSP, A2DP Sink, AVRCP, HFP). Die Mediensteuerung blieb gesperrt. Abbrechen während einer erneuten Abfrage wurde geprüft.
 - Bei den gekoppelten, getrennten Philips TAT1209 zeigte Android vier gespeicherte Dienste. Die Anzeige muss diese als Cache kennzeichnen, das generische In-Ear-Bild verwenden und auf die Verbindung warten.
 - Mit einem LE-Audiogerät separat testen. Gerätewerte mit einer unabhängigen Anzeige vergleichen. Deskriptoren und private Merkmale müssen unverändert bleiben. Verbindung während der Abfrage lösen, den Dialog schließen und erneut öffnen. Keine Livewerte aus der vorherigen Sitzung übernehmen. Dieser Hardwaretest steht noch aus.
 - [Prüfkatalog und Treiberentwicklung](adding-devices.md) erklären die Grenzen und den Testaufbau.
 
-## CorePilot 2.15.0
+## OwlSwitch 2.15.0
 
 - [Select 4 Go](select-4-go.md) mit der originalen Kurve und [Motion Boom](motion-boom.md) mit zwei Quellen prüfen. Nach Ausgabewechsel auf dem Tablet beide Richtungen prüfen. Der PC-Helfer darf ohne passende Ausgabe oder bei mehreren aktiven Playern keinen Player starten.
 - 247 Rust-Tests, 27 JVM-Tests, 29 Instrumentierungstests und 39 synthetische Wireshark-Pakete bestanden. Android 17 im Emulator, Android 14 auf dem Galaxy Tablet und Android 12 auf dem Moto G Pro.
 - Je vier Kaltstarts mit `am start -W -S` im Debug-Build, TotalTime in ms. Samsung SM-P619 2408, 1997, 1928, 1895. Moto G Pro 2583, 2514, 2528, 2548. Vorversion 2.13.1 auf dem Moto 3317, 2528, 2548, 2541. Median 1962,5 ms auf dem Tablet und 2538 ms auf dem Moto gegenüber 2544,5 ms zuvor. Die kleine Stichprobe zeigt keine belastbare Beschleunigung. Die Zeit bis zur vollständigen Bluetooth-Synchronisation wurde damit nicht gemessen.
 
-## CorePilot 2.14.0
+## OwlSwitch 2.14.0
 
 - [Motion Boom A3118 mit Firmware 00.55](motion-boom.md) mit zwei verbundenen Audioquellen prüfen. Lokale Übernahme mit pausiertem Player wiederholen. Bei anderer Medienausgabe muss die Übernahme gesperrt bleiben.
 - Timer, EQ, BassUp, Ansagen und Lautstärke nach dem Wechsel zurücklesen. Ausschalten abbrechen und Verbindung prüfen. Nur bei erreichbarer Einschalttaste wirklich ausschalten.
 
-## CorePilot 2.13.1
+## OwlSwitch 2.13.1
 
 - Zwei aktive Quellen ohne Pin prüfen. Die letzte Verbindung separat von der Wiedergabe betrachten. Ohne gesicherte Nutzung nachfragen. Beim Trennen des Steuergeräts können Rückmeldung und Folgebefehl ausbleiben.
 - Beim Ziehen auf die bereits aktive Quelle darf keine Trennung erfolgen. Kurz antippen trennt ausdrücklich. Pin nach bestätigter Trennung prüfen. Ausgeblendete Quellen zählen mit. Abbrechen im Löschdialog darf die Reihenfolge nicht ändern.
@@ -51,9 +51,9 @@ Unter welchen Bedingungen kann ein gekoppeltes Smartphone die Medienverbindung z
 | Weg | Erfolgskriterium |
 | --- | --- |
 | Android → Bluetooth → X20 | Das Android-Medienprofil A2DP zeigt den richtigen X20 und eine kurze Hörprobe kommt dort an. |
-| CorePilot → gespeicherter X20 | Die Steuerverbindung antwortet auf eine Zustandsabfrage. Das allein bestätigt kein Audio. |
-| CorePilot → Multipoint → Telefon | Der X20 meldet das Telefon als aktive Quelle. Zusätzlich A2DP und Hörprobe am Telefon prüfen. |
-| CorePilot ohne Steuerverbindung | Prüfen, ob Android eine öffentliche, vom Benutzer auslösbare Audioauswahl anbietet. Kein Erfolg allein aufgrund von Kopplung oder einer geöffneten Systemseite. |
+| OwlSwitch → gespeicherter X20 | Die Steuerverbindung antwortet auf eine Zustandsabfrage. Das allein bestätigt kein Audio. |
+| OwlSwitch → Multipoint → Telefon | Der X20 meldet das Telefon als aktive Quelle. Zusätzlich A2DP und Hörprobe am Telefon prüfen. |
+| OwlSwitch ohne Steuerverbindung | Prüfen, ob Android eine öffentliche, vom Benutzer auslösbare Audioauswahl anbietet. Kein Erfolg allein aufgrund von Kopplung oder einer geöffneten Systemseite. |
 
 Ein Gerät kann A2DP melden, während Musik pausiert oder eine andere Quelle spielt. Ein fehlender Berechtigungsdialog, eine leere Liste während des Verbindungsaufbaus oder ein unlesbares Profil gelten nicht als Messung.
 
@@ -62,7 +62,7 @@ Ein Gerät kann A2DP melden, während Musik pausiert oder eine andere Quelle spi
 - Das Telefon war zeitweise über Android erst nach Abschalten von Bluetooth am Tablet wieder verbindbar. Ob ein zweiter Platz belegt war, blieb offen. Zwei gleichartige Kopfhörer hatten unterschiedliche lokale Namen.
 - Möglich waren sowohl eine bedienbare App mit nur dem Tablet als sichtbarer Quelle als auch Android-Audio ohne aktive App-Steuerung. Beim Wiederöffnen blieb früher die Anzeige „Keine Verbindung“.
 - Wechsel zwischen Tablet und PC gelangen teilweise sofort. Bei ausgeschaltetem Ziel scheiterte auch die Rückkehr zum vorherigen Gerät. Ein erneuter Versuch startete danach mit nur einer Quelle.
-- Der Kopfhörerton blieb bei deaktiviertem App-Ton hörbar. Ein gesonderter Firmwareton ist plausibel. Gegenprobe ohne CorePilot steht aus.
+- Der Kopfhörerton blieb bei deaktiviertem App-Ton hörbar. Ein gesonderter Firmwareton ist plausibel. Gegenprobe ohne OwlSwitch steht aus.
 - Der verfügbare Protokollausschnitt enthält eine Aktualisierung der Quellenliste und eine Profilaktivierung ohne ausgewählte Werte. Er belegt keinen vollständigen Wechsel. Grafikpuffer- und Pfadwarnungen getrennt mit einer Bildzeitmessung prüfen.
 
 ## Nächster Gerätetest
@@ -78,7 +78,7 @@ Vor jedem Lauf notieren, welcher physische X20 benutzt wird. Für Berichte neutr
 
 ## Messung und Datenschutz
 
-Unter **Mehr → App-Einstellungen → Diagnose** direkt nach dem Versuch das gefilterte Protokoll kopieren. Pro Lauf Startzeit, Ziel, wahrgenommenen Ton, tatsächliche Audioausgabe und Ergebnis notieren. CorePilotBT vergibt getrennte IDs für die Sitzung und jeden Wechsel. Für die Wechseldauer nur Zeitdifferenzen derselben Wechsel-ID auswerten. PEERS_UPDATED gehört zur Sitzung. Bei fehlender oder fragmentarischer Quellenliste darf kein Folgebefehl eine Verbindung verdrängen.
+Unter **Mehr → App-Einstellungen → Diagnose** direkt nach dem Versuch das gefilterte Protokoll kopieren. Pro Lauf Startzeit, Ziel, wahrgenommenen Ton, tatsächliche Audioausgabe und Ergebnis notieren. OwlSwitchBT vergibt getrennte IDs für die Sitzung und jeden Wechsel. Für die Wechseldauer nur Zeitdifferenzen derselben Wechsel-ID auswerten. PEERS_UPDATED gehört zur Sitzung. Bei fehlender oder fragmentarischer Quellenliste darf kein Folgebefehl eine Verbindung verdrängen.
 
 Erwartete Abfolge bei belegtem Platz: RELEASING → SLOT_FREE → CONNECTING_PEER → SWITCH_CONFIRMED. Beim Fehlschlag je nach Zustand RESTORING und gegebenenfalls RESTORED. SETTINGS_SENT ist keine Verbindungsbestätigung. Vor einer Änderung der Wartezeiten prüfen, ob eine verspätete Antwort eintrifft, ein anderer Platz belegt wurde oder die Steuerverbindung abbrach.
 

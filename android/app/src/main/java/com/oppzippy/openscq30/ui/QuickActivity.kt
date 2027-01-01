@@ -35,7 +35,7 @@ class CorePilotTile : TileService() {
     override fun onStartListening() {
         super.onStartListening()
         qsTile?.apply {
-            label = "CorePilot"
+            label = "OwlSwitch"
             state = if (DeviceService.current.value != null) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             updateTile()
         }
@@ -112,7 +112,7 @@ class QuickActivity : ComponentActivity() {
         }
         Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.extraLarge) {
             Column(Modifier.widthIn(max = 410.dp).fillMaxWidth().padding(20.dp)) {
-                Text("CorePilot", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text("OwlSwitch", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Text(if (current != null) "Multipoint" else tr("Gerät auswählen", "Choose device"),
                     style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
@@ -179,7 +179,7 @@ class QuickActivity : ComponentActivity() {
             finish()
         }
         if (devices == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (devices?.isEmpty() == true) Text(tr("Erst ein Gerät in CorePilot hinzufügen.", "First add a device in CorePilot."))
+        if (devices?.isEmpty() == true) Text(tr("Erst ein Gerät in OwlSwitch hinzufügen.", "First add a device in OwlSwitch."))
         devices.orEmpty().forEach { (address, label) ->
             val alias = com.oppzippy.openscq30.ui.deviceselection.androidName(address)
             Choice(prefs.getString("name-$address", null) ?: alias ?: label,

@@ -372,7 +372,7 @@ function options() {
             row('intro', 'bt', 'Ersteinrichtung testen') +
                 row('sim', 'devices', 'Verbindung simulieren') +
                 row('log', 'list', 'Ereignisprotokoll', logs.length + ' Einträge') +
-                row('about', 'info', 'Über CorePilot') +
+                row('about', 'info', 'Über OwlSwitch') +
                 row('reset', 'reset', 'Demo zurücksetzen')
         )
     );
@@ -1004,7 +1004,7 @@ const actions = {
     },
     intro: () =>
         panel(
-            'Willkommen bei CorePilot',
+            'Willkommen bei OwlSwitch',
             `<div class="art">${visual(devices[0])}</div>` +
                 card(
                     copy(
@@ -1267,7 +1267,7 @@ const actions = {
     },
     about: () =>
         panel(
-            'CorePilot',
+            'OwlSwitch',
             card(
                 copy(
                     'Interaktiver Entwurf',

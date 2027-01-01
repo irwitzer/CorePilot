@@ -219,7 +219,7 @@ private fun BluetoothSocket.closeQuietly() {
     try {
         close()
     } catch (_: IOException) {
-        Log.w("CorePilotSocket", "Socket close failed")
+        Log.w("OwlSwitchSocket", "Socket close failed")
     }
 }
 

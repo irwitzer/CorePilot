@@ -5,7 +5,7 @@ import sys
 
 root = Path(__file__).resolve().parents[2]
 repo = root / "Repo"
-print("CorePilot | Projektcheck")
+print("OwlSwitch | Projektcheck")
 if sys.version_info < (3, 10):
     sys.exit("Python ab 3.10 erforderlich")
 for name in ("Backup", "CodexWork", "Local/ShadowAssets", "Release", "Repo", "TestApp"):

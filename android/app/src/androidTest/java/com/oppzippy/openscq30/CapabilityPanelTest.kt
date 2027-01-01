@@ -24,6 +24,17 @@ class CapabilityPanelTest {
 
     @After fun cleanup() = cache.clear()
 
+    @Test fun failedControlsKeepTheBasicViewAndRetryAction() {
+        var retries = 0
+        compose.setContent {
+            BasicDetails(AudioEntry(address, "Select 4 Go", "Select 4 Go", "SoundcoreA31B1"),
+                live = true, close = {}, retry = { retries++ })
+        }
+        compose.onNodeWithText(tr("Audio verbunden", "Audio connected")).assertExists()
+        compose.onNodeWithText(tr("Steuerung erneut versuchen", "Retry controls")).performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+    }
+
     @Test fun offlineThenOnlineStartsExactlyOnceAndCachesOnlyServices() {
         val live = mutableStateOf(false)
         val count = AtomicInteger()

@@ -39,9 +39,9 @@ internal fun QuickSettings(background: Boolean, permanent: Boolean, update: (Boo
     Block {
         Text(tr("Schnellzugriff", "Quick access"), fontWeight = FontWeight.Bold)
         if (Build.VERSION.SDK_INT >= 33) {
-            ActionRow("plus", tr("CorePilot-Kachel hinzufügen", "Add CorePilot tile")) {
+            ActionRow("plus", tr("OwlSwitch-Kachel hinzufügen", "Add OwlSwitch tile")) {
                 context.getSystemService(StatusBarManager::class.java).requestAddTileService(
-                    ComponentName(context, CorePilotTile::class.java), "CorePilot",
+                    ComponentName(context, CorePilotTile::class.java), "OwlSwitch",
                     Icon.createWithResource(context, R.drawable.pilot_owl_small), context.mainExecutor,
                 ) { result ->
                     val text = when (result) {
@@ -53,8 +53,8 @@ internal fun QuickSettings(background: Boolean, permanent: Boolean, update: (Boo
                 }
             }
         }
-        Text(tr("Über „Bearbeiten“ in den Android-Schnelleinstellungen kannst du CorePilot jederzeit platzieren.",
-            "Use Edit in Android Quick Settings to place CorePilot at any time."), color = dim)
+        Text(tr("Über „Bearbeiten“ in den Android-Schnelleinstellungen kannst du OwlSwitch jederzeit platzieren.",
+            "Use Edit in Android Quick Settings to place OwlSwitch at any time."), color = dim)
     }
     Block {
         Text(tr("Benachrichtigungen", "Notifications"), fontWeight = FontWeight.Bold)

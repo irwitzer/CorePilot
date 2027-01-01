@@ -1,4 +1,4 @@
-## Building CorePilot on Android
+## Building OwlSwitch on Android
 
 The development build uses the upstream namespace. See [app/build.gradle.kts](../android/app/build.gradle.kts) for the SDK, NDK, version and package settings for this checkout. See the [standalone test commands](adding-devices.md#checks-for-a-standalone-checkout) for the debug variants used during development.
 

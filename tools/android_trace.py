@@ -1,4 +1,4 @@
-"""Export only CorePilot's typed debug events from one explicitly selected device."""
+"""Export only OwlSwitch's typed debug events from one explicitly selected device."""
 
 import argparse
 import csv
@@ -33,7 +33,7 @@ def capture(serial, port, output):
         raise SystemExit("Start the debug app first.")
     # Read a snapshot, not a continuous background recording. Never clear the system log.
     result = subprocess.run(
-        [*adb, "logcat", "-d", "--pid", pid, "-v", "raw", "CorePilotBT:D", "*:S"],
+        [*adb, "logcat", "-d", "--pid", pid, "-v", "raw", "OwlSwitchBT:D", "*:S"],
         check=True, stdout=subprocess.PIPE, encoding="utf-8", errors="replace", timeout=30,
     )
     rows = list(events(result.stdout.splitlines()))

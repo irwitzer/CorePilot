@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### OwlSwitch 2.19.0
+
+- Rename the app, Quick Settings tile, notifications, prototype and backup files. Preserve existing settings, Android identities and archive imports.
+- Handle the Android tile preferences action in the main activity.
+- Keep Android device details and service checks accessible after model setup. Offer basic controls and a retry when a model connection fails.
+
 ### CorePilot 2.18.0
 
 - Add a Quick Settings tile for Multipoint and saved devices. Share permission, pairing and audio connection handling between the tile and the app.

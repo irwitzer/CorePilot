@@ -1,4 +1,4 @@
-# Adding audio devices to CorePilot
+# Adding audio devices to OwlSwitch
 
 ## Start with the basic check
 
@@ -26,7 +26,7 @@ The check has a 70 second deadline. It refreshes classic services through [Andro
 
 ## Generic Android artwork
 
-The three fallback illustrations were generated for CorePilot 2.17 with OpenAI image generation and converted to transparent WebP. They represent device categories. No brand or model identification is implied. Keep product-specific artwork separate and document its origin when adding a model.
+The three fallback illustrations were generated for OwlSwitch 2.17 with OpenAI image generation and converted to transparent WebP. They represent device categories. No brand or model identification is implied. Keep product-specific artwork separate and document its origin when adding a model.
 
 | Resource | Bytes | SHA-256 |
 | --- | ---: | --- |

@@ -35,7 +35,7 @@ def shortcut():
     subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", """
         $ErrorActionPreference = 'Stop'
         $link = (New-Object -ComObject WScript.Shell).CreateShortcut(
-            (Join-Path (Get-Location) 'CorePilot Test.lnk'))
+            (Join-Path (Get-Location) 'OwlSwitch Test.lnk'))
         $link.TargetPath = $env:ComSpec
         $link.Arguments = '/d /c "python.exe -I -B TestApp\\launcher.py & pause"'
         $link.WorkingDirectory = (Get-Location).Path

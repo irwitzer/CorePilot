@@ -46,7 +46,7 @@ function Invoke-Poll([string]$Ack='0',[string]$Ok='false',[string]$Playing='fals
 }
 $mgr=Read-Operation $t ($t::RequestAsync())
 $deadline=[DateTime]::UtcNow.AddMinutes($Minutes)
-"CorePilot | $target | $Minutes min | Ctrl+C to stop"
+"OwlSwitch | $target | $Minutes min | Ctrl+C to stop"
 $lastStatus=''
 while([DateTime]::UtcNow -lt $deadline) {
     Start-Sleep -Milliseconds 950
@@ -54,7 +54,7 @@ while([DateTime]::UtcNow -lt $deadline) {
     if(!(Test-SpeakerRoute)){$status="Bitte $target als Windows-Ausgabe auswaehlen."}
     else {
         $player=Get-ReadyPlayer
-        $status=if(!$player){'Genau einen Windows-Player starten und pausieren.'}else{'Player bereit. In CorePilot die Box oeffnen.'}
+        $status=if(!$player){'Genau einen Windows-Player starten und pausieren.'}else{'Player bereit. In OwlSwitch die Box oeffnen.'}
     }
     if($status -ne $lastStatus){$status; $lastStatus=$status}
     if(!$player){continue}

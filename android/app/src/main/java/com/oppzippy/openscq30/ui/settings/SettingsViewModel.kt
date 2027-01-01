@@ -76,7 +76,7 @@ class SettingsViewModel @Inject constructor(
                     if (!raw) {
                         val trace = com.oppzippy.openscq30.features.soundcoredevice.ConnectionTrace.snapshot()
                         if (trace.isNotBlank()) return@withContext trace
-                        args.addAll(listOf("CorePilotBT:I", "*:S"))
+                        args.addAll(listOf("OwlSwitchBT:I", "*:S"))
                     }
                     val process = ProcessBuilder(args).start()
                     val data = process.inputStream.bufferedReader().use { it.readText() }
@@ -85,7 +85,7 @@ class SettingsViewModel @Inject constructor(
                 }
                 check(logs.isNotBlank())
                 val clipboard = checkNotNull(context.getSystemService<ClipboardManager>())
-                clipboard.setPrimaryClip(ClipData.newPlainText("CorePilot", logs))
+                clipboard.setPrimaryClip(ClipData.newPlainText("OwlSwitch", logs))
                 toastHandler.add(context.getString(R.string.pilot_copied), Toast.LENGTH_SHORT)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled

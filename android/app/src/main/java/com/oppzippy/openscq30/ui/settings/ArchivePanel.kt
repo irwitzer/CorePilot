@@ -48,7 +48,7 @@ internal fun ArchivePanel(archive: SettingsArchive) {
             note = tr("Sicherung gespeichert", "Backup saved")
         }
     }
-    fun save() = create.launch("CorePilot-${java.time.LocalDate.now()}.corepilot")
+    fun save() = create.launch("OwlSwitch-${java.time.LocalDate.now()}.owlswitch")
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runTask { pending = archive.preview(uri) }
     }
@@ -66,7 +66,7 @@ internal fun ArchivePanel(archive: SettingsArchive) {
         Text(tr("Geräte, Namen, Reihenfolge, Profile und App-Einstellungen. Die Datei enthält Geräteadressen und ist unverschlüsselt. Wähle einen privaten Ordner.",
             "Devices, names, order, profiles and app preferences. The file contains device addresses and is unencrypted. Choose a private folder."), color = dim, fontSize = 13.sp)
         if (!busy) {
-            ActionRow("save", tr("Sicherung erstellen", "Create backup"), ".corepilot") { save() }
+            ActionRow("save", tr("Sicherung erstellen", "Create backup"), ".owlswitch") { save() }
             ActionRow("reset", tr("Sicherung einspielen", "Restore backup")) { load.launch(arrayOf("*/*")) }
             PilotToggle(tr("Wöchentlich sichern", "Weekly backup"), folder != null) {
                 if (it) tree.launch(null) else runTask { archive.configure(null); folder = null; last = 0L }
@@ -90,8 +90,8 @@ internal fun ArchivePanel(archive: SettingsArchive) {
         AlertDialog(
             onDismissRequest = { pending = null },
             title = { Text(tr("Sicherung einspielen?", "Restore backup?")) },
-            text = { Text(tr("$devices Geräte und $count Profile. Ersetzt deine lokalen Geräte, Profile und Einstellungen. Bluetooth-Kopplungen und Ordnerfreigaben werden nicht übertragen. CorePilot anschließend neu öffnen.",
-                "$devices devices and $count profiles. Replaces local devices, profiles and preferences. Bluetooth bonds and folder grants are not transferred. Reopen CorePilot afterwards.")) },
+            text = { Text(tr("$devices Geräte und $count Profile. Ersetzt deine lokalen Geräte, Profile und Einstellungen. Bluetooth-Kopplungen und Ordnerfreigaben werden nicht übertragen. OwlSwitch anschließend neu öffnen.",
+                "$devices devices and $count profiles. Replaces local devices, profiles and preferences. Bluetooth bonds and folder grants are not transferred. Reopen OwlSwitch afterwards.")) },
             confirmButton = { TextButton(onClick = {
                 pending = null
                 runTask {
@@ -108,8 +108,8 @@ internal fun ArchivePanel(archive: SettingsArchive) {
         onDismissRequest = { reset = false },
         title = { Text(tr("Alle App-Daten löschen?", "Erase all app data?")) },
         text = { Column {
-            Text(tr("Entfernt alle Geräte, Profile, Einstellungen und Freigaben aus CorePilot. Externe Sicherungen und Bluetooth-Kopplungen bleiben erhalten. Die App wird beendet.",
-                "Removes all devices, profiles, settings and grants from CorePilot. External backups and Bluetooth bonds remain. The app will close."))
+            Text(tr("Entfernt alle Geräte, Profile, Einstellungen und Freigaben aus OwlSwitch. Externe Sicherungen und Bluetooth-Kopplungen bleiben erhalten. Die App wird beendet.",
+                "Removes all devices, profiles, settings and grants from OwlSwitch. External backups and Bluetooth bonds remain. The app will close."))
             TextButton(onClick = { reset = false; save() }) { Text(tr("Zuerst sichern", "Back up first")) }
         } },
         confirmButton = { TextButton(onClick = {

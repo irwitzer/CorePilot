@@ -23,7 +23,14 @@ import com.oppzippy.openscq30.ui.*
 import kotlinx.coroutines.*
 
 @Composable
-internal fun BasicDetails(entry: AudioEntry, live: Boolean, close: () -> Unit, upgrade: (() -> Unit)? = null, remove: () -> Unit) {
+internal fun BasicDetails(
+    entry: AudioEntry,
+    live: Boolean,
+    close: () -> Unit,
+    upgrade: (() -> Unit)? = null,
+    retry: (() -> Unit)? = null,
+    remove: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val prefs = pilotPreferences()
     val audio = remember { context.getSystemService(AudioManager::class.java)!! }
@@ -48,11 +55,18 @@ internal fun BasicDetails(entry: AudioEntry, live: Boolean, close: () -> Unit, u
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(onClick = close, modifier = Modifier.align(Alignment.Start)) { Text(tr("‹ Geräte", "‹ Devices")) }
+                TextButton(onClick = close, modifier = Modifier.align(Alignment.Start)) { Text(tr("‹ Zurück", "‹ Back")) }
                 Image(painterResource(entry.artwork()), null, Modifier.fillMaxWidth().height(126.dp))
                 Text(name ?: entry.alias, style = MaterialTheme.typography.headlineSmall)
                 Text(if (live) tr("Audio verbunden", "Audio connected") else tr("Nicht verbunden", "Disconnected"))
                 Text(tr("Basismodus · Android verwaltet die Kopplung.", "Basic mode · Android manages pairing."))
+                if (retry != null) {
+                    Text(if (live) tr(
+                        "Die Modellsteuerung antwortet nicht. Falls eine andere App oder ein zweites Gerät die Steuerung nutzt, beende sie dort. Bluetooth kann verbunden bleiben.",
+                        "Model controls are unavailable. If another app or device is controlling this product, close its controls. Bluetooth can stay connected.",
+                    ) else tr("Die Steuerung ist nicht erreichbar.", "Controls unavailable."))
+                    Button(onClick = retry) { Text(tr("Steuerung erneut versuchen", "Retry controls")) }
+                }
                 if (upgrade != null) {
                     Button(onClick = upgrade) { Text(tr("Modellsteuerung einrichten", "Enable model controls")) }
                 }
@@ -85,7 +99,7 @@ internal fun BasicDetails(entry: AudioEntry, live: Boolean, close: () -> Unit, u
                 TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) {
                     Text(tr("Bluetooth-Einstellungen", "Bluetooth settings"))
                 }
-                TextButton(onClick = { deleting = true }) { Text(tr("Aus CorePilot entfernen", "Remove from CorePilot")) }
+                if (remove != null) TextButton(onClick = { deleting = true }) { Text(tr("Aus OwlSwitch entfernen", "Remove from OwlSwitch")) }
             }
         }
     }
@@ -103,8 +117,8 @@ internal fun BasicDetails(entry: AudioEntry, live: Boolean, close: () -> Unit, u
         } }, confirmButton = { TextButton(enabled = input.isNotBlank(), onClick = { save(input.trim()) }) { Text(tr("Speichern", "Save")) } },
             dismissButton = { TextButton(onClick = { editing = false }) { Text(tr("Abbrechen", "Cancel")) } })
     }
-    if (deleting) AlertDialog(onDismissRequest = { deleting = false }, title = { Text(name ?: entry.alias) },
-        text = { Text(tr("Aus CorePilot entfernen? Die Kopplung bleibt erhalten.", "Remove from CorePilot? Android pairing is preserved.")) },
+    if (deleting && remove != null) AlertDialog(onDismissRequest = { deleting = false }, title = { Text(name ?: entry.alias) },
+        text = { Text(tr("Aus OwlSwitch entfernen? Die Kopplung bleibt erhalten.", "Remove from OwlSwitch? Android pairing is preserved.")) },
         confirmButton = { TextButton(onClick = {
             AudioCache(context, address).clear()
             prefs.edit().remove("name-$address").apply()

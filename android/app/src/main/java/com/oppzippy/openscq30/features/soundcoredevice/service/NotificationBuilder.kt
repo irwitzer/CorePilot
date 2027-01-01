@@ -49,7 +49,7 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
         .setContentIntent(PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java), flags))
 
     fun minimal(): Notification = base(DeviceService.NOTIFICATION_CHANNEL_ID,
-        tr("CorePilot läuft im Hintergrund", "CorePilot is running in the background")).build()
+        tr("OwlSwitch läuft im Hintergrund", "OwlSwitch is running in the background")).build()
 
     fun clear() {
         system.cancel(PEER_ID)

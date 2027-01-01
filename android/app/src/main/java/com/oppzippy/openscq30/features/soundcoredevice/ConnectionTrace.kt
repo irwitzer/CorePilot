@@ -49,7 +49,7 @@ internal class ConnectionTrace {
                 if (history.size == 320) history.removeFirst()
                 history.addLast(line)
             }
-            Log.i("CorePilotBT", line)
+            Log.i("OwlSwitchBT", line)
         }
     }
 
