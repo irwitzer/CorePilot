@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### OwlSwitch 3.4.19
+
+- Start the Sport X20 finder once per tap. OwlSwitch no longer cuts off the tone every second. Stop remains available during startup. The app checks whether the earbuds report silence and warns when it cannot confirm the stop.
+
 ### OwlSwitch 3.4.6
 
 - Show separate controls for Bluetooth and device control in the dashboard. Keep released controls out of foreground and background auto-connect for the current process.

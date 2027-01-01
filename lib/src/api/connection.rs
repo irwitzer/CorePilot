@@ -103,6 +103,11 @@ pub mod test_stub {
     }
 
     impl StubRfcommConnection {
+        pub fn disconnect(&self) {
+            self.connection_status
+                .send_replace(ConnectionStatus::Disconnected);
+        }
+
         pub fn new() -> (Self, mpsc::Sender<Vec<u8>>, mpsc::Receiver<Vec<u8>>) {
             let (inbound_sender, inbound_receiver) = mpsc::channel(100);
             let (outbound_sender, outbound_receiver) = mpsc::channel(100);

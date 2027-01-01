@@ -28,6 +28,7 @@ import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.wrapper.Setting
 import com.oppzippy.openscq30.ui.AudioCodec
 import com.oppzippy.openscq30.ui.Block
+import com.oppzippy.openscq30.ui.FinderRequest
 import com.oppzippy.openscq30.ui.LAB_LEARN
 import com.oppzippy.openscq30.ui.LocalProfiles
 import com.oppzippy.openscq30.ui.experiment
@@ -43,15 +44,16 @@ internal fun ConnectedInspection(current: DeviceConnectionManager, model: String
     val address = current.address
     val media = address.uppercase() in LocalProfiles.current.media.orEmpty()
     key(current.sessionId) {
-        DeviceTools(model, address, media) { right ->
-            DeviceService.current.value === current && current.device.locateEarbud(right)
+        DeviceTools(model, address, media) { request ->
+            if (DeviceService.current.value !== current) return@DeviceTools false
+            current.findEarbud(request)
         }
     }
 }
 
 // Codec controls need a media link. The finder uses the model's control session.
 @Composable
-internal fun DeviceTools(model: String, address: String, media: Boolean, locate: suspend (Boolean) -> Boolean) {
+internal fun DeviceTools(model: String, address: String, media: Boolean, locate: suspend (FinderRequest) -> Boolean?) {
     if (media) Block { AudioCodec(address) }
     if (model == "SoundcoreA3968") {
         key(address) {

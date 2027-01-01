@@ -821,21 +821,19 @@ where
             .await
     }
 
-    async fn locate_earbud(&self, right: bool) -> bool {
-        if self.device_model != DeviceModel::SoundcoreA3968 {
-            return false;
+    async fn locate_earbud(
+        &self,
+        right: bool,
+        stop: watch::Receiver<bool>,
+        active: watch::Sender<bool>,
+    ) -> Option<bool> {
+        if self.device_model != DeviceModel::SoundcoreA3968 || self.packet_io_controller.is_demo() {
+            return Some(false);
         }
         let Ok(guard) = self.locating.clone().try_lock_owned() else {
-            return false;
+            return Some(false);
         };
-        let io = self.packet_io_controller.clone();
-        // Keep the stop sequence alive even when the calling screen goes away.
-        tokio::spawn(async move {
-            let _guard = guard;
-            super::locator::pulse(&io, right).await
-        })
-        .await
-        .unwrap_or(false)
+        super::locator::run(self.packet_io_controller.clone(), guard, right, stop, active).await
     }
 
     async fn set_setting_values(

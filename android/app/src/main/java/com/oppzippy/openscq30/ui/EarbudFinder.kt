@@ -17,19 +17,44 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal class FinderRequest(val right: Boolean) {
+    val stop = CompletableDeferred<Unit>()
+    var active by mutableStateOf(false)
+    var stopping by mutableStateOf(false)
+        private set
+
+    fun finish() {
+        stopping = true
+        stop.complete(Unit)
+    }
+}
 
 @Composable
-internal fun EarbudFinder(name: String, locate: suspend (Boolean) -> Boolean) {
-    var side by remember { mutableStateOf<Boolean?>(null) }
-    var running by remember { mutableStateOf(false) }
+internal fun EarbudFinder(name: String, locate: suspend (FinderRequest) -> Boolean?) {
+    var search by remember { mutableStateOf<FinderRequest?>(null) }
     var result by remember { mutableStateOf<Boolean?>(null) }
+    var unconfirmed by remember { mutableStateOf(false) }
+    var resumed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val left = tr("Links", "Left")
     val right = tr("Rechts", "Right")
+    val warning = tr(
+        "Stopp nicht bestätigt. Hörer erst wieder einsetzen, wenn sie still sind.",
+        "Stop unconfirmed. Keep the earbuds out until silent.",
+    )
     LifecycleResumeEffect(name) {
-        onPauseOrDispose { side = null }
+        resumed = true
+        onPauseOrDispose {
+            resumed = false
+            search?.finish()
+        }
     }
     Block {
         Text(tr("Gerät finden", "Find device"), fontWeight = FontWeight.Bold)
@@ -43,36 +68,59 @@ internal fun EarbudFinder(name: String, locate: suspend (Boolean) -> Boolean) {
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (isRight in listOf(false, true)) {
-                OutlinedButton(onClick = {
-                    if (running) {
-                        side = null
-                        return@OutlinedButton
-                    }
-                    side = isRight
-                    running = true
-                    result = null
-                    scope.launch {
-                        try {
-                            while (side == isRight) {
-                                if (!locate(isRight)) {
-                                    result = false
-                                    break
-                                }
-                                if (side != null) delay(350)
-                            }
-                            if (result == null) result = true
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            result = false
-                        } finally {
-                            side = null
-                            running = false
+                val selected = search?.right == isRight
+                OutlinedButton(
+                    onClick = {
+                        val running = search
+                        if (running != null) {
+                            if (running.right == isRight) running.finish()
+                            return@OutlinedButton
                         }
-                    }
-                }, enabled = !running || side == isRight, modifier = Modifier.weight(1f)) {
+                        if (!resumed) return@OutlinedButton
+                        val request = FinderRequest(isRight)
+                        search = request
+                        result = null
+                        unconfirmed = false
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                            val cancellation = launch(start = CoroutineStart.UNDISPATCHED) {
+                                try {
+                                    kotlinx.coroutines.awaitCancellation()
+                                } finally {
+                                    request.finish()
+                                }
+                            }
+                            // Disposal signals stop synchronously. Keep the original device until the
+                            // bounded verification finishes so we can warn even after navigation.
+                            withContext(NonCancellable) {
+                                result = try {
+                                    locate(request)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    null
+                                } finally {
+                                    cancellation.cancel()
+                                    request.finish()
+                                    search = null
+                                }
+                                unconfirmed = result == null
+                                if (!resumed && unconfirmed) {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "$name · $warning",
+                                        android.widget.Toast.LENGTH_LONG,
+                                    ).show()
+                                }
+                            }
+                        }
+                    },
+                    enabled = resumed && (search == null || (selected && search?.stopping == false)),
+                    modifier = Modifier.weight(
+                        1f,
+                    ),
+                ) {
                     Text(
-                        if (side == isRight) {
+                        if (selected) {
                             tr("Stopp", "Stop")
                         } else if (isRight) {
                             right
@@ -84,16 +132,20 @@ internal fun EarbudFinder(name: String, locate: suspend (Boolean) -> Boolean) {
             }
         }
         when {
-            running && side == null -> Text(tr("Suchton endet …", "Stopping tone …"), color = mint)
+            search?.stopping == true -> Text(tr("Suchton endet …", "Stopping tone …"), color = mint)
 
-            running -> Text(tr("Suchton läuft …", "Playing tone …"), color = mint)
+            search?.active == true -> Text(tr("Suchton läuft …", "Playing tone …"), color = mint)
+
+            search != null -> Text(tr("Suchton wird gestartet …", "Starting tone …"), color = mint)
+
+            unconfirmed -> Text(warning, color = MaterialTheme.colorScheme.error)
 
             result == true -> Text(tr("Suchton beendet", "Tone stopped"), color = mint)
 
             result == false -> Text(
                 tr(
-                    "Suchton oder Stopp nicht bestätigt. Hörer erst wieder einsetzen, wenn sie still sind.",
-                    "Tone or stop unconfirmed. Keep the earbuds out until silent.",
+                    "Start nicht bestätigt. Suchstatus prüfen.",
+                    "Start unconfirmed. Check the finder status.",
                 ),
                 color = MaterialTheme.colorScheme.error,
             )

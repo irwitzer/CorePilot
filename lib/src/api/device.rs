@@ -136,7 +136,13 @@ pub trait OpenSCQ30Device {
     async fn set_setting_values(&self, setting_values: Vec<(SettingId, Value)>) -> Result<()>;
 
     /// A transient action: never expose it as a setting, preset or restore operation.
-    async fn locate_earbud(&self, _right: bool) -> bool {
-        false
+    /// Some(true) confirms off, Some(false) refused to start, None means stop unverified.
+    async fn locate_earbud(
+        &self,
+        _right: bool,
+        _stop: watch::Receiver<bool>,
+        _active: watch::Sender<bool>,
+    ) -> Option<bool> {
+        Some(false)
     }
 }

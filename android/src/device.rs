@@ -160,8 +160,10 @@ impl OpenSCQ30Device {
         self.inner.setting(&setting_id.0).map(serializable::Setting)
     }
 
-    pub async fn locate_earbud(&self, right: bool) -> bool {
-        self.inner.locate_earbud(right).await
+    pub async fn locate_earbud(&self, right: bool, search: Arc<EarbudSearch>) -> Option<bool> {
+        self.inner
+            .locate_earbud(right, search.stop.subscribe(), search.active.clone())
+            .await
     }
 
     pub async fn set_setting_values(
@@ -201,4 +203,30 @@ pub trait NotificationCallback: Send + Sync {
 pub struct SettingEntry {
     id: serializable::SettingId,
     value: serializable::Setting,
+}
+
+/// One handle per tap. Stop is latched even if Android calls it before the async start is polled.
+#[derive(uniffi::Object)]
+pub struct EarbudSearch {
+    stop: tokio::sync::watch::Sender<bool>,
+    active: tokio::sync::watch::Sender<bool>,
+}
+
+#[uniffi::export(async_runtime = "tokio")]
+impl EarbudSearch {
+    #[uniffi::constructor]
+    pub fn new() -> Self {
+        Self {
+            stop: tokio::sync::watch::channel(false).0,
+            active: tokio::sync::watch::channel(false).0,
+        }
+    }
+
+    pub fn stop(&self) {
+        self.stop.send_replace(true);
+    }
+
+    pub async fn await_activation(&self) {
+        let _ = self.active.subscribe().wait_for(|active| *active).await;
+    }
 }
