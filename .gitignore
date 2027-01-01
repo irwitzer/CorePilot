@@ -18,3 +18,12 @@ __pycache__/
 .env
 desktop.ini
 Thumbs.db
+
+# Private settings, local signing material and raw Bluetooth captures
+*.corepilot
+*.jks
+*.keystore
+*.pcap
+*.pcapng
+btsnoop_hci.log*
+bugreport-*.zip

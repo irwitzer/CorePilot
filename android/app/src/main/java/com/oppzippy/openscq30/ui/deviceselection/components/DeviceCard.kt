@@ -1,7 +1,9 @@
 package com.oppzippy.openscq30.ui.deviceselection.components
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.ui.unit.sp
+import com.oppzippy.openscq30.ui.productImage
+import com.oppzippy.openscq30.ui.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +35,6 @@ import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.ui.paper
 import com.oppzippy.openscq30.ui.pilotPreferences
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
-import com.oppzippy.openscq30.ui.tint
 
 @Composable
 fun ConnectToDeviceCard(
@@ -42,6 +43,7 @@ fun ConnectToDeviceCard(
     model: String,
     macAddress: String,
     isDemo: Boolean,
+    connected: Boolean = false,
 ) {
     val alias = pilotPreferences().getString("name-$macAddress", null)
     DeviceCardContainer(
@@ -49,17 +51,20 @@ fun ConnectToDeviceCard(
         icon = { DeviceModelIcon(Modifier.size(50.dp), model) },
     ) {
         Text(alias ?: name, fontWeight = FontWeight.Bold)
+        val label = if (isDemo || androidx.compose.ui.platform.LocalInspectionMode.current) name else com.oppzippy.openscq30.lib.bindings.translateDeviceModel(model)
+        if (!isDemo && label != (alias ?: name)) Text(label, fontSize = 13.sp, color = com.oppzippy.openscq30.ui.dim)
         Spacer(Modifier.height(4.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-                if (alias != null) {
-                    name
-                } else if (isDemo) {
+                if (isDemo) {
                     "CorePilot"
                 } else {
                     "•• " + macAddress.takeLast(5)
                 },
+                fontSize = 11.sp,
+                color = com.oppzippy.openscq30.ui.dim,
             )
+            if (connected) Text(tr("● Verbunden", "● Connected"), color = com.oppzippy.openscq30.ui.mint, fontSize = 12.sp)
             if (isDemo) {
                 Text(text = stringResource(R.string.demo))
             }
@@ -93,8 +98,8 @@ fun AddDeviceCard(modifier: Modifier = Modifier, name: String, macAddress: Strin
     ) {
         Text(name)
         Spacer(Modifier.height(4.dp))
-        if (connected) Text("●  Verbunden", color = com.oppzippy.openscq30.ui.mint)
-        Text("•• " + macAddress.takeLast(5), color = com.oppzippy.openscq30.ui.dim)
+        if (connected) Text(tr("●  Verbunden", "●  Connected"), color = com.oppzippy.openscq30.ui.mint)
+        Text("•• " + macAddress.takeLast(5), fontSize = 11.sp, color = com.oppzippy.openscq30.ui.dim)
     }
 }
 
@@ -118,8 +123,7 @@ private fun DeviceCardContainer(
             Box(
                 Modifier
                     .width(80.dp)
-                    .fillMaxHeight()
-                    .background(tint),
+                    .fillMaxHeight(),
                 contentAlignment = Alignment.Center,
             ) {
                 icon(Modifier.size(50.dp))
@@ -133,64 +137,16 @@ private fun DeviceCardContainer(
 
 @Composable
 private fun DeviceModelIcon(modifier: Modifier, model: String) {
-    // TODO lint that checks DeviceModel rust enum and ensures all variants are listed here
-    // or even better, generate a kotlin sealed class from the rust enum
-    when (model) {
-        "SoundcoreA3968" -> Image(painterResource(R.drawable.sport_x20), null, modifier)
-        "SoundcoreA3004" -> HeadphonesIcon(modifier)
-        "SoundcoreA3027" -> HeadphonesIcon(modifier)
-        "SoundcoreA3028" -> HeadphonesIcon(modifier)
-        "SoundcoreA3029" -> HeadphonesIcon(modifier)
-        "SoundcoreA3030" -> HeadphonesIcon(modifier)
-        "SoundcoreA3031" -> HeadphonesIcon(modifier)
-        "SoundcoreA3033" -> HeadphonesIcon(modifier)
-        "SoundcoreA3035" -> HeadphonesIcon(modifier)
-        "SoundcoreA3040" -> HeadphonesIcon(modifier)
-        "SoundcoreA3116" -> SpeakerIcon(modifier)
-        "SoundcoreA3926" -> EarbudsIcon(modifier)
-        "SoundcoreA3930" -> EarbudsIcon(modifier)
-        "SoundcoreA3931" -> EarbudsIcon(modifier)
-        "SoundcoreA3933" -> EarbudsIcon(modifier)
-        "SoundcoreA3935" -> EarbudsIcon(modifier)
-        "SoundcoreA3936" -> EarbudsIcon(modifier)
-        "SoundcoreA3939" -> EarbudsIcon(modifier)
-        "SoundcoreA3945" -> EarbudsIcon(modifier)
-        "SoundcoreA3947" -> EarbudsIcon(modifier)
-        "SoundcoreA3948" -> EarbudsIcon(modifier)
-        "SoundcoreA3949" -> EarbudsIcon(modifier)
-        "SoundcoreA3951" -> EarbudsIcon(modifier)
-        "SoundcoreA3955" -> EarbudsIcon(modifier)
-        "SoundcoreA3959" -> EarbudsIcon(modifier)
-        "SoundcoreDevelopment" -> HeadphonesIcon(modifier)
-        else -> HeadphonesIcon(modifier)
+    val image = productImage(model)
+    if (image != null) {
+        Image(painterResource(image), null, Modifier.width(78.dp).height(54.dp))
+    } else {
+        Icon(
+            modifier = modifier,
+            painter = painterResource(R.drawable.headphones_24px),
+            contentDescription = stringResource(R.string.headphones),
+        )
     }
-}
-
-@Composable
-private fun HeadphonesIcon(modifier: Modifier) {
-    Icon(
-        modifier = modifier,
-        painter = painterResource(R.drawable.headphones_24px),
-        contentDescription = stringResource(R.string.headphones),
-    )
-}
-
-@Composable
-private fun EarbudsIcon(modifier: Modifier) {
-    Icon(
-        modifier = modifier,
-        painter = painterResource(R.drawable.earbuds_2_24px),
-        contentDescription = stringResource(R.string.earbuds),
-    )
-}
-
-@Composable
-private fun SpeakerIcon(modifier: Modifier) {
-    Icon(
-        modifier = modifier,
-        painter = painterResource(R.drawable.speaker_24px),
-        contentDescription = stringResource(R.string.audio_speaker),
-    )
 }
 
 @Preview(showBackground = true)

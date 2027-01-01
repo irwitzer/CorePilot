@@ -1,6 +1,13 @@
 package com.oppzippy.openscq30.ui.settings
 
 import android.os.Build
+import android.content.Intent
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
+import com.oppzippy.openscq30.ui.pilotPreferences
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -30,6 +37,7 @@ fun Settings(viewModel: SettingsViewModel = hiltViewModel()) {
     val theme by viewModel.theme.collectAsState()
     val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsState()
     Settings(
+        archive = viewModel.archive,
         autoConnect = autoConnect,
         background = viewModel.background,
         changeBackground = viewModel::setBackground,
@@ -45,6 +53,7 @@ fun Settings(viewModel: SettingsViewModel = hiltViewModel()) {
 
 @Composable
 private fun Settings(
+    archive: SettingsArchive? = null,
     autoConnect: Boolean,
     background: Boolean = false,
     changeBackground: (Boolean) -> Unit = {},
@@ -56,6 +65,15 @@ private fun Settings(
     onCopyLogs: () -> Unit,
     onCopyLogsUnfiltered: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val prefs = pilotPreferences()
+    var permanent by remember { mutableStateOf(prefs.getBoolean("permanent", false)) }
+    var bg by remember(background) { mutableStateOf(background) }
+    fun updateService(show: Boolean) {
+        if (DeviceService.isRunning.value) {
+            context.startService(Intent(context, DeviceService::class.java).putExtra(DeviceService.PERSISTENT, show))
+        }
+    }
     Column(
         Modifier
             .verticalScroll(rememberScrollState())
@@ -64,14 +82,19 @@ private fun Settings(
     ) {
         Block {
             Text(tr("Verbindung", "Connection"), fontWeight = FontWeight.Bold)
-            PilotToggle(tr("Automatisch verbinden", "Auto-connect"), autoConnect, onAutoConnectChange)
+            PilotToggle(tr("Automatisch verbinden", "Auto-connect"), autoConnect) {
+                onAutoConnectChange(it)
+                if (!it) { bg = false; updateService(permanent) }
+            }
             if (autoConnect) {
                 val enabled = androidx.compose.runtime.remember(background) {
                     androidx.compose.runtime.mutableStateOf(background)
                 }
-                PilotToggle(tr("Auch im Hintergrund suchen", "Listen in background"), enabled.value) {
+                PilotToggle(tr("Auch im Hintergrund verbinden", "Connect in background"), enabled.value) {
                     enabled.value = it
+                    bg = it
                     changeBackground(it)
+                    updateService(permanent || it)
                 }
             }
             Text(
@@ -81,6 +104,10 @@ private fun Settings(
                 ),
                 color = dim,
             )
+        }
+        QuickSettings(bg, permanent) {
+            permanent = it
+            updateService(it || bg)
         }
         Block {
             Text(tr("Darstellung", "Appearance"), fontWeight = FontWeight.Bold)
@@ -98,6 +125,7 @@ private fun Settings(
                 )
             }
         }
+        if (archive != null) ArchivePanel(archive)
         Block {
             Text(tr("Diagnose", "Diagnostics"), fontWeight = FontWeight.Bold)
             ActionRow("list", tr("App-Protokoll kopieren", "Copy app log"), go = onCopyLogs)

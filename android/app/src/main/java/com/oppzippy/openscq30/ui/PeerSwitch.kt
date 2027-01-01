@@ -3,12 +3,13 @@ package com.oppzippy.openscq30.ui
 import com.oppzippy.openscq30.features.soundcoredevice.ConnectionTrace.Event
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Exception
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal data class PeerState(val options: List<String>, val active: List<String>)
-internal enum class SwitchResult { CONNECTED, RESTORED, FAILED }
+internal enum class SwitchResult { CONNECTED, RESTORED, FAILED, RECOVERY_FAILED }
 
 // Serialize the two commands against reported device state. Never evict a third
 // party that acquired the slot during a timeout, retry or delayed response.
@@ -60,9 +61,18 @@ internal suspend fun switchPeers(
     // A retry starts with a free slot after an unsuccessful rollback. Do not
     // release that slot again or assume the previous source is still active.
     val fallback = previous ?: retryFallback?.takeIf { it != target && it != keep && it in start.options }
+    var attempted = false
     if (fallback != null && recover && changes.first().free()) {
-        mark(Event.RESTORING)
-        attempt { withTimeoutOrNull(7000L) { connect(fallback) } == true }
+        // Allow a late acknowledgement to win before issuing a competing command.
+        delay(450)
+        for (index in 0..1) {
+            if (index == 1) delay(1500)
+            val snapshot = changes.first()
+            if (!snapshot.free() || fallback !in snapshot.options || target !in snapshot.options) break
+            attempted = true
+            mark(Event.RESTORING)
+            if (attempt { withTimeoutOrNull(7000L) { connect(fallback) } == true }) break
+        }
     }
     val final = changes.first()
     if (final.isPair(target)) return SwitchResult.CONNECTED
@@ -70,7 +80,7 @@ internal suspend fun switchPeers(
         mark(Event.RESTORED)
         return SwitchResult.RESTORED
     }
-    return SwitchResult.FAILED
+    return if (attempted) SwitchResult.RECOVERY_FAILED else SwitchResult.FAILED
 }
 
 internal fun orderedPeers(saved: List<String>, ids: List<String>, pin: String?): List<String> =

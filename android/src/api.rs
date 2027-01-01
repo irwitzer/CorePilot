@@ -37,6 +37,17 @@ pub async fn new_session_with_in_memory_db() -> Result<OpenSCQ30Session, crate::
 
 #[uniffi::export(async_runtime = "tokio")]
 impl OpenSCQ30Session {
+    pub async fn export_settings(&self) -> Result<String, crate::OpenSCQ30Error> {
+        Ok(self.inner.export_settings().await?)
+    }
+    pub async fn restore_settings(
+        &self,
+        data: String,
+        apply: bool,
+    ) -> Result<(), crate::OpenSCQ30Error> {
+        Ok(self.inner.restore_settings(data, apply).await?)
+    }
+
     pub async fn pair(
         &self,
         paired_device: serializable::PairedDevice,

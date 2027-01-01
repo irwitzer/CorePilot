@@ -4,15 +4,27 @@ CorePilot is an Android development fork of [OpenSCQ30](https://github.com/Oppzi
 
 ### Android controls
 
+CorePilot 2.17 adds a read-only [capability check and developer guide](docs/adding-devices.md). Unknown audio devices get generic speaker, headphone or earbud artwork. A name match suggests a model and requires confirmation.
+
+**Neutral** keeps the original EQ preset. **Flat** is separate. **Auf 0 dB** resets the editable bands, which may already be at zero.
+
+The [Select 4 Go](docs/select-4-go.md) and [Motion Boom](docs/motion-boom.md) have dedicated drivers. For local playback takeover, connect both sources, select the speaker as the only Android media output and prepare a local player. Motion Boom does not report source names in the tested status response. The optional Windows helper is available in debug builds.
+
 Choose **Mehr → Startansicht** to open **Übersicht** (default), **Klang** or **Geräte** on a fresh launch. The fixed tab order keeps **Mehr** on the right. Returning to an existing activity preserves its current view.
 
-On **Keine Verbindung**, tap a saved device to reconnect or **Gerät hinzufügen** to open the model picker. The most recently chosen physical device appears first. **Geräte** manages all entries. **Demo starten** runs a simulated Sport X20 with illustrative battery gauges. Choose **Mehr → Demo beenden** to return to the disconnected view. A fresh launch no longer starts a previous simulation automatically.
+On **Keine Verbindung**, tap a saved device to reconnect or **Gerät hinzufügen** to review connected and paired audio devices. The most recently chosen physical device appears first. **Geräte** manages all entries. **Demo starten** runs a simulated Sport X20 with illustrative battery gauges. Choose **Mehr → Demo beenden** to return to the disconnected view. A fresh launch no longer starts a previous simulation automatically.
 
-After granting Bluetooth access in **Geräte**, look for an Android A2DP connection or choose a model manually. A name match is only a suggestion. The pairing list highlights connected devices.
+**Geräte → Hinzufügen** separates Android audio entries from verified control profiles. Choose **Speichern und prüfen** to check up to 32 service identifiers and eight standard fields. The check starts with an active audio link while the page is open. It can be cancelled or repeated. Cached services are marked. Android playback and media volume require one matching output on Android 13 or later. These controls affect the local media session. A service UUID alone does not establish support for headset controls.
 
-Tap a destination or drag the headset or active secondary source to it. Select the pin in **Multipoint** to protect a connected source, or hold its tile. Hold an inactive tile to edit the name and icon. The dashboard keeps the pinned tile visible and scrolls the remaining sources horizontally after the fourth tile. Names, icons, pin and order are local to this installation.
+Tap a disconnected source or drag the headset or active secondary source to it. Tap a connected source to disconnect without forgetting the bond. Hold a tile to sort, then drag onto the pen to edit or the bin to review removal. Disconnect before removal. In **Multipoint**, tap the active pin to release it, hide a tile with the eye, drag the label vertically or use **Reihenfolge** for arrows. Hidden sources still occupy slots. If neither source is pinned and playback history is unknown, select which connection should stay. **Neue Quelle koppeln** can free a slot on request and watch for a new connection. Activate pairing on the headphones.
 
-CorePilot waits for a vacant slot before connecting. On failure it tries the previous source once if the slot is still free and recovery is enabled. A failed target remains marked until dismissed, superseded or a new switch succeeds. Choose **Multipoint → Sortieren** to arrange the other sources. Configure recovery and the optional error cue in the same sheet. Headset sounds are independent. Retrying an unsuccessful switch can restore the previous source if the slot remains vacant.
+**Mehr → App-Einstellungen** saves a versioned, unencrypted `.corepilot` file via the system picker. Keep it private. Files contain device addresses, names, profiles and settings. Restore replaces local settings after validation and confirmation. Reopen the app and check Android pairing and permissions on a new phone. Weekly backups require a writable folder and run on activation, then on changes after seven days with the app open. Older files remain in the folder. Reset erases local app data and exits. External backups and Android Bluetooth bonds remain.
+
+CorePilot checks the complete source list before changing a connection. With recovery enabled, it tries to restore the previous source if the slot remains vacant and allows one delayed retry. A new selection supersedes pending recovery. Headset sounds are independent. The dashboard also exposes the device’s power-off options when available.
+
+Add the **CorePilot** tile in Android Quick Settings. Android 13 and later also offer a shortcut under **Mehr → App-Einstellungen**. Open the tile to choose a visible Multipoint source. Without a control session you can choose a saved device. On Android 17 and later CorePilot attempts a direct media connection for an eligible companion association. Other devices use Android Bluetooth settings. A pairing prompt requires an explicit tap.
+
+**App-Einstellungen** offers independent Android categories for Multipoint switching, noise control and a minimal service notification. All three are optional by default. Android requires the service notification in background mode. Quick actions require an active session and the corresponding controls. Up to three inactive, visible sources appear in saved order. If both slots are occupied and neither source is pinned, choose which one to keep. Tap a source label in the Multipoint list to toggle its connection. You can disable the warning before disconnecting the last source.
 
 **Mehr** switches German and English, light and dark mode, accent and the halo or wave backdrop. Use **Klang** for the equalizer and 3D sound. **Schnellprofile** stores a snapshot. Select which values to apply before activating a preset. Hidden legacy transfer tools remain in the codebase.
 
@@ -34,7 +46,7 @@ For a verified emulator build in that layout, run `python -I -B tools/install_an
 
 ### Testing connections
 
-Add **Soundcore Sport X20** in **Demo Mode** and open **Dual Connections**. Disconnect Tablet and connect Computer. Phone should remain connected. These peers are simulated. Test actual pairing, radio failures and audio on hardware separately.
+Add **Soundcore Sport X20** in **Demo Mode** and open **Dual Connections**. Connect Tablet in place of Laptop. Phone should remain connected. These peers are simulated. Test actual pairing, radio failures and audio on hardware separately.
 
 With the debug app running, use `python -I -B tools/android_trace.py --serial SERIAL ../trace.csv` with an explicit ADB serial and a new file. Specify `--port` for a dedicated server. Capture before restarting the app. Each row gives the attempt number, event and elapsed milliseconds from that attempt. SETTINGS_SENT means the call returned. PEERS_UPDATED marks a changed view of the category, including its first load. Verify the resulting state on the device. The filtered CSV excludes names, addresses and payloads by design. Treat other logs as sensitive. Test the filter with `python -I -B tests/test_android_trace.py`.
 

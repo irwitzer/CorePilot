@@ -99,7 +99,7 @@ automatic-update = Автоматическое обновление
 airplane-mode = Режим полёта
 real-time-adaptive-noise-canceling = Адаптивное шумоподавление в реальном времени
 
-soundcore-signature = Фирменное звучание Soundcore
+soundcore-signature = Нейтральный
 acoustic = Акустика
 bass-booster = Усиление басов
 bass-reducer = Ослабление басов
@@ -324,3 +324,8 @@ alarm-n-repeat = Повтор будильника { $number }
 alarm-n-wake-up-tune = Мелодия будильника { $number }
 alarm-n-volume = Громкость будильника { $number }
 alarm-n-snooze-duration-minutes = Отложить будильник { $number } на (минуты)
+soundcore-a3118 = Soundcore Motion Boom
+soundcore-a31b1 = Soundcore Select 4 Go
+boom-playback = Playback
+boom-refresh = Refresh status
+boom-preset = Sound profile

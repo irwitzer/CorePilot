@@ -52,8 +52,8 @@ android {
         applicationId = "com.oppzippy.openscq30"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1029
-        versionName = "2.13.0"
+        versionCode = 1035
+        versionName = "2.18.0"
 
         testInstrumentationRunner = "com.oppzippy.openscq30.HiltTestRunner"
         vectorDrawables {
@@ -262,7 +262,6 @@ gradleToCargoProfiles.forEach { (gradleBuildProfile, cargoProfile) ->
                 this.rustAbi = abi.rust
                 this.cargoProfile = cargoProfile
                 this.rustWorkspaceDirectory = rustWorkspaceDir
-                this.rustProjectDirectory = rustProjectDir
                 this.outputDirectory = layout.buildDirectory.get().asFile
                     .resolve("generated/source/uniffi/${abi.android}${gradleBuildProfile.capitalize()}/java")
             }

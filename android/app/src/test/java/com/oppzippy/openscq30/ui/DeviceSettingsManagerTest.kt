@@ -38,8 +38,11 @@ class DeviceSettingsManagerTest {
             version2BreakingChangesMessage = mockk(),
         )
 
+        every { application.bindService(mockIntent, any(), any() as Int) } returns true
         viewModel.selectDevice("00:00:00:00:00:00")
         verify { mockIntent.putExtra(DeviceService.INTENT_EXTRA_MAC_ADDRESS, "00:00:00:00:00:00") }
+        verify(exactly = 1) { application.startService(mockIntent) }
+        viewModel.selectDevice("00:00:00:00:00:00", persistent = true)
         verify(exactly = 1) { application.startForegroundService(mockIntent) }
         verify(exactly = 1) { application.bindService(mockIntent, any(), any() as Int) }
     }

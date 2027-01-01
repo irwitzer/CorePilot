@@ -163,42 +163,54 @@ where
             .collect::<Vec<DeviceWithoutName>>()
     };
 
-    for device in &devices {
-        if let Some(target_device) = target_devices
+    let mut changes = devices.iter().filter(|old| {
+        target_devices
             .iter()
-            .find(|d| d.mac_address == device.mac_address)
-            && device.is_connected
-            && !target_device.is_connected
-        {
-            // TODO acquire a lock so that multiple disconnections can't be going on at the same time
-            // The lock should then be released by watching state sender with a timeout for when the device
-            // becomes not connected.
-            packet_io
-                .send_without_response(&packet::outbound::dual_connections_disconnect(
-                    device.mac_address,
-                ))
-                .await?;
-        }
+            .any(|new| old.mac_address == new.mac_address && old.is_connected != new.is_connected)
+    });
+    let Some(change) = changes.next() else {
+        return Ok(());
+    };
+    let conflict = || device::Error::other(std::io::Error::other("multipoint state changed"));
+    // A replacement must be split into release and connect, with confirmation in between.
+    if changes.next().is_some() {
+        return Err(conflict());
     }
-
-    for device in &devices {
-        if let Some(target_device) = target_devices
-            .iter()
-            .find(|d| d.mac_address == device.mac_address)
-            && !device.is_connected
-            && target_device.is_connected
-        {
-            // TODO acquire a lock so that multiple connections can't be going on at the same time
-            // The lock should then be released by watching state sender with a timeout for when the device
-            // becomes not connected.
-            packet_io
-                .send_without_response(&packet::outbound::dual_connections_connect(
-                    device.mac_address,
-                ))
-                .await?;
-        }
+    let fresh = super::take_dual_connection_devices(packet_io).await?;
+    if fresh.is_empty() {
+        return Err(conflict());
     }
-
+    let matches_snapshot = |list: &[super::DualConnectionsDevice]| {
+        list.len() == devices.len()
+            && devices.iter().all(|old| {
+                list.iter()
+                    .any(|d| d.mac_address == old.mac_address && d.is_connected == old.is_connected)
+            })
+    };
+    let mut confirmed = false;
+    state_sender.send_if_modified(|state| {
+        let Some(dual) = state.maybe_get_mut() else {
+            return false;
+        };
+        if !dual.is_enabled || !matches_snapshot(&dual.devices) {
+            return false;
+        }
+        confirmed = matches_snapshot(&fresh);
+        if confirmed {
+            return false;
+        }
+        dual.devices = fresh;
+        true
+    });
+    if !confirmed {
+        return Err(conflict());
+    }
+    let command = if change.is_connected {
+        packet::outbound::dual_connections_disconnect(change.mac_address)
+    } else {
+        packet::outbound::dual_connections_connect(change.mac_address)
+    };
+    packet_io.send_without_response(&command).await?;
     Ok(())
 }
 

@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.sp
 
 // The same 24-unit paths are used in the offline interaction prototype.
 private val glyphs = mapOf(
+    "save" to "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
+    "eye" to "M2 12Q12 -2 22 12Q12 26 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+    "hidden" to "M3 3l18 18M2 12Q6 6 8 7M11 5Q17 5 22 12L19 15M3 13Q9 21 16 18",
     "unlinked" to
         "M6 11l-2 2a5 5 0 0 0 7 7l2-2M18 13l2-2a5 5 0 0 0-7-7l-2 2M4 4l3 3M20 20l-3-3",
     "play" to "M8 5v14l11-7z",
@@ -257,6 +260,11 @@ internal fun startTab(value: String?) = startTabs.find { it.name == value } ?: P
 internal fun TabBar(current: PilotTab, onSelect: (PilotTab) -> Unit) {
     Row(Modifier.fillMaxWidth().background(paper).padding(vertical = 8.dp)) {
         PilotTab.entries.forEach { tab ->
+            if (tab == PilotTab.Devices) {
+                val version = com.oppzippy.openscq30.BuildConfig.VERSION_NAME.removeSuffix(".0")
+                Text(version, Modifier.align(Alignment.CenterVertically).testTag("app-version"),
+                    color = dim, fontSize = 11.sp, maxLines = 1)
+            }
             val active = tab == current
             val color = if (active) blue else dim
             Column(

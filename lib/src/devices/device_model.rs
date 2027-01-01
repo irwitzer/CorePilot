@@ -72,6 +72,65 @@ pub enum DeviceModel {
     SoundcoreD1301,
     SoundcoreD1402,
     SoundcoreDevelopment,
+    SoundcoreA3118,
+    SoundcoreA31B1,
+}
+
+// Real and simulated connections must dispatch to the same driver, including
+// model aliases. Each caller supplies the constructor for its transport.
+macro_rules! dispatch_driver {
+    ($model:expr, $factory:ident) => {
+        match $model {
+            Self::SoundcoreA3004 => $factory!(soundcore::a3004),
+            Self::SoundcoreA3005 => $factory!(soundcore::a3005),
+            Self::SoundcoreA3027 | Self::SoundcoreA3030 => {
+                $factory!(soundcore::a3027)
+            }
+            Self::SoundcoreA3028 | Self::SoundcoreA3029 => {
+                $factory!(soundcore::a3028)
+            }
+            Self::SoundcoreA3031 => $factory!(soundcore::a3031),
+            Self::SoundcoreA3033 => $factory!(soundcore::a3033),
+            Self::SoundcoreA3035 => $factory!(soundcore::a3035),
+            Self::SoundcoreA3040 => $factory!(soundcore::a3040),
+            Self::SoundcoreA3062 => $factory!(soundcore::a3062),
+            Self::SoundcoreA3118 => $factory!(soundcore::a3118),
+            Self::SoundcoreA31B1 => $factory!(soundcore::a31b1),
+            Self::SoundcoreA3116 => $factory!(soundcore::a3116),
+            Self::SoundcoreA3330 => $factory!(soundcore::a3330),
+            Self::SoundcoreA3388 => $factory!(soundcore::a3388),
+            Self::SoundcoreA3876 => $factory!(soundcore::a3876),
+            Self::SoundcoreA3909 => $factory!(soundcore::a3909),
+            Self::SoundcoreA3926 => $factory!(soundcore::a3926),
+            Self::SoundcoreA3930 => $factory!(soundcore::a3930),
+            Self::SoundcoreA3931 | Self::SoundcoreA3935 => {
+                $factory!(soundcore::a3931)
+            }
+            Self::SoundcoreA3933 | Self::SoundcoreA3939 => {
+                $factory!(soundcore::a3933)
+            }
+            Self::SoundcoreA3936 => $factory!(soundcore::a3936),
+            Self::SoundcoreA3944 => $factory!(soundcore::a3944),
+            Self::SoundcoreA3945 => $factory!(soundcore::a3945),
+            Self::SoundcoreA3947 => $factory!(soundcore::a3947),
+            Self::SoundcoreA3948 => $factory!(soundcore::a3948),
+            Self::SoundcoreA3949 => $factory!(soundcore::a3949),
+            Self::SoundcoreA3951 => $factory!(soundcore::a3951),
+            Self::SoundcoreA3952 => $factory!(soundcore::a3952),
+            Self::SoundcoreA3953 => $factory!(soundcore::a3953),
+            Self::SoundcoreA3954 => $factory!(soundcore::a3954),
+            Self::SoundcoreA3955 => $factory!(soundcore::a3955),
+            Self::SoundcoreA3957 => $factory!(soundcore::a3957),
+            Self::SoundcoreA3959 => $factory!(soundcore::a3959),
+            Self::SoundcoreA3968 => $factory!(soundcore::a3968),
+            Self::SoundcoreD1101 => $factory!(soundcore::d1101),
+            Self::SoundcoreD1202 => $factory!(soundcore::d1202),
+            Self::SoundcoreD1202C => $factory!(soundcore::d1202),
+            Self::SoundcoreD1301 => $factory!(soundcore::d1301),
+            Self::SoundcoreD1402 => $factory!(soundcore::d1402),
+            Self::SoundcoreDevelopment => $factory!(soundcore::development),
+        }
+    };
 }
 
 impl DeviceModel {
@@ -89,54 +148,7 @@ impl DeviceModel {
                 )))
             };
         }
-        match self {
-            Self::SoundcoreA3004 => new_soundcore_device!(soundcore::a3004),
-            Self::SoundcoreA3005 => new_soundcore_device!(soundcore::a3005),
-            Self::SoundcoreA3027 | Self::SoundcoreA3030 => {
-                new_soundcore_device!(soundcore::a3027)
-            }
-            Self::SoundcoreA3028 | Self::SoundcoreA3029 => {
-                new_soundcore_device!(soundcore::a3028)
-            }
-            Self::SoundcoreA3031 => new_soundcore_device!(soundcore::a3031),
-            Self::SoundcoreA3033 => new_soundcore_device!(soundcore::a3033),
-            Self::SoundcoreA3035 => new_soundcore_device!(soundcore::a3035),
-            Self::SoundcoreA3040 => new_soundcore_device!(soundcore::a3040),
-            Self::SoundcoreA3062 => new_soundcore_device!(soundcore::a3062),
-            Self::SoundcoreA3116 => new_soundcore_device!(soundcore::a3116),
-            Self::SoundcoreA3330 => new_soundcore_device!(soundcore::a3330),
-            Self::SoundcoreA3388 => new_soundcore_device!(soundcore::a3388),
-            Self::SoundcoreA3876 => new_soundcore_device!(soundcore::a3876),
-            Self::SoundcoreA3909 => new_soundcore_device!(soundcore::a3909),
-            Self::SoundcoreA3926 => new_soundcore_device!(soundcore::a3926),
-            Self::SoundcoreA3930 => new_soundcore_device!(soundcore::a3930),
-            Self::SoundcoreA3931 | Self::SoundcoreA3935 => {
-                new_soundcore_device!(soundcore::a3931)
-            }
-            Self::SoundcoreA3933 | Self::SoundcoreA3939 => {
-                new_soundcore_device!(soundcore::a3933)
-            }
-            Self::SoundcoreA3936 => new_soundcore_device!(soundcore::a3936),
-            Self::SoundcoreA3944 => new_soundcore_device!(soundcore::a3944),
-            Self::SoundcoreA3945 => new_soundcore_device!(soundcore::a3945),
-            Self::SoundcoreA3947 => new_soundcore_device!(soundcore::a3947),
-            Self::SoundcoreA3948 => new_soundcore_device!(soundcore::a3948),
-            Self::SoundcoreA3949 => new_soundcore_device!(soundcore::a3949),
-            Self::SoundcoreA3951 => new_soundcore_device!(soundcore::a3951),
-            Self::SoundcoreA3952 => new_soundcore_device!(soundcore::a3952),
-            Self::SoundcoreA3953 => new_soundcore_device!(soundcore::a3953),
-            Self::SoundcoreA3954 => new_soundcore_device!(soundcore::a3954),
-            Self::SoundcoreA3955 => new_soundcore_device!(soundcore::a3955),
-            Self::SoundcoreA3957 => new_soundcore_device!(soundcore::a3957),
-            Self::SoundcoreA3959 => new_soundcore_device!(soundcore::a3959),
-            Self::SoundcoreA3968 => new_soundcore_device!(soundcore::a3968),
-            Self::SoundcoreD1101 => new_soundcore_device!(soundcore::d1101),
-            Self::SoundcoreD1202 => new_soundcore_device!(soundcore::d1202),
-            Self::SoundcoreD1202C => new_soundcore_device!(soundcore::d1202),
-            Self::SoundcoreD1301 => new_soundcore_device!(soundcore::d1301),
-            Self::SoundcoreD1402 => new_soundcore_device!(soundcore::d1402),
-            Self::SoundcoreDevelopment => new_soundcore_device!(soundcore::development),
-        }
+        dispatch_driver!(self, new_soundcore_device)
     }
 
     pub async fn demo_device_registry(
@@ -148,54 +160,7 @@ impl DeviceModel {
                 Ok(Arc::new($($module)*::demo_device_registry(database, *self)))
             };
         }
-        match self {
-            Self::SoundcoreA3004 => new_soundcore_device!(soundcore::a3004),
-            Self::SoundcoreA3005 => new_soundcore_device!(soundcore::a3005),
-            Self::SoundcoreA3027 | Self::SoundcoreA3030 => {
-                new_soundcore_device!(soundcore::a3027)
-            }
-            Self::SoundcoreA3028 | Self::SoundcoreA3029 => {
-                new_soundcore_device!(soundcore::a3028)
-            }
-            Self::SoundcoreA3031 => new_soundcore_device!(soundcore::a3031),
-            Self::SoundcoreA3033 => new_soundcore_device!(soundcore::a3033),
-            Self::SoundcoreA3035 => new_soundcore_device!(soundcore::a3035),
-            Self::SoundcoreA3040 => new_soundcore_device!(soundcore::a3040),
-            Self::SoundcoreA3062 => new_soundcore_device!(soundcore::a3062),
-            Self::SoundcoreA3116 => new_soundcore_device!(soundcore::a3116),
-            Self::SoundcoreA3330 => new_soundcore_device!(soundcore::a3330),
-            Self::SoundcoreA3388 => new_soundcore_device!(soundcore::a3388),
-            Self::SoundcoreA3876 => new_soundcore_device!(soundcore::a3876),
-            Self::SoundcoreA3909 => new_soundcore_device!(soundcore::a3909),
-            Self::SoundcoreA3926 => new_soundcore_device!(soundcore::a3926),
-            Self::SoundcoreA3930 => new_soundcore_device!(soundcore::a3930),
-            Self::SoundcoreA3931 | Self::SoundcoreA3935 => {
-                new_soundcore_device!(soundcore::a3931)
-            }
-            Self::SoundcoreA3933 | Self::SoundcoreA3939 => {
-                new_soundcore_device!(soundcore::a3933)
-            }
-            Self::SoundcoreA3936 => new_soundcore_device!(soundcore::a3936),
-            Self::SoundcoreA3944 => new_soundcore_device!(soundcore::a3944),
-            Self::SoundcoreA3945 => new_soundcore_device!(soundcore::a3945),
-            Self::SoundcoreA3947 => new_soundcore_device!(soundcore::a3947),
-            Self::SoundcoreA3948 => new_soundcore_device!(soundcore::a3948),
-            Self::SoundcoreA3949 => new_soundcore_device!(soundcore::a3949),
-            Self::SoundcoreA3951 => new_soundcore_device!(soundcore::a3951),
-            Self::SoundcoreA3952 => new_soundcore_device!(soundcore::a3952),
-            Self::SoundcoreA3953 => new_soundcore_device!(soundcore::a3953),
-            Self::SoundcoreA3954 => new_soundcore_device!(soundcore::a3954),
-            Self::SoundcoreA3955 => new_soundcore_device!(soundcore::a3955),
-            Self::SoundcoreA3957 => new_soundcore_device!(soundcore::a3957),
-            Self::SoundcoreA3959 => new_soundcore_device!(soundcore::a3959),
-            Self::SoundcoreA3968 => new_soundcore_device!(soundcore::a3968),
-            Self::SoundcoreD1101 => new_soundcore_device!(soundcore::d1101),
-            Self::SoundcoreD1202 => new_soundcore_device!(soundcore::d1202),
-            Self::SoundcoreD1202C => new_soundcore_device!(soundcore::d1202),
-            Self::SoundcoreD1301 => new_soundcore_device!(soundcore::d1301),
-            Self::SoundcoreD1402 => new_soundcore_device!(soundcore::d1402),
-            Self::SoundcoreDevelopment => new_soundcore_device!(soundcore::development),
-        }
+        dispatch_driver!(self, new_soundcore_device)
     }
 
     pub fn demo_mac_address(&self) -> MacAddr6 {

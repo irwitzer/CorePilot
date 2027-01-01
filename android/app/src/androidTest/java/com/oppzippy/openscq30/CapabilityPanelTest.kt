@@ -1,0 +1,85 @@
+package com.oppzippy.openscq30
+
+import android.content.Context
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
+import com.oppzippy.openscq30.ui.deviceselection.*
+import com.oppzippy.openscq30.ui.tr
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+class CapabilityPanelTest {
+    @get:Rule val compose = createComposeRule()
+    private val address = "test-audio-only"
+    private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val cache get() = AudioCache(context, address)
+
+    @After fun cleanup() = cache.clear()
+
+    @Test fun offlineThenOnlineStartsExactlyOnceAndCachesOnlyServices() {
+        val live = mutableStateOf(false)
+        val count = AtomicInteger()
+        val reply = CompletableDeferred<CapabilityReport>()
+        cache.schedule()
+        compose.setContent {
+            CapabilityPanel(address, live.value) { _, _, online, _ ->
+                if (!online) CapabilityReport(phase = ScanPhase.OFFLINE)
+                else {
+                    count.incrementAndGet()
+                    reply.await()
+                }
+            }
+        }
+        compose.runOnIdle {
+            assertEquals(0, count.get())
+            assertTrue(cache.scheduled())
+            live.value = true
+        }
+        compose.waitUntil(5000) { count.get() == 1 }
+        reply.complete(CapabilityReport(
+            phase = ScanPhase.DONE,
+            services = setOf(sig(0x110b)), // Stale Android cache, no SDP response.
+            gatt = setOf(sig(0x180f)),
+            readings = listOf(Reading(AudioField.BATTERY, "45 %")),
+        ))
+        compose.waitUntil(5000) { cache.load().all.isNotEmpty() }
+        compose.runOnIdle {
+            assertEquals(1, count.get())
+            assertFalse(cache.scheduled())
+            assertEquals(setOf(sig(0x180f)), cache.load().all)
+            assertTrue(cache.load().readings.isEmpty())
+        }
+    }
+
+    @Test fun automaticStartAndCancellationReleaseTheSession() {
+        val started = CompletableDeferred<Unit>()
+        val closed = CompletableDeferred<Unit>()
+        cache.schedule()
+        compose.setContent {
+            CapabilityPanel(address, true) { _, _, _, publish ->
+                try {
+                    publish(CapabilityReport(phase = ScanPhase.SDP))
+                    started.complete(Unit)
+                    awaitCancellation()
+                } finally {
+                    closed.complete(Unit)
+                }
+            }
+        }
+        compose.waitUntil(5000) { started.isCompleted }
+        compose.onNodeWithText(tr("Abbrechen", "Cancel")).performClick()
+        compose.waitUntil(5000) { closed.isCompleted }
+        compose.runOnIdle {
+            assertFalse(cache.scheduled())
+            assertTrue(cache.load().all.isEmpty())
+        }
+    }
+}

@@ -82,8 +82,18 @@ internal fun PilotRoot(
     val automatic by settings.autoConnect.collectAsState()
     var attempted by rememberSaveable { mutableStateOf<String?>(null) }
     val resumed by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    LaunchedEffect(resumed) {
+        if (resumed == androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                settings.archive.weekly()
+                kotlinx.coroutines.delay(60_000)
+            }
+        }
+    }
     val failedAddress by DeviceService.lastFailure.collectAsState()
-    LaunchedEffect(links, paired, automatic, resumed) {
+    var manual by remember { mutableStateOf(false) }
+    LaunchedEffect(links, paired, automatic, resumed, manual) {
+        if (manual) return@LaunchedEffect
         if (!automatic) {
             attempted = null
             return@LaunchedEffect
@@ -97,7 +107,7 @@ internal fun PilotRoot(
             !DeviceService.isRunning.value
         ) {
             attempted = target.macAddress.uppercase()
-            root.selectDevice(target.macAddress)
+            root.selectDevice(target.macAddress, settings.background || prefs.getBoolean("permanent", false))
         }
     }
     fun choose(device: PairedDevice) {
@@ -106,7 +116,18 @@ internal fun PilotRoot(
             prefs.edit { putString("last", device.macAddress) }
         }
         if (tab != PilotTab.Sound) tab = PilotTab.Home
-        if (device.macAddress != current?.address) root.selectDevice(device.macAddress)
+        if (device.macAddress != current?.address) root.selectDevice(device.macAddress, settings.background || prefs.getBoolean("permanent", false), device.isDemo)
+    }
+    var selected by remember { mutableStateOf<PairedDevice?>(null) }
+    val requestAudio = rememberAudioConnect(links, busy = { manual = it }) { address ->
+        selected?.takeIf { it.macAddress.equals(address, true) }?.let(::choose)
+    }
+    fun select(device: PairedDevice) {
+        if (device.isDemo || device.macAddress.uppercase() in links.orEmpty()) choose(device)
+        else {
+            selected = device
+            requestAudio(device.macAddress)
+        }
     }
     fun disconnect() {
         attempted = current?.address?.uppercase()
@@ -125,9 +146,6 @@ internal fun PilotRoot(
         session.switching.collect { done ->
             if (done?.result == null) return@collect
             session.clearSwitch(done)
-            if (done.result == false && prefs.getBoolean("tones", true)) {
-                launch { playHint(activity.applicationContext, session.address, false) }
-            }
         }
     }
     LaunchedEffect(tab) { if (tab != PilotTab.Devices) adding = false }
@@ -164,7 +182,7 @@ internal fun PilotRoot(
                         }
 
                         tab == PilotTab.Devices -> DeviceSelectionScreen(
-                            onDeviceSelected = ::choose,
+                            onDeviceSelected = ::select,
                             openAdd = adding,
                             onAddOpened = { adding = false },
                             viewModel = selection,
@@ -218,7 +236,7 @@ internal fun PilotRoot(
                                     }
                                     ActionRow("star", tr("Schnellprofile", "Quick presets")) { detail = "profiles" }
                                     ActionRow("bell", tr("Benachrichtigung", "Notification")) {
-                                        detail = "notification"
+                                        detail = "app"
                                     }
                                     categories.filterNot {
                                         it in setOf(
@@ -301,7 +319,7 @@ internal fun PilotRoot(
                             audio = links.orEmpty(),
                             failed = failedAddress,
                             sound = tab == PilotTab.Sound,
-                            connect = ::choose,
+                            connect = ::select,
                             add = {
                                 adding = true
                                 tab = PilotTab.Devices
@@ -353,7 +371,6 @@ internal fun DeviceDetails(
     val initial = when (page) {
         "all" -> null
         "profiles" -> Screen.QuickPresets
-        "notification" -> Screen.StatusNotification
         else -> Screen.SettingsCategory(page)
     }
     with(manager) {

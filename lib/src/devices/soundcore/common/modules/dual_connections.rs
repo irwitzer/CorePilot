@@ -51,6 +51,7 @@ where
 // Collect distinct fragments in wire order, even when the last one arrives first.
 #[derive(Default)]
 struct InitialList {
+    invalid: bool,
     total: Option<u8>,
     parts: BTreeMap<u8, Vec<DualConnectionsDevice>>,
 }
@@ -59,10 +60,12 @@ impl InitialList {
     fn push(&mut self, packet: packet::inbound::DualConnectionsDevicePacket) -> bool {
         let index = packet.current_packet_index;
         if index == 0 || index > packet.total_packets {
+            self.invalid = true;
             return false;
         }
         let total = *self.total.get_or_insert(packet.total_packets);
         if total != packet.total_packets {
+            self.invalid = true;
             return false;
         }
         self.parts.insert(index, packet.devices);
@@ -70,7 +73,9 @@ impl InitialList {
     }
 
     fn finish(self) -> Vec<DualConnectionsDevice> {
-        // Preserve the existing best-effort behavior on timeout.
+        if self.invalid || self.total.map(usize::from) != Some(self.parts.len()) {
+            return Vec::new();
+        }
         self.parts.into_values().flatten().collect()
     }
 }
@@ -106,6 +111,16 @@ pub async fn take_dual_connection_devices(
 mod tests {
     use super::*;
     use packet::inbound::DualConnectionsDevicePacket;
+
+    #[test]
+    fn partial_response_never_provides_a_free_slot() {
+        let mut list = InitialList::default();
+        let mut packet = DualConnectionsDevicePacket::demo();
+        packet.total_packets = 2;
+        packet.current_packet_index = 1;
+        assert!(list.push(packet));
+        assert!(list.finish().is_empty());
+    }
 
     #[test]
     fn initial_list_orders_and_deduplicates_fragments() {

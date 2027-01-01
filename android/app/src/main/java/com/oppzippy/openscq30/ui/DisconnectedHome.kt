@@ -129,6 +129,7 @@ internal fun DisconnectedHome(
             saved.forEach { device ->
                 val model = translateDeviceModel(device.model).removePrefix("Soundcore ")
                 val alias = prefs.getString("name-" + device.macAddress, null)
+                    ?: com.oppzippy.openscq30.ui.deviceselection.androidName(device.macAddress)
                 val duplicate = counts.getValue(device.model) > 1
                 val subtitle = when {
                     failed == device.macAddress -> tr("Steuerung fehlgeschlagen", "Controls unavailable")
@@ -147,12 +148,11 @@ internal fun DisconnectedHome(
                         Modifier.size(54.dp).background(tint, RoundedCornerShape(17.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (device.model ==
-                            "SoundcoreA3968"
-                        ) {
-                            Image(painterResource(R.drawable.sport_x20), null, Modifier.size(47.dp))
+                        val image = productImage(device.model)
+                        if (image != null) {
+                            Image(painterResource(image), null, Modifier.size(47.dp))
                         } else {
-                            Glyph(if (device.model == "SoundcoreA3116") "speaker" else "phones", blue, 28)
+                            Glyph(if (device.model in listOf("SoundcoreA3116", "SoundcoreA3118", "SoundcoreA31B1")) "speaker" else "phones", blue, 28)
                         }
                     }
                     Column(Modifier.weight(1f)) {

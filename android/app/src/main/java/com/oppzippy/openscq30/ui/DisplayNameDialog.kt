@@ -1,0 +1,84 @@
+package com.oppzippy.openscq30.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.core.content.edit
+import com.oppzippy.openscq30.ui.deviceselection.AndroidAliasButton
+
+internal val deviceIcons = listOf("phone", "laptop", "tablet", "pc", "tv", "music", "speaker")
+private val iconLabels get() = listOf(
+    tr("Handy", "Phone"),
+    "Laptop",
+    "Tablet",
+    "PC",
+    "TV",
+    tr("Musik", "Music"),
+    tr("Box", "Speaker"),
+)
+
+/** Android aliases apply to our paired device only. Remote multipoint sources stay local. */
+@Composable
+internal fun DisplayNameDialog(
+    address: String,
+    peer: String?,
+    initialName: String,
+    initialIcon: String,
+    demo: Boolean,
+    dismiss: () -> Unit,
+    changed: () -> Unit,
+) {
+    val prefs = pilotPreferences()
+    val key = if (peer == null) "name-$address" else "name-$address-$peer"
+    var name by remember(key) { mutableStateOf(initialName) }
+    var icon by remember(key) { mutableStateOf(initialIcon) }
+
+    fun save(useOriginal: Boolean) {
+        prefs.edit {
+            if (useOriginal) remove(key) else {
+                putString(key, name.trim())
+                if (peer != null) putString("icon-$address-$peer", icon)
+            }
+        }
+        changed()
+        dismiss()
+    }
+
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(tr("Anzeigename", "Display name")) },
+        text = {
+            Column {
+                OutlinedTextField(name, { name = it.take(36) }, singleLine = true)
+                TextButton(onClick = { save(true) }) {
+                    Text(tr("Originalnamen verwenden", "Use original name"))
+                }
+                if (peer == null && !demo) AndroidAliasButton(address, name) { save(true) }
+                if (peer != null) {
+                    deviceIcons.zip(iconLabels).chunked(4).forEach { icons ->
+                        Row {
+                            icons.forEach { (item, label) ->
+                                IconButton(
+                                    onClick = { icon = item },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = label
+                                        selected = icon == item
+                                    },
+                                ) { Glyph(item, if (icon == item) blue else dim) }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = name.isNotBlank(), onClick = { save(false) }) { Text(tr("Speichern", "Save")) }
+        },
+        dismissButton = { TextButton(onClick = dismiss) { Text(tr("Abbrechen", "Cancel")) } },
+    )
+}

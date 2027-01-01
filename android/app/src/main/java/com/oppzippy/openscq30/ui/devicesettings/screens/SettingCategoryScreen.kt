@@ -104,12 +104,13 @@ private fun FallbackSettingCategoryScreen(
     settings: List<Pair<String, Setting>>,
     setSettings: (List<Pair<String, Value>>) -> Unit,
 ) {
-    var side by remember { mutableStateOf(0) }
+    var selectedTab by remember { mutableStateOf(0) }
     val values = settings.toMap()
     val both = settings.any { (id, setting) ->
         id.startsWith("left") && setting is Setting.OptionalSelectSetting &&
             values[id.replaceFirst("left", "right")] is Setting.OptionalSelectSetting
     }
+    val side = if (both) (selectedTab + 2) % 3 else selectedTab
     fun setSetting(settingId: String, value: Value) {
         setSettings(listOf(Pair(settingId, value)))
     }
@@ -132,17 +133,16 @@ private fun FallbackSettingCategoryScreen(
                     Strip(
                         if (both) {
                             listOf(
+                                tr("Beide", "Both"),
                                 tr("Links", "Left"),
                                 tr("Rechts", "Right"),
-                                tr("Beide", "Both"),
                             )
                         } else {
                             listOf(tr("Links", "Left"), tr("Rechts", "Right"))
                         },
-                        side,
+                        selectedTab,
                     ) {
-                        side =
-                            it
+                        selectedTab = it
                     }
                     if (side ==
                         2
@@ -348,7 +348,7 @@ private fun FallbackSettingCategoryScreen(
                             val labels = setting.setting.localizedOptions
                             val selected = options.indexOf(setting.value)
                             labels.indices.chunked(3).forEach { group ->
-                                Strip(group.map { labels[it] }, group.indexOf(selected)) {
+                                Strip(group.map { com.oppzippy.openscq30.ui.timerLabel(labels[it]) }, group.indexOf(selected)) {
                                     setSetting(settingId, options[group[it]].toValue())
                                 }
                             }
@@ -402,7 +402,9 @@ private fun FallbackSettingCategoryScreen(
                             onImport = { setSetting(settingId, it.toValue()) },
                         )
 
-                        is Setting.Action -> Action(
+                        is Setting.Action -> if (settingId == "powerOff" && "boomRefresh" in values) {
+                            com.oppzippy.openscq30.ui.ConfirmSpeakerOff { setSetting(settingId, true.toValue()) }
+                        } else Action(
                             name = name,
                             onExecute = { setSetting(settingId, true.toValue()) },
                         )

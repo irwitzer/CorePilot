@@ -10,12 +10,12 @@ internal fun eligibleFields(preset: QuickPreset): Set<String> {
     fun selected(id: String) = (fields[id]?.takeIf { it.isEnabled }?.value as? Value.StringValue)?.value
     val mode = selected("ambientSoundMode")
     val anc = selected("noiseCancelingMode")
-    val equalizer = setOf("presetEqualizerProfile", "customEqualizerProfile", "volumeAdjustments")
+    val equalizer = setOf("boomPreset", "presetEqualizerProfile", "customEqualizerProfile", "volumeAdjustments")
     val activeEq = equalizer.filter { fields[it]?.isEnabled == true }
     return fields.keys.filterTo(mutableSetOf()) { id ->
         if (id in equalizer && activeEq.any { it != id }) return@filterTo false
         when (id) {
-            "dualConnections", "dualConnectionsDevices", "autoPowerOff" -> false
+            "dualConnections", "dualConnectionsDevices", "autoPowerOff", "powerOff", "boomPlayback", "boomRefresh" -> false
 
             "transparencyMode" -> mode == "Transparency"
 

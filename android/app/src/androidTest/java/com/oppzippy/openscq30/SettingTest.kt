@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasTextExactly
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeLeft
 import com.oppzippy.openscq30.actions.addAndConnectToDemoDevice
 import com.oppzippy.openscq30.extensions.assertRangeValueApproxEquals
@@ -45,10 +48,40 @@ class SettingTest : OpenSCQ30RootTestBase() {
     val session: OpenScq30Session = runBlocking { newSessionWithInMemoryDb() }
 
     @Test
+    fun backupRoundTrip() = runBlocking {
+        val ctx = object : android.content.ContextWrapper(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext) {
+            override fun getSharedPreferences(name: String, mode: Int) = baseContext.getSharedPreferences("isolated-$name", mode)
+        }
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(ctx, com.oppzippy.openscq30.room.AppDatabase::class.java).build()
+        val archive = com.oppzippy.openscq30.ui.settings.SettingsArchive(ctx, dagger.Lazy { session }, dagger.Lazy { db })
+        val file = java.io.File.createTempFile("test", ".corepilot", ctx.cacheDir)
+        val uri = android.net.Uri.fromFile(file)
+        val prefs = ctx.getSharedPreferences("pilot", 0)
+        try {
+            prefs.edit().clear().putString("name-a", "Küche").putStringSet("hidden-a", setOf("b")).commit()
+            archive.save(uri)
+            prefs.edit().clear().commit()
+            val payload = archive.preview(uri)
+            check(!prefs.contains("name-a"))
+            archive.restore(payload)
+            check(prefs.getString("name-a", null) == "Küche" && prefs.getStringSet("hidden-a", null) == setOf("b"))
+            file.writeText(file.readText().replace("Küche", "Test"))
+            check(runCatching { archive.preview(uri) }.isFailure)
+            check(prefs.getString("name-a", null) == "Küche")
+        } finally {
+            db.close()
+            file.delete()
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
     fun disconnectedActions() {
         awaitText("Not connected")
         composeRule.onNodeWithText("Start demo").assertExists()
         composeRule.onNodeWithText("Add device").performClick()
+        composeRule.waitUntil(5000) { composeRule.onAllNodes(hasText("Choose model manually")).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("Choose model manually").performClick()
         composeRule.waitUntil(5000) { composeRule.onAllNodesWithTag("modelList").fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -68,6 +101,43 @@ class SettingTest : OpenSCQ30RootTestBase() {
         composeRule.onNodeWithText("Right").performClick()
         awaitText("Play Pause")
         composeRule.onNodeWithText("Cycle through modes").assertExists()
+    }
+
+    @Test
+    fun remembersRightEdgeAfterChangingTabs() {
+        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3968"), openCategories = false)
+        awaitText("Multipoint")
+        val strip = composeRule.onNodeWithTag("peer-strip")
+        fun atEnd(): Boolean {
+            val axis = strip.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange]
+            return axis.value() == axis.maxValue()
+        }
+        strip.performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        composeRule.waitUntil(5000) { atEnd() }
+        composeRule.onNodeWithTag("tab-Devices").performClick()
+        composeRule.onNodeWithTag("tab-Home").performClick()
+        awaitText("Multipoint")
+        composeRule.waitUntil(5000) { atEnd() }
+        strip.performTouchInput { swipeRight() }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun longPressOpensEditingWithoutSwitch() {
+        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3968"), openCategories = false)
+        awaitText("Multipoint")
+        composeRule.onNodeWithTag("source-1").performTouchInput {
+            longClick(center, 750)
+        }
+        awaitText("Done")
+        composeRule.onNodeWithText("Done").performClick()
+        composeRule.onNodeWithTag("source-1").assertIsSelected()
+        composeRule.onNodeWithText("Multipoint").performClick()
+        composeRule.onNodeWithContentDescription("Unpin Phone").performClick()
+        composeRule.onNodeWithContentDescription("Pin Phone").performClick()
+        composeRule.onNodeWithContentDescription("Hide Laptop").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Show Laptop").performClick()
     }
 
     @Test
@@ -97,13 +167,17 @@ class SettingTest : OpenSCQ30RootTestBase() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3968"), openCategories = false)
         awaitText("Multipoint")
         composeRule.onNodeWithText("Multipoint").performClick()
-        composeRule.onNodeWithContentDescription("Disconnect Laptop").performClick()
+        composeRule.onNodeWithText("Reorder").performClick()
+        composeRule.onNodeWithContentDescription("Move Laptop down").performClick()
+        composeRule.onNodeWithContentDescription("Move Laptop up").performClick()
+        composeRule.onNodeWithText("Done").performClick()
+        composeRule.onNodeWithContentDescription("Disconnect Laptop").performScrollTo().performClick()
         composeRule.waitUntil(5000) {
             composeRule.onAllNodes(
                 androidx.compose.ui.test.hasContentDescription("Connect Laptop"),
             ).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithContentDescription("Connect Tablet").performClick()
+        composeRule.onNodeWithContentDescription("Connect Tablet").performScrollTo().performClick()
         composeRule.waitUntil(5000) {
             composeRule.onAllNodes(hasTestTag("source-2") and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }
@@ -145,6 +219,8 @@ class SettingTest : OpenSCQ30RootTestBase() {
     fun testPresetEqualizerProfile() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3951"))
         openCategory("equalizer")
+        composeRule.onNodeWithText("Neutral").assertExists()
+        composeRule.onNodeWithText("Soundcore Signature").assertDoesNotExist()
         composeRule.onNodeWithText("Acoustic").performClick()
         // TODO assert that Acoustic is selected
     }

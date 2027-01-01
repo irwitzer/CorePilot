@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val preferences: Preferences,
+    val archive: SettingsArchive,
     private val toastHandler: ToastHandler,
 ) : ViewModel() {
     companion object {

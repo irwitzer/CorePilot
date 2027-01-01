@@ -73,10 +73,12 @@ class OpenSCQ30RootViewModel @Inject constructor(
         }
     }
 
-    fun selectDevice(macAddress: String) {
+    fun selectDevice(macAddress: String, persistent: Boolean = false, demo: Boolean = false) {
         val intent = intentFactory(application, DeviceService::class.java)
         intent.putExtra(DeviceService.INTENT_EXTRA_MAC_ADDRESS, macAddress)
-        application.startForegroundService(intent)
+        intent.putExtra(DeviceService.PERSISTENT, persistent)
+        intent.putExtra("demo", demo)
+        if (persistent) application.startForegroundService(intent) else application.startService(intent)
         bindDeviceService()
     }
 

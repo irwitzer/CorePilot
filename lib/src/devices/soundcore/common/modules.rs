@@ -37,6 +37,7 @@ pub mod single_battery;
 pub mod single_battery_level;
 pub mod sound_modes;
 pub mod sound_modes_v2;
+pub mod speaker;
 pub mod tws_status;
 
 pub struct ModuleCollection<StateType> {

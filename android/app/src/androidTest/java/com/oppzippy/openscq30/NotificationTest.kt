@@ -1,155 +1,101 @@
 package com.oppzippy.openscq30
 
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isOn
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
+import android.app.NotificationManager
+import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.oppzippy.openscq30.actions.addAndConnectToDemoDevice
+import com.oppzippy.openscq30.features.soundcoredevice.service.*
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
 import com.oppzippy.openscq30.lib.bindings.newSessionWithInMemoryDb
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.hilt.OpenSCQ30SessionModule
+import com.oppzippy.openscq30.ui.*
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
-import java.util.regex.Pattern
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
+import org.junit.*
+import org.junit.Assert.*
 
 @UninstallModules(OpenSCQ30SessionModule::class)
 @HiltAndroidTest
 class NotificationTest : OpenSCQ30RootTestBase() {
-    // Room and the native preset store have independent lifetimes.
-    @BindValue
-    val session: OpenScq30Session = runBlocking { newSessionWithInMemoryDb() }
-
+    @BindValue val session: OpenScq30Session = runBlocking { newSessionWithInMemoryDb() }
     @get:Rule(order = 0)
     val notificationPermissionRule: GrantPermissionRule =
         GrantPermissionRule.grant(android.Manifest.permission.POST_NOTIFICATIONS)
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val prefs get() = context.getSharedPreferences("pilot", 0)
+    private val system get() = context.getSystemService(NotificationManager::class.java)
+    private val keys = listOf("permanent", PEERS, NOISE)
+    private lateinit var original: Map<String, Boolean?>
+    private val ui get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
-    private lateinit var uiDevice: UiDevice
-
-    private val notificationTitle = By.text("Connected to ${translateDeviceModel("SoundcoreA3028")}")
-    private val notification: UiObject2
-        get() {
-            return uiDevice.findObject(notificationTitle).parent.parent.parent!!
-        }
-
-    private fun expandNotification() {
-        notification.findObject(By.desc("Expand"))?.click()
-        val disconnect = By.desc(getString(R.string.disconnect))
-        check(notification.wait(Until.hasObject(disconnect), 5000))
-        // System UI animates the action buttons independently of Compose.
-        uiDevice.waitForIdle()
+    @Before fun enable() {
+        original = keys.associateWith { prefs.all[it] as? Boolean }
+        prefs.edit().apply { keys.forEach { putBoolean(it, true) } }.apply()
     }
 
-    @Before
-    fun setUp() {
-        uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    @After fun restore() {
+        prefs.edit().apply {
+            original.forEach { (key, value) -> if (value == null) remove(key) else putBoolean(key, value) }
+        }.apply()
     }
 
-    @After
-    fun tearDown() {
-        uiDevice.pressHome()
-    }
-
-    @Test
-    fun opensAppWhenNotificationIsClicked() {
-        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3028"), openCategories = false)
+    private fun note(id: Int) = system.activeNotifications.firstOrNull { it.id == id }?.notification
+    private fun connect(model: String = "SoundcoreA3968") {
+        addAndConnectToDemoDevice(composeRule, translateDeviceModel(model), openCategories = false)
         awaitText("Quick presets")
-        composeRule.waitForIdle()
-
-        uiDevice.pressHome()
-        uiDevice.openNotification()
-        uiDevice.wait(Until.hasObject(notificationTitle), 5000)
-        uiDevice.findObject(notificationTitle).click()
-        uiDevice.wait(Until.hasObject(By.pkg("com.oppzippy.openscq30.debug")), 5000)
-        assertEquals("com.oppzippy.openscq30.debug", uiDevice.currentPackageName)
+        composeRule.waitUntil(8000) { note(DeviceService.NOTIFICATION_ID) != null }
     }
 
-    @Test
-    fun disconnectsAndClosesNotificationWhenDisconnectIsClicked() {
-        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3028"), openCategories = false)
-        awaitText("Quick presets")
-        composeRule.waitForIdle()
-
-        uiDevice.openNotification()
-        uiDevice.wait(Until.hasObject(notificationTitle), 5000)
-        expandNotification()
-
-        val disconnect = By.desc(getString(R.string.disconnect))
-        notification.findObject(disconnect).click()
-
-        uiDevice.wait(Until.gone(notificationTitle), 5000)
-        assertFalse(uiDevice.hasObject(notificationTitle))
-        uiDevice.pressBack()
-
-        awaitText("Not connected")
+    @Test fun minimalOpensAppWithoutDisconnectAction() {
+        connect("SoundcoreA3028")
+        val n = requireNotNull(note(DeviceService.NOTIFICATION_ID))
+        assertTrue(n.actions.isNullOrEmpty())
+        assertNull(note(PEER_ID))
+        ui.pressHome()
+        n.contentIntent.send()
+        assertTrue(ui.wait(Until.hasObject(By.pkg(context.packageName)), 5000))
     }
 
-    @Test
-    fun quickPresetButtonsWork() = activateFromSlot(1)
+    @Test fun stopsAndRemovesAllThreeNotifications() {
+        connect()
+        composeRule.waitUntil(8000) { note(PEER_ID) != null && note(NOISE_ID) != null }
+        val notes = listOf(DeviceService.NOTIFICATION_ID, PEER_ID, NOISE_ID)
+        assertEquals(3, notes.map { note(it)?.channelId }.distinct().size)
+        context.sendBroadcast(Intent(DeviceService.ACTION_DISCONNECT).setPackage(context.packageName))
+        composeRule.waitUntil(8000) { notes.all { note(it) == null } }
+    }
 
-    @Test
-    fun secondPresetWorksWithEmptyFirstSlot() = activateFromSlot(2)
+    @Test fun modesAreIndependentAndOrdered() {
+        connect()
+        composeRule.waitUntil(8000) { note(NOISE_ID) != null && note(PEER_ID) != null }
+        val actions = requireNotNull(note(NOISE_ID)).actions
+        assertEquals(noiseChoices.map(::noiseLabel), actions.map { it.title.toString() })
+        actions.last().actionIntent.send()
+        composeRule.waitUntil(6000) { DeviceService.current.value?.noise() == "Normal" }
+        prefs.edit().putBoolean(NOISE, false).apply()
+        composeRule.waitUntil(6000) { note(NOISE_ID) == null }
+        assertNotNull(note(PEER_ID))
+    }
 
-    private fun activateFromSlot(slot: Int) {
-        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3028"))
-        // Create the quick preset
-        awaitText(getString(R.string.quick_presets))
-        composeRule.onNodeWithText(getString(R.string.quick_presets)).performClick()
-        composeRule.onNodeWithContentDescription(getString(R.string.create)).performClick()
-        composeRule.onNodeWithText(getString(R.string.name)).performTextInput("My Preset 1")
-        composeRule.onNodeWithText(getString(R.string.create)).performClick()
-        awaitText(getString(R.string.edit))
-        composeRule.onNodeWithText(getString(R.string.edit)).performClick()
-        composeRule.onNodeWithText("Ambient Sound Mode").performClick()
-        composeRule.waitUntil(5000) {
-            composeRule.onAllNodes(hasText("Ambient Sound Mode") and isOn()).fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithContentDescription(getString(R.string.back)).performClick()
-        composeRule.onNodeWithContentDescription(getString(R.string.back)).performClick()
-        // Only populate the slot under test.
-        awaitText(getString(R.string.status_notification))
-        composeRule.onNodeWithText(getString(R.string.status_notification)).performClick()
-        composeRule.onNodeWithTag(getString(R.string.quick_preset_slot_x, slot) + " select").performClick()
-        composeRule.onNodeWithText("My Preset 1").performClick()
-        composeRule.onNodeWithContentDescription(getString(R.string.back)).performClick()
-        // Change the ambient sound mode away from the quick preset
-        awaitText("Sound Modes")
-        composeRule.onNodeWithText("Sound Modes").performClick()
-        composeRule.onNodeWithText("Noise Canceling").performClick()
-        composeRule.onNodeWithText("Normal").performClick()
-        composeRule.onNodeWithText("Noise Canceling").assertDoesNotExist()
-        composeRule.waitForIdle()
-
-        // Activate the quick preset via the notification
-        uiDevice.openNotification()
-        uiDevice.wait(Until.hasObject(notificationTitle), 5000)
-        expandNotification()
-        val preset = By.text(Pattern.compile("My Preset 1", Pattern.CASE_INSENSITIVE))
-        check(notification.wait(Until.hasObject(preset), 5000))
-        notification.findObject(preset).click()
-        uiDevice.waitForIdle()
-        // Back can navigate away from Sound Modes if the shade already closed.
-        if (uiDevice.hasObject(notificationTitle)) uiDevice.pressBack()
-
-        awaitText("Noise Canceling")
-        composeRule.onNodeWithText("Noise Canceling")
-            .assertExists("ambient sound mode should change when activating quick preset")
+    @Test fun inactiveTargetsOnlyAndReleasedSourceTakesSlot() {
+        connect()
+        composeRule.waitUntil(8000) { note(PEER_ID)?.actions?.isNotEmpty() == true }
+        val manager = requireNotNull(DeviceService.current.value)
+        val state = requireNotNull(manager.sources(prefs))
+        val before = requireNotNull(note(PEER_ID)).actions
+        assertEquals(state.targets.take(3).map(state.names::get), before.map { it.title.toString() })
+        val target = state.targets.first()
+        val previous = state.active.single { it != state.keep }
+        before.first().actionIntent.send()
+        composeRule.waitUntil(9000) { manager.sources(prefs)?.active?.contains(target) == true }
+        composeRule.waitUntil(6000) { note(PEER_ID)?.actions?.firstOrNull()?.title == state.names[previous] }
+        assertTrue(state.keep in requireNotNull(manager.sources(prefs)).active)
     }
 }

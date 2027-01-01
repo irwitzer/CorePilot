@@ -83,6 +83,21 @@ class DeviceSettingsManager(
         }
     }
 
+    internal suspend fun boomState(pause: Boolean = false): Boolean? {
+        check(model.isPilotSpeaker())
+        try {
+            val command = if (pause) SettingIdValuePair("boomPlayback", false.toValue())
+                else SettingIdValuePair("boomRefresh", true.toValue())
+            device.setSettingValues(listOf(command))
+            return (device.readSettings("miscellaneous").firstOrNull { it.id == "boomPlayback" }?.value
+                as? Setting.ToggleSetting)?.value
+        } catch (_: OpenScq30Exception) {
+            return null
+        } catch (_: IllegalStateException) {
+            return null
+        }
+    }
+
     internal val address = deviceManager.address
     internal val model = device.model()
 
@@ -94,6 +109,7 @@ class DeviceSettingsManager(
         val result: Boolean? = null,
         val restoring: Boolean = false,
         val restored: Boolean = false,
+        val recoveryFailed: Boolean = false,
     )
     private val currentSwitch = MutableStateFlow<Switch?>(null)
     internal val switching = currentSwitch.asStateFlow()
@@ -103,10 +119,15 @@ class DeviceSettingsManager(
         failed.value = null
     }
 
+    private var switchJob: kotlinx.coroutines.Job? = null
+
     internal fun switchTo(target: String, keep: String, previous: String?, recover: Boolean) {
-        val fallback = failed.value?.takeIf { it.keep == keep && it.target == target }?.previous
+        val fallback = (currentSwitch.value ?: failed.value)?.takeIf { it.keep == keep }?.previous
+        val older = switchJob
+        older?.cancel()
+        failed.value = null
         val request = Switch(target, keep, previous ?: fallback)
-        if (!currentSwitch.compareAndSet(null, request)) return
+        currentSwitch.value = request
         val changes = getSettingsInCategoryFlow("dualConnections").map { items ->
             val list = items.toMap()
             val peers = list["dualConnectionsDevices"] as? Setting.MultiSelectWithRemoveSetting
@@ -116,20 +137,37 @@ class DeviceSettingsManager(
                 PeerState(emptyList(), emptyList())
             }
         }
-        coroutineScope.launch(Dispatchers.Main.immediate) {
-            val result = switchPeers(changes, keep, target, previous, recover, { event ->
-                deviceManager.trace.mark(event)
-                if (event == Event.RESTORING) currentSwitch.value = request.copy(restoring = true)
-            }, retryFallback = fallback) { desired ->
-                deviceManager.trace.mark(Event.SETTINGS_REQUESTED)
-                device.setSettingValues(listOf(SettingIdValuePair("dualConnectionsDevices", desired.toValue())))
-                deviceManager.trace.mark(Event.SETTINGS_SENT)
+        switchJob = coroutineScope.launch(Dispatchers.Main.immediate) {
+            older?.join()
+            val trace = com.oppzippy.openscq30.features.soundcoredevice.ConnectionTrace()
+            trace.mark(Event.REQUEST)
+            try {
+                val result = if (!deviceManager.switchLock.tryLock()) SwitchResult.FAILED else try {
+                    switchPeers(changes, keep, target, previous, recover, { event ->
+                    trace.mark(event)
+                    if (event == Event.RESTORING) currentSwitch.value = request.copy(restoring = true)
+                }, retryFallback = fallback) { desired ->
+                    trace.mark(Event.SETTINGS_REQUESTED)
+                    device.setSettingValues(listOf(SettingIdValuePair("dualConnectionsDevices", desired.toValue())))
+                    trace.mark(Event.SETTINGS_SENT)
+                }
+                } finally {
+                    deviceManager.switchLock.unlock()
+                }
+                val success = result == SwitchResult.CONNECTED
+                val completed = request.copy(result = success, restored = result == SwitchResult.RESTORED, recoveryFailed = result == SwitchResult.RECOVERY_FAILED)
+                trace.mark(when (result) {
+                    SwitchResult.CONNECTED -> Event.SWITCH_CONFIRMED
+                    SwitchResult.RESTORED -> Event.RESTORED
+                    SwitchResult.RECOVERY_FAILED -> Event.RECOVERY_FAILED
+                    else -> Event.SETTINGS_FAILED
+                })
+                failed.value = completed.takeUnless { success }
+                currentSwitch.value = completed
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                trace.mark(Event.CANCELLED)
+                throw cancelled
             }
-            val success = result == SwitchResult.CONNECTED
-            val completed = request.copy(result = success, restored = result == SwitchResult.RESTORED)
-            deviceManager.trace.mark(if (success) Event.SWITCH_CONFIRMED else Event.SETTINGS_FAILED)
-            failed.value = completed.takeUnless { success }
-            currentSwitch.value = completed
         }
     }
 

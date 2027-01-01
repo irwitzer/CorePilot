@@ -9,7 +9,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +33,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -76,7 +74,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
-import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.wrapper.MultiSelectWithRemoveCommandInner
 import com.oppzippy.openscq30.lib.wrapper.Setting
@@ -84,17 +81,6 @@ import com.oppzippy.openscq30.lib.wrapper.toValue
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-private val deviceIcons = listOf("phone", "laptop", "tablet", "pc", "tv", "music", "speaker")
-private val iconLabels get() = listOf(
-    tr("Handy", "Phone"),
-    "Laptop",
-    "Tablet",
-    "PC",
-    "TV",
-    tr("Musik", "Music"),
-    tr("Box", "Speaker"),
-)
 
 private class DragTargets {
     val bounds = mutableMapOf<String, Rect>()
@@ -151,8 +137,51 @@ internal fun Dashboard(
     var revision by remember { mutableIntStateOf(0) }
     var fixed by remember { mutableStateOf(prefs.getString("pin-$address", null)) }
     val pin = fixed?.takeIf { it in active } ?: if (demo && fixed == null) active.firstOrNull() else null
+    LaunchedEffect(demo, pin) {
+        if (demo && fixed == null && pin != null) fixed = pin
+    }
+    // A new connection is observable. Audio focus on a remote peer is not.
+    var previousActive by remember(address) { mutableStateOf<Set<String>?>(null) }
+    var latestLink by remember(address) { mutableStateOf<String?>(null) }
+    LaunchedEffect(active, ids, enabled) {
+        if (!enabled || ids.isEmpty() || active.isEmpty()) {
+            previousActive = null
+            latestLink = null
+        } else {
+            previousActive?.let { previous ->
+                val joined = active.filterNot(previous::contains)
+                latestLink = joined.singleOrNull() ?: latestLink?.takeIf { it in active }
+            }
+            previousActive = active.toSet()
+        }
+    }
     val keep = pin ?: active.singleOrNull()
-    val second = active.firstOrNull { it != keep }
+    var ask by remember(active, pin) { mutableStateOf<String?>(null) }
+    var release by remember(active) { mutableStateOf<String?>(null) }
+    var pending by remember { mutableStateOf<String?>(null) }
+    var unconfirmed by remember { mutableStateOf(false) }
+    LaunchedEffect(active, ids, pending) {
+        val id = pending ?: return@LaunchedEffect
+        if (id in ids && id !in active) {
+            if (fixed == id) {
+                fixed = ""
+                prefs.edit { putString("pin-$address", "") }
+            }
+        } else {
+            delay(7000)
+            unconfirmed = true
+        }
+        pending = null
+    }
+    fun disconnect(id: String, confirmed: Boolean = false) {
+        if (waiting || pending != null || id !in active || !enabled) return
+        if (!demo && !confirmed && active.size <= 1 && prefs.getBoolean("warn-last", true)) {
+            release = id
+            return
+        }
+        pending = id
+        manager.setSettingValues(listOf("dualConnectionsDevices" to active.filterNot { it == id }.toValue()))
+    }
     val drag = remember(ids) { DragTargets() }
     val scope = rememberCoroutineScope()
     val progress = remember { Animatable(1f) }
@@ -168,18 +197,11 @@ internal fun Dashboard(
     var editing by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<String?>(null) }
     val deviceName = translateDeviceModel(model).removePrefix("Soundcore ")
-    val title = remember(revision) { prefs.getString("name-$address", null) ?: deviceName }
+    val androidAlias = if (!demo) com.oppzippy.openscq30.ui.deviceselection.androidName(address) else null
+    val title = remember(revision, androidAlias) { prefs.getString("name-$address", null) ?: androidAlias ?: deviceName }
     fun source(id: String): String {
         val raw = peers?.setting?.localizedOptions?.getOrNull(ids.indexOf(id)).orEmpty()
-        val name = if (demo) {
-            when (raw) {
-                "Phone" -> tr("Handy", "Phone")
-                "Computer" -> "Laptop"
-                else -> raw
-            }
-        } else {
-            raw
-        }
+        val name = sourceLabel(raw, demo)
         return prefs.getString("name-$address-$id", null)
             ?: name.ifBlank { tr("Gerät ", "Device ") + (ids.indexOf(id) + 1) }
     }
@@ -195,16 +217,21 @@ internal fun Dashboard(
         }
         return prefs.getString("icon-$address-$id", null)?.takeIf { it in deviceIcons } ?: fallback
     }
-    fun route(id: String) {
-        if (waiting || flight != null || !enabled) return
-        if (id in active || keep == null) {
-            panel = "peers"
+    fun connect(id: String, retained: String?) {
+        if (flight != null || !enabled || pending != null || id in active || id !in ids) return
+        if (active.isEmpty()) {
+            manager.setSettingValues(listOf("dualConnectionsDevices" to listOf(id).toValue()))
             return
         }
-        if (id !in ids) return
+        if (retained == null) {
+            ask = id
+            return
+        }
+        if (retained !in active || pin != null && retained != pin) return
+        val second = active.firstOrNull { it != retained }
         panel = ""
         flight = id
-        manager.switchTo(id, keep, second, prefs.getBoolean("recover", true))
+        manager.switchTo(id, retained, second, prefs.getBoolean("recover", true))
         val from = second?.let { drag.bounds[it]?.center }
         val endPoint = drag.bounds[id]?.center
         scope.launch {
@@ -223,33 +250,43 @@ internal fun Dashboard(
         mutableStateOf(prefs.getString("order-$address", null).orEmpty().split(",").filter(String::isNotEmpty))
     }
     val ordered = remember(ids, pin, savedOrder) { orderedPeers(savedOrder, ids, pin) }
-    var arranging by remember { mutableStateOf(false) }
-    fun move(id: String, delta: Int) {
-        val reordered = movePeer(ordered, pin, id, delta)
-        savedOrder = reordered + (savedOrder - reordered.toSet())
+    fun route(id: String) = connect(id, keep)
+    var pairing by remember { mutableStateOf<Set<String>?>(null) }
+    var arranging by remember(panel) { mutableStateOf(false) }
+    var hidden by remember(address) { mutableStateOf(prefs.getStringSet("hidden-$address", null).orEmpty().toSet()) }
+    val visible = ordered - hidden
+    val strip = remember(visible) { PeerDrag() }
+    val rows = remember(ordered, panel) { PeerDrag() }
+    var sorting by remember(panel, visible) { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(sorting) { sorting = false }
+    fun place(id: String, to: String, subset: List<String> = ordered) {
+        val natural = orderedPeers(savedOrder, ids, null)
+        savedOrder = reorderSubset(natural, subset.filter { it != pin }, id, to) + (savedOrder - ids.toSet())
         prefs.edit { putString("order-$address", savedOrder.joinToString(",")) }
     }
-    LaunchedEffect(ordered) {
+    fun move(id: String, delta: Int) {
+        ordered.getOrNull(ordered.indexOf(id) + delta)?.let { place(id, it) }
+    }
+    LaunchedEffect(ordered, visible) {
         // Partial reports during a handoff must not erase the user's ordering.
         val additions = ordered - savedOrder.toSet()
         if (additions.isNotEmpty()) {
             savedOrder += additions
             prefs.edit { putString("order-$address", savedOrder.joinToString(",")) }
         }
-        drag.bounds.keys.retainAll(ordered.toSet())
+        drag.bounds.keys.retainAll(visible.toSet())
     }
     val failure by manager.lastFailure.collectAsState()
     fun fix(id: String) {
         if (!waiting && id in active) {
-            fixed = id
-            prefs.edit { putString("pin-$address", id) }
+            fixed = if (pin == id) "" else id
+            prefs.edit { putString("pin-$address", fixed) }
         }
     }
     val restoring = switching?.restoring == true
     val destination = if (restoring) switching?.previous else flight ?: switching?.target
     val hovering by remember(drag) { androidx.compose.runtime.derivedStateOf { drag.over } }
     val dragging by remember(drag) { androidx.compose.runtime.derivedStateOf { drag.pointer != null } }
-    val profiles by manager.quickPresetsFlow.collectAsState()
     val dark = paper.luminance() < .5f
     Box(Modifier.fillMaxSize().onGloballyPositioned { drag.root = it.positionInRoot() }) {
         Column(
@@ -374,12 +411,13 @@ internal fun Dashboard(
                     val product = Modifier.fillMaxHeight().padding(
                         vertical = 9.dp,
                     ).testTag("product").then(if (enabled) drag.source(::route) else Modifier)
-                    if (model == "SoundcoreA3968") {
-                        Image(painterResource(R.drawable.sport_x20), title, product)
+                    val picture = productImage(model)
+                    if (picture != null) {
+                        Image(painterResource(picture), title, product)
                     } else {
                         Box(product.width(170.dp), contentAlignment = Alignment.Center) {
                             Glyph(
-                                if ("A3116" in
+                                if (model.isPilotSpeaker() || "A3116" in
                                     model
                                 ) {
                                     "speaker"
@@ -397,7 +435,7 @@ internal fun Dashboard(
                         "batteryLevelLeft" to "L",
                         "batteryLevelRight" to "R",
                         "caseBatteryLevel" to "Case",
-                        "batteryLevel" to tr("Akku", "Battery"),
+                        "batteryLevel" to if (model.isPilotSpeaker()) tr("Akkustufe", "Battery level") else tr("Akku", "Battery"),
                     ).forEach { (key, name) ->
                         val v = info[key] as? Setting.InformationSetting
                         val pct = batteryPercent(key, v?.value, demo && model == "SoundcoreA3968")
@@ -436,12 +474,19 @@ internal fun Dashboard(
                     }
                 }
             }
+            LaunchedEffect(active, failure) {
+                if (failure?.target in active && failure?.keep in active) manager.dismissFailure()
+            }
+            if (model.isPilotSpeaker()) BoomControls(manager, categories, demo, audioLinked == true)
             if ("dualConnections" in categories) {
                 Block(Modifier.padding(horizontal = 15.dp)) {
                     Heading("Multipoint", if (enabled) "${active.size} / 2" else tr("Aus", "Off")) { panel = "peers" }
                     if (enabled && ids.isNotEmpty()) {
                         BoxWithConstraints(Modifier.fillMaxWidth()) {
-                            val cell = maxWidth / ordered.size.coerceIn(1, 4)
+                            val slots = (maxWidth / 96.dp).toInt().coerceIn(4, 5)
+                            val cell = maxWidth / visible.size.coerceIn(1, slots)
+                            val moving = visible.filterNot { it == pin }
+                            val scroll = peerScroll(address, moving, cell, visible.size > slots)
 
                             @Composable fun SourceTile(id: String) {
                                 val pinned = id == pin
@@ -464,18 +509,18 @@ internal fun Dashboard(
                                     }.testTag("source-" + ids.indexOf(id)).onGloballyPositioned {
                                         drag.bounds[id] = it.boundsInRoot()
                                     }
-                                        .then(if (live) drag.source(::route) else Modifier).combinedClickable(
-                                            onClick = { route(id) },
-                                            onLongClickLabel = if (live) {
-                                                tr(
-                                                    "Fixieren",
-                                                    "Pin",
-                                                )
-                                            } else {
-                                                tr("Bearbeiten", "Edit")
-                                            },
-                                            onLongClick = { if (live) fix(id) else editing = id },
-                                            role = Role.Button,
+                                        .then(strip.item(id, scroll, true, sorting, moving))
+                                        .then(if (live && !sorting) drag.source { if (!sorting) route(it) } else Modifier)
+                                        .clickable(role = Role.Button) {
+                                            if (sorting) sorting = false else if (id in active) disconnect(id) else route(id)
+                                        }.then(strip.handle(id, scroll, sorting, { sorting = true }) { dest ->
+                                            when (dest) {
+                                                "edit" -> editing = id
+                                                "trash" -> deleting = id
+                                                else -> place(id, dest, visible)
+                                            }
+                                            sorting = dest == id
+                                        }
                                         ).padding(vertical = 5.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -548,9 +593,9 @@ internal fun Dashboard(
                                 }
                             }
                             Row(Modifier.fillMaxWidth()) {
-                                if (pin != null && pin in ids) SourceTile(pin)
-                                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                                    ordered.filterNot { it == pin }.forEach { id -> key(id) { SourceTile(id) } }
+                                if (pin != null && pin in visible) SourceTile(pin)
+                                Row(Modifier.weight(1f).testTag("peer-strip").then(strip.edge(scroll, true)).horizontalScroll(scroll)) {
+                                    moving.forEach { id -> key(id) { SourceTile(id) } }
                                 }
                             }
                         }
@@ -579,6 +624,7 @@ internal fun Dashboard(
                                         old != null && old in active -> source(old) +
                                             tr(" ist verbunden", " is connected")
 
+                                        problem.recoveryFailed -> tr("Rückverbindung fehlgeschlagen", "Reconnection failed")
                                         switching == null && active.size == 1 -> tr(
                                             "Nur eine Verbindung aktiv",
                                             "Only one connection active",
@@ -603,6 +649,19 @@ internal fun Dashboard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
+                            if (sorting) {
+                                for (tool in listOf("edit", "trash")) {
+                                    val hot = strip.held != null && strip.areas[tool]?.contains(strip.finger) == true
+                                    val accent = if (tool == "trash") MaterialTheme.colorScheme.error else blue
+                                    Box(Modifier.size(52.dp).onGloballyPositioned {
+                                        strip.areas[tool] = it.boundsInRoot()
+                                    }.background(if (hot) accent.copy(alpha = .2f) else Color.Transparent, CircleShape),
+                                        contentAlignment = Alignment.Center) {
+                                        Glyph(tool, accent, if (hot) 38 else 27)
+                                    }
+                                }
+                                TextButton(onClick = { sorting = false }) { Text(tr("Fertig", "Done")) }
+                            } else {
                             Glyph("move", dim, 16)
                             Text(
                                 when {
@@ -611,7 +670,7 @@ internal fun Dashboard(
 
                                     target != null -> tr("Verbinde mit ", "Connecting to ") + source(target) + " …"
 
-                                    keep == null -> tr("Hauptgerät auswählen", "Select a device to pin")
+                                    visible.isEmpty() -> tr("Quellen einblenden", "Show sources")
 
                                     else -> tr(
                                         "Kopfhörer ziehen oder Ziel antippen",
@@ -625,6 +684,7 @@ internal fun Dashboard(
                                 fontSize = 12.sp,
                                 color = dim,
                             )
+                            }
                         }
                     } else {
                         TextButton(onClick = {
@@ -645,42 +705,8 @@ internal fun Dashboard(
                 }
             }
             if ("soundModes" in categories) ModeCard(manager) { onOpen("soundModes") }
-            Column(Modifier.padding(horizontal = 17.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        tr("Schnellprofile", "Quick presets"),
-                        Modifier.weight(1f),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    TextButton(onClick = { onOpen("profiles") }) { Text(tr("Bearbeiten", "Edit")) }
-                }
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    profiles.forEach { p ->
-                        Chip(p.name, if (canActivate(p)) "star" else "edit") {
-                            if (canActivate(p)) manager.activateQuickPreset(p.name) else onOpen("profiles")
-                        }
-                    }
-                    if (profiles.isEmpty() && demo && model == "SoundcoreA3968") {
-                        listOf(tr("Fokus", "Focus"), "Sport", tr("Abends", "Evening")).forEachIndexed { i, name ->
-                            Chip(name, listOf("focus", "run", "moon")[i]) { manager.demoPreset(i) }
-                        }
-                    }
-                    Chip(
-                        if (profiles.isEmpty() &&
-                            !demo
-                        ) {
-                            tr("Profil erstellen", "Create preset")
-                        } else {
-                            ""
-                        },
-                        "plus",
-                    ) { onOpen("profiles") }
-                }
-            }
+            PowerOffCard(manager, categories) { onOpen("miscellaneous") }
+            QuickProfiles(manager, demo) { onOpen("profiles") }
             if ("buttonConfiguration" in categories) {
                 Block(Modifier.padding(horizontal = 15.dp)) {
                     ActionRow("tap", tr("Tastenbelegung", "Button controls")) {
@@ -705,6 +731,18 @@ internal fun Dashboard(
                 Glyph("phones", paper)
             }
         }
+        // The dragged source is drawn above the scroll viewport so it stays visible over the tools.
+        strip.held?.let { id ->
+            Column(Modifier.offset {
+                val point = strip.finger - drag.root
+                IntOffset(point.x.roundToInt() - 42.dp.roundToPx(), point.y.roundToInt() - 94.dp.roundToPx())
+            }.width(84.dp).background(paper, RoundedCornerShape(18.dp))
+                .border(2.dp, blue, RoundedCornerShape(18.dp)).padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Glyph(symbol(id), blue, 32)
+                Text(source(id), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
         if (dragging) {
             Box(
                 Modifier.offset {
@@ -719,13 +757,14 @@ internal fun Dashboard(
     }
 
     if (panel.isNotEmpty()) {
+        val sheetScroll = rememberScrollState()
         ModalBottomSheet(
             onDismissRequest = { panel = "" },
             containerColor = paper,
             sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
+                Modifier.fillMaxWidth().then(rows.edge(sheetScroll, false)).verticalScroll(sheetScroll).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (panel == "device") {
@@ -750,7 +789,7 @@ internal fun Dashboard(
                         Text("Multipoint", Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         if (enabled && ordered.size > 1) {
                             TextButton(onClick = { arranging = !arranging }) {
-                                Text(if (arranging) tr("Fertig", "Done") else tr("Sortieren", "Reorder"))
+                                Text(if (arranging) tr("Fertig", "Done") else tr("Reihenfolge", "Reorder"))
                             }
                         }
                     }
@@ -763,8 +802,8 @@ internal fun Dashboard(
                         Text(
                             if (active.isEmpty()) {
                                 tr(
-                                    "Tippe auf Bluetooth, um die erste Quelle zu verbinden.",
-                                    "Tap Bluetooth to connect your first source.",
+                                    "Tippe auf eine Quelle, um sie zu verbinden.",
+                                    "Tap a source to connect.",
                                 )
                             } else if (keep == null) {
                                 tr(
@@ -777,6 +816,7 @@ internal fun Dashboard(
                             color = dim,
                         )
                         ordered.forEachIndexed { index, id ->
+                            Column(Modifier.fillMaxWidth().then(rows.item(id, sheetScroll, false)).background(paper)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val live = id in active
                                 val label = source(id)
@@ -790,8 +830,15 @@ internal fun Dashboard(
                                         dim
                                     },
                                 )
-                                Column(Modifier.weight(1f).clickable { editing = id }.padding(10.dp)) {
-                                    Text(label, fontWeight = FontWeight.SemiBold)
+                                Column(Modifier.weight(1f).semantics {
+                                    contentDescription = if (live) tr("$label trennen", "Disconnect $label")
+                                        else tr("$label verbinden", "Connect $label")
+                                }.clickable(enabled = !arranging && !waiting && pending == null) {
+                                    if (live) disconnect(id) else route(id)
+                                }.then(if (id == pin) Modifier else
+                                    rows.handle(id, sheetScroll, false, {}) { place(id, it) }).padding(6.dp)) {
+                                    Text(label, fontWeight = FontWeight.SemiBold, maxLines = 2,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     Text(
                                         if (id == pin) {
                                             tr("Hauptgerät", "Pinned")
@@ -815,46 +862,26 @@ internal fun Dashboard(
                                         tr("$label nach unten", "Move $label down"),
                                         id != pin && index < ordered.lastIndex,
                                     ) { move(id, 1) }
-                                    return@Row
                                 }
-                                PeerAction(
-                                    "pin",
-                                    tr("$label fixieren", "Pin $label"),
-                                    live && !waiting && id != pin,
-                                    id == pin,
-                                ) {
-                                    fix(id)
+                            if (!arranging) {
+                                val ready = !waiting && pending == null
+                                PeerAction("pin", if (id == pin) tr("Fixierung lösen", "Unpin $label") else tr("$label fixieren", "Pin $label"),
+                                    live && ready, id == pin) { fix(id) }
+                                PeerAction("edit", tr("$label bearbeiten", "Edit $label"), true) { editing = id }
+                                PeerAction(if (id in hidden) "hidden" else "eye",
+                                    if (id in hidden) tr("$label einblenden", "Show $label") else tr("$label ausblenden", "Hide $label"), true) {
+                                    hidden = if (id in hidden) hidden - id else hidden + id
+                                    prefs.edit { putStringSet("hidden-$address", hidden) }
                                 }
-                                if (live) {
-                                    PeerAction(
-                                        "unlink",
-                                        tr("$label trennen", "Disconnect $label"),
-                                        !waiting && active.size == 2 && id != pin,
-                                    ) {
-                                        manager.setSettingValues(
-                                            listOf("dualConnectionsDevices" to active.filterNot { it == id }.toValue()),
-                                        )
-                                    }
-                                } else {
-                                    PeerAction(
-                                        "bt",
-                                        tr("$label verbinden", "Connect $label"),
-                                        !waiting && (keep != null || active.isEmpty()),
-                                    ) {
-                                        if (active.isEmpty()) {
-                                            manager.setSettingValues(
-                                                listOf("dualConnectionsDevices" to listOf(id).toValue()),
-                                            )
-                                        } else {
-                                            route(id)
-                                        }
-                                    }
-                                }
-                                PeerAction("trash", tr("$label entfernen", "Remove $label"), !live && !waiting) {
-                                    deleting =
-                                        id
-                                }
+                                PeerAction("trash", tr("$label entfernen", "Remove $label"), !live && ready) { deleting = id }
                             }
+                            }
+                            }
+                        }
+                    }
+                    if (enabled && !demo && ids.isNotEmpty()) {
+                        ActionRow("plus", tr("Neue Quelle koppeln", "Pair a new source"), "${active.size} / 2") {
+                            pairing = ids.toSet()
                         }
                     }
                     FeedbackSettings()
@@ -862,55 +889,86 @@ internal fun Dashboard(
             }
         }
     }
-    editing?.let { id ->
-        var name by remember(id) { mutableStateOf(if (id == "device") title else source(id)) }
-        var icon by remember(id) { mutableStateOf(symbol(id)) }
-        AlertDialog(onDismissRequest = { editing = null }, title = { Text(tr("Anzeigename", "Display name")) }, text = {
-            Column {
-                OutlinedTextField(name, { name = it.take(36) }, singleLine = true)
-                if (id != "device") {
-                    deviceIcons.chunked(4).forEach { icons ->
-                        Row {
-                            icons.forEach { item ->
-                                IconButton(
-                                    onClick = { icon = item },
-                                    modifier = Modifier.semantics {
-                                        contentDescription =
-                                            iconLabels[deviceIcons.indexOf(item)]
-                                        selected = icon == item
-                                    },
-                                ) {
-                                    Glyph(item, if (icon == item) blue else dim)
+    pairing?.let { before ->
+        val added = active.firstOrNull { it !in before }
+        AlertDialog(
+            onDismissRequest = { pairing = null },
+            title = { Text(tr("Neue Quelle koppeln", "Pair a new source")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    when {
+                        added != null -> Text(source(added) + tr(" ist verbunden.", " is connected."))
+                        waiting || active.isEmpty() -> Text(tr("Verbindungsstatus wird geprüft.", "Checking connection status."))
+                        active.size >= 2 -> {
+                            Text(tr("Beide Plätze belegt. Quelle trennen und danach am Kopfhörer die Kopplung starten.",
+                                "Both slots are full. Disconnect one source, then start pairing on the headphones."))
+                            active.filter { it != pin }.forEach { id ->
+                                TextButton(enabled = pending == null, onClick = { disconnect(id) }) {
+                                    Text(source(id) + tr(" trennen", " · Disconnect"))
                                 }
                             }
                         }
+                        else -> {
+                            Text(tr("Ein Platz ist frei. Starte den Kopplungsmodus am Kopfhörer und wähle ihn auf dem neuen Gerät über Bluetooth aus.",
+                                "One slot is free. Start pairing on your headphones, then select them in Bluetooth on the new device."))
+                            Text(tr("CorePilot wartet auf die Bestätigung des Kopfhörers.", "Waiting for confirmation from the headphones."), color = dim)
+                        }
                     }
                 }
-            }
-        }, confirmButton = {
-            TextButton(enabled = name.isNotBlank(), onClick = {
-                prefs.edit {
-                    if (id == "device") {
-                        putString("name-$address", name.trim())
-                    } else {
-                        putString("name-$address-$id", name.trim())
-                        putString("icon-$address-$id", icon)
+            },
+            confirmButton = {
+                TextButton(onClick = { arranging = false; pairing = null }) {
+                    Text(tr("Schließen", "Close"))
+                }
+            },
+        )
+    }
+    ask?.let { targetId ->
+        AlertDialog(onDismissRequest = { ask = null },
+            title = { Text(tr("Welche Verbindung soll bleiben?", "Which connection should stay?")) },
+            text = { Column {
+                Text(tr("Wechsel zu ", "Switch to ") + source(targetId))
+                Text(tr("Bleibt dieses Android-Gerät nicht verbunden, kann die Steuerung abbrechen.",
+                    "Disconnecting this Android device can interrupt control."))
+                active.forEach { id ->
+                    TextButton(onClick = { ask = null; connect(targetId, id) }) {
+                        Text(source(id) + if (id == latestLink) tr(" · zuletzt verbunden", " · last connected") else "")
                     }
                 }
-                revision++
-                editing = null
-            }) { Text(tr("Speichern", "Save")) }
-        }, dismissButton = { TextButton(onClick = { editing = null }) { Text(tr("Abbrechen", "Cancel")) } })
+            } }, confirmButton = { TextButton(onClick = { ask = null }) { Text(tr("Abbrechen", "Cancel")) } })
+    }
+    if (release != null || unconfirmed) {
+        AlertDialog(onDismissRequest = { release = null; unconfirmed = false },
+            title = { Text(if (unconfirmed) tr("Trennung nicht bestätigt", "Disconnect unconfirmed")
+                else tr("Letzte Verbindung trennen?", "Disconnect last source?")) },
+            text = { Text(tr("Die Kopplung bleibt erhalten. Die Steuerung kann abbrechen.",
+                "Pairing is preserved. You may lose control of the device.")) },
+            confirmButton = { release?.let { id -> TextButton(onClick = { release = null; disconnect(id, true) }) {
+                Text(tr("Trennen", "Disconnect"))
+            } } }, dismissButton = { TextButton(onClick = { release = null; unconfirmed = false }) {
+                Text(tr("Schließen", "Close"))
+            } })
+    }
+    editing?.let { id ->
+        DisplayNameDialog(
+            address = address,
+            peer = id.takeUnless { it == "device" },
+            initialName = if (id == "device") title else source(id),
+            initialIcon = symbol(id),
+            demo = demo,
+            dismiss = { editing = null },
+            changed = { revision++ },
+        )
     }
     deleting?.let { id ->
         AlertDialog(
             onDismissRequest = {
                 deleting = null
             },
-            title = { Text(source(id) + tr(" aus dem Kopfhörer entfernen?", " from your headphones?")) },
+            title = { Text(tr(source(id) + " aus dem Kopfhörer entfernen?", "Remove " + source(id) + " from your headphones?")) },
             text = {
                 Text(
-                    tr(
+                    if (id in active) tr("Bitte erst die Verbindung trennen.", "Disconnect this source first.") else tr(
                         "Für die nächste Verbindung musst du das Gerät erneut koppeln.",
                         "You will need to pair this device again to reconnect.",
                     ),
@@ -930,31 +988,10 @@ internal fun Dashboard(
 }
 
 @Composable
-private fun Chip(name: String, icon: String, action: () -> Unit) {
-    Row(
-        Modifier.clip(RoundedCornerShape(17.dp)).background(paper).clickable(onClick = action).padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Glyph(icon, blue, 20)
-        if (name.isNotEmpty()) Text(name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-    }
-}
-
-@Composable
 internal fun DeviceSettingsManager.group(id: String, categories: List<String>): Map<String, Setting> {
     if (id !in categories) return emptyMap()
     val items by getSettingsInCategoryFlow(id).collectAsState(emptyList())
     return remember(items) { items.toMap() }
-}
-
-private fun DeviceSettingsManager.demoPreset(index: Int) {
-    setSettingValues(
-        listOf(
-            "ambientSoundMode" to listOf("NoiseCanceling", "Transparency", "Normal")[index].toValue(),
-            "presetEqualizerProfile" to listOf("SoundcoreSignature", "BassBooster", "Classical")[index].toValue(),
-        ),
-    )
 }
 
 @Composable
@@ -982,21 +1019,13 @@ private fun PeerAction(icon: String, label: String, enabled: Boolean, pinned: Bo
 internal fun FeedbackSettings() {
     val prefs = pilotPreferences()
     var recover by remember { mutableStateOf(prefs.getBoolean("recover", true)) }
-    var tones by remember { mutableStateOf(prefs.getBoolean("tones", true)) }
     PilotToggle(tr("Bei Fehler zurückverbinden", "Reconnect on failure"), recover) {
         recover = it
         prefs.edit { putBoolean("recover", it) }
     }
-    PilotToggle(tr("Dezenter Fehlerton", "Soft error sound"), tones) {
-        tones = it
-        prefs.edit { putBoolean("tones", it) }
+    var warn by remember { mutableStateOf(prefs.getBoolean("warn-last", true)) }
+    PilotToggle(tr("Vor dem Trennen der letzten Verbindung warnen", "Warn before disconnecting the last source"), warn) {
+        warn = it
+        prefs.edit { putBoolean("warn-last", it) }
     }
-    Text(
-        tr(
-            "Der Fehlerton braucht eine aktive Audioausgabe. Der Verbindungston kommt vom Kopfhörer.",
-            "Error feedback requires Bluetooth audio. Your headphones provide the connection tone.",
-        ),
-        fontSize = 12.sp,
-        color = dim,
-    )
 }

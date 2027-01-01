@@ -1,114 +1,122 @@
 package com.oppzippy.openscq30.features.soundcoredevice.service
 
-import android.app.Notification
-import android.app.PendingIntent
-import android.app.Service
+import android.app.*
+import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.Icon
+import android.os.Build
 import com.oppzippy.openscq30.MainActivity
 import com.oppzippy.openscq30.R
+import com.oppzippy.openscq30.lib.bindings.SettingIdValuePair
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
-import com.oppzippy.openscq30.lib.bindings.translateSettingId
-import com.oppzippy.openscq30.lib.bindings.translateValue
+import com.oppzippy.openscq30.lib.wrapper.toValue
+import com.oppzippy.openscq30.ui.*
 import dagger.hilt.android.scopes.ServiceScoped
 import javax.inject.Inject
 
+internal const val PEERS = "corepilot.peers"
+internal const val NOISE = "corepilot.noise"
+internal const val QUICK_ACTION = "com.oppzippy.openscq30.QUICK"
+internal const val PEER_ID = 2181
+internal const val NOISE_ID = 2182
+
+internal fun createQuickChannels(context: Context) {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    for ((id, title) in listOf(
+        PEERS to tr("Multipoint-Schnellwechsel", "Multipoint switching"),
+        NOISE to tr("Geräuschsteuerung", "Noise control"),
+    )) {
+        manager.createNotificationChannel(NotificationChannel(id, title, NotificationManager.IMPORTANCE_LOW).apply {
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+        })
+    }
+}
+
 @ServiceScoped
 class NotificationBuilder @Inject constructor(private val context: Service) {
-    operator fun invoke(
-        status: ConnectionStatus,
-        quickPresetNames: List<String?>,
-        featuredSettingIds: List<String?>,
-    ): Notification {
-        val openAppIntent = Intent(context, MainActivity::class.java)
-        openAppIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    private val system = context.getSystemService(NotificationManager::class.java)
+    private val prefs = context.getSharedPreferences("pilot", 0)
+    private val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    private var slots = emptyList<String>()
+    private var previous = emptyList<String>()
+    private var lastOrder = ""
 
-        val device = if (status is ConnectionStatus.Connected) {
-            status.deviceManager.device
-        } else {
-            null
-        }
+    private fun base(channel: String, title: String) = Notification.Builder(context, channel)
+        .setSmallIcon(R.drawable.pilot_owl_small)
+        .setContentTitle(title).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
+        .setVisibility(Notification.VISIBILITY_PRIVATE)
+        .setContentIntent(PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java), flags))
 
-        val builder = Notification.Builder(context, DeviceService.NOTIFICATION_CHANNEL_ID).setOngoing(true)
-            .setOnlyAlertOnce(true).setSmallIcon(R.drawable.pilot_owl_small).setContentTitle(
-                when (status) {
-                    is ConnectionStatus.AwaitingConnection -> context.getString(R.string.awaiting_connection)
+    fun minimal(): Notification = base(DeviceService.NOTIFICATION_CHANNEL_ID,
+        tr("CorePilot läuft im Hintergrund", "CorePilot is running in the background")).build()
 
-                    is ConnectionStatus.Connected -> context.getString(
-                        R.string.connected_to,
-                        translateDeviceModel(status.deviceManager.device.model()),
-                    )
-
-                    is ConnectionStatus.Connecting -> context.getString(R.string.connecting_to, status.macAddress)
-
-                    ConnectionStatus.Disconnected -> context.getString(R.string.disconnected)
-                },
-            ).setContentText(
-                device?.let {
-                    featuredSettingIds.filterNotNull()
-                        .mapNotNull { device.setting(it)?.let { setting -> Pair(it, setting) } }
-                        .joinToString(separator = "\n") { (settingId, setting) ->
-                            context.getString(
-                                R.string.setting_id_with_value,
-                                translateSettingId(settingId),
-                                translateValue(setting, setting.toValue()),
-                            )
-                        }
-                },
-            ).setContentIntent(
-                PendingIntent.getActivity(
-                    context,
-                    1,
-                    openAppIntent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                ),
-            ).addAction(
-                Notification.Action.Builder(
-                    Icon.createWithResource(context, R.drawable.baseline_headset_off_24),
-                    context.getString(R.string.disconnect),
-                    PendingIntent.getBroadcast(
-                        context,
-                        1,
-                        Intent().apply {
-                            action = DeviceService.ACTION_DISCONNECT
-                            `package` = context.packageName
-                        },
-                        PendingIntent.FLAG_IMMUTABLE,
-                    ),
-                ).build(),
-            )
-
-        // Keep the stored slot index when the first slot is empty.
-        quickPresetNames.take(2).forEachIndexed { index, name ->
-            if (name == null) return@forEachIndexed
-            builder.addAction(
-                buildQuickPresetNotificationAction(
-                    index,
-                    name,
-                    icon = Icon.createWithResource(
-                        context,
-                        if (index == 0) R.drawable.counter_1_24px else R.drawable.counter_2_24px,
-                    ),
-                ),
-            )
-        }
-
-        return builder.build()
+    fun clear() {
+        system.cancel(PEER_ID)
+        system.cancel(NOISE_ID)
+        slots = emptyList()
+        previous = emptyList()
     }
 
-    private fun buildQuickPresetNotificationAction(presetId: Int, name: String, icon: Icon): Notification.Action =
-        Notification.Action.Builder(
-            icon,
-            name,
-            PendingIntent.getBroadcast(
-                context,
-                presetId + 2,
-                Intent().apply {
-                    action = DeviceService.ACTION_QUICK_PRESET
-                    `package` = context.packageName
-                    putExtra(DeviceService.INTENT_EXTRA_PRESET_SLOT_INDEX, presetId)
-                },
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            ),
-        ).build()
+    private fun action(manager: DeviceConnectionManager, channel: String, id: String, label: String,
+                       state: QuickSources? = null): Notification.Action {
+        val ask = state?.ambiguous == true
+        val intent = if (ask) Intent(context, QuickActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else Intent(QUICK_ACTION).setPackage(context.packageName)
+        intent.putExtra("session", manager.sessionId).putExtra("kind", channel).putExtra("target", id)
+            .putExtra("expected", state?.active?.toTypedArray()).putExtra("keep", state?.keep)
+        // Each rendered action has its own identity so a stale tap cannot be redirected.
+        val key = listOf(manager.sessionId, channel, id, state?.active, state?.keep).hashCode()
+        val pending = if (ask) PendingIntent.getActivity(context, key, intent, flags)
+            else PendingIntent.getBroadcast(context, key, intent, flags)
+        return Notification.Action.Builder(null, label, pending).apply {
+            if (Build.VERSION.SDK_INT >= 31) setAuthenticationRequired(true)
+        }.build()
+    }
+
+    fun refresh(manager: DeviceConnectionManager) {
+        val name = prefs.getString("name-${manager.address}", null)
+            ?: translateDeviceModel(manager.device.model()).removePrefix("Soundcore ")
+        val state = if (prefs.getBoolean(PEERS, false)) manager.sources(prefs) else null
+        if (state == null || state.targets.isEmpty()) {
+            system.cancel(PEER_ID)
+        } else {
+            val order = prefs.getString("order-${manager.address}", "").orEmpty()
+            if (order != lastOrder) slots = emptyList()
+            lastOrder = order
+            val released = previous.filter { it in state.targets }
+            slots = quickSlots(slots, (released + state.targets).distinct())
+            // Some devices report the release before the new source connects.
+            // Keep the freed source eligible until its replacement slot opens.
+            previous = (state.active + released.filterNot(slots::contains)).distinct()
+            val connected = state.active.filter(state.order::contains).mapNotNull(state.names::get)
+            val note = base(PEERS, "$name · Multipoint").setContentText(
+                connected.joinToString(" · ").ifBlank { tr("Quelle wählen", "Choose source") })
+            for (id in slots) note.addAction(action(manager, PEERS, id, state.names.getValue(id), state))
+            system.notify(PEER_ID, note.build())
+        }
+        val mode = if (prefs.getBoolean(NOISE, false)) manager.noise() else null
+        if (mode == null) system.cancel(NOISE_ID) else {
+            val note = base(NOISE, "$name · " + noiseLabel(mode))
+            noiseChoices.forEach { note.addAction(action(manager, NOISE, it, noiseLabel(it))) }
+            system.notify(NOISE_ID, note.build())
+        }
+    }
+
+    suspend fun perform(manager: DeviceConnectionManager, intent: Intent): Boolean {
+        if (manager.sessionId != intent.getStringExtra("session")) return false
+        val id = intent.getStringExtra("target") ?: return false
+        val kind = intent.getStringExtra("kind") ?: return false
+        if (!prefs.getBoolean(kind, false)) return false
+        return when (kind) {
+            NOISE -> {
+                if (id !in noiseChoices || manager.noise() == null) return false
+                manager.device.setSettingValues(listOf(SettingIdValuePair("ambientSoundMode", id.toValue())))
+                true
+            }
+            PEERS -> manager.quickSwitch(prefs, id, intent.getStringArrayExtra("expected")?.toList()
+                ?: return false, intent.getStringExtra("keep")) == SwitchResult.CONNECTED
+            else -> false
+        }
+    }
 }

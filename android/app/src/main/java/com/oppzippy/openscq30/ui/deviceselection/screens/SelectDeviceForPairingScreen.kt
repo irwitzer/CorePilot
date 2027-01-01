@@ -13,6 +13,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -36,6 +40,16 @@ fun SelectDeviceForPairingScreen(
     onDescriptorSelected: (ConnectionDescriptor) -> Unit,
     onBackClick: () -> Unit,
 ) {
+    val confirm = remember { mutableStateOf<ConnectionDescriptor?>(null) }
+    confirm.value?.let { choice ->
+        AlertDialog(
+            onDismissRequest = { confirm.value = null },
+            title = { Text(choice.name) },
+            text = { Text(tr("Modell manuell zuordnen? Die Kompatibilität ist ungeprüft.", "Assign this profile manually? Compatibility is unverified.") + " " + translateDeviceModel(model)) },
+            confirmButton = { TextButton(onClick = { confirm.value = null; onDescriptorSelected(choice) }) { Text(tr("Zuordnen", "Assign")) } },
+            dismissButton = { TextButton(onClick = { confirm.value = null }) { Text(tr("Abbrechen", "Cancel")) } },
+        )
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -80,7 +94,7 @@ fun SelectDeviceForPairingScreen(
                     }
                     items(devices.sortedByDescending { it.macAddress in connected }) { descriptor ->
                         AddDeviceCard(
-                            modifier = Modifier.clickable { onDescriptorSelected(descriptor) },
+                            modifier = Modifier.clickable { if (isDemoMode) onDescriptorSelected(descriptor) else confirm.value = descriptor },
                             name = descriptor.name,
                             macAddress = descriptor.macAddress,
                             connected = descriptor.macAddress in connected,

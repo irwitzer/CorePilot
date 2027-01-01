@@ -99,13 +99,53 @@ private fun DeviceSelectionContent(
 ) {
     LaunchedEffect(openAdd) {
         if (openAdd) {
-            navController.navigate(Screen.SelectModelForPairing) { launchSingleTop = true }
+            navController.navigate(Screen.AddAudio) { launchSingleTop = true }
             onAddOpened()
         }
     }
     LaunchedEffect(viewModel) { viewModel.refreshPairedDevices() }
     var refresh by remember { mutableStateOf(0) }
-    val connected = connectedAudio(refresh)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = com.oppzippy.openscq30.ui.pilotPreferences()
+    var basic by remember { mutableStateOf(prefs.getStringSet("basic", emptySet()).orEmpty().toSet()) }
+    var addedBasic by remember { mutableStateOf<AudioEntry?>(null) }
+    fun saveBasic(next: Set<String>) {
+        basic = next
+        prefs.edit().putStringSet("basic", next).apply()
+    }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        refresh++
+        onPauseOrDispose { }
+    }
+    androidx.compose.runtime.DisposableEffect(context) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+                refresh++
+            }
+        }
+        val filter = android.content.IntentFilter(android.bluetooth.BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+        if (android.os.Build.VERSION.SDK_INT >= 30) filter.addAction(android.bluetooth.BluetoothDevice.ACTION_ALIAS_CHANGED)
+        androidx.core.content.ContextCompat.registerReceiver(context, receiver, filter, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    val live = com.oppzippy.openscq30.ui.audioLinks(includeCalls = true).orEmpty()
+    val paired by viewModel.pairedDevices.collectAsState()
+    val saved = paired.orEmpty().filterNot { it.isDemo }.map { it.macAddress }.toSet()
+    val entries by androidx.compose.runtime.produceState(emptyList<AudioEntry>(), refresh, live) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { bondedAudio(context, live) }
+    }
+    val basics = (basic - saved).map { address ->
+        entries.find { it.address == address } ?: AudioEntry(address, "Bluetooth", prefs.getString("basic-$address", null) ?: "Bluetooth", null)
+    }
+    addedBasic?.let { entry ->
+        BasicDetails(entries.find { it.address == entry.address } ?: entry, entry.address in live,
+            close = { addedBasic = null; refresh++ },
+            remove = {
+                saveBasic(basic - entry.address)
+                prefs.edit().remove("basic-${entry.address}").apply()
+                addedBasic = null
+            })
+    }
     NavHost(
         navController = navController,
         startDestination = Screen.Connect,
@@ -122,22 +162,46 @@ private fun DeviceSelectionContent(
             slideOutHorizontally { width -> width / 2 } + fadeOut()
         },
     ) {
+        composable<Screen.AddAudio> {
+            val activity = LocalActivity.current!!
+            LaunchedEffect(Unit) { refresh++ }
+            AudioPicker(entries, live, saved, basic, onBasic = { entry ->
+                prefs.edit().putString("basic-${entry.address}", entry.alias).apply()
+                AudioCache(context, entry.address).schedule()
+                saveBasic(basic + entry.address)
+                addedBasic = entry
+                navController.popBackStack<Screen.Connect>(false)
+            }, onProfile = { entry, model ->
+                val device = PairedDevice(entry.address, model, false)
+                viewModel.pair(activity, device) {
+                    navController.popBackStack<Screen.Connect>(false)
+                    onDeviceSelected(device)
+                }
+            }, manual = { navController.navigate(Screen.SelectModelForPairing) }, back = { navController.popBackStack() })
+        }
         composable<Screen.Connect> {
             val activity = LocalActivity.current!!
-
             DeviceListingScreen(
-                devices = viewModel.pairedDevices.collectAsState().value,
-                connected = connected,
-                onSuggested = { source, model ->
-                    val paired = PairedDevice(source.macAddress, model, false)
-                    viewModel.pair(activity, paired) { onDeviceSelected(paired) }
+                devices = paired,
+                entries = entries,
+                basics = basics,
+                live = live,
+                upgradeBasic = { entry ->
+                    val device = PairedDevice(entry.address, requireNotNull(entry.model), false)
+                    viewModel.pair(activity, device) {
+                        AudioCache(context, entry.address).clear()
+                        saveBasic(basic - entry.address)
+                        prefs.edit().remove("basic-${entry.address}").apply()
+                        onDeviceSelected(device)
+                    }
                 },
+                removeBasic = { saveBasic(basic - it); prefs.edit().remove("basic-$it").apply() },
                 onDeviceClick = { onDeviceSelected(it) },
                 onUnpair = {
                     if (it.macAddress == activeAddress) onActiveRemoved()
                     viewModel.unpair(activity, it)
                 },
-                onAddDeviceClick = { navController.navigate(Screen.SelectModelForPairing) },
+                onAddDeviceClick = { navController.navigate(Screen.AddAudio) },
                 onRefreshClick = {
                     refresh++
                     viewModel.refreshPairedDevices()
@@ -157,12 +221,17 @@ private fun DeviceSelectionContent(
                 devices.value = viewModel.listDevices(screen.model, isDemoMode)
             }
 
-            val devicesValue = devices.value
+            val devicesValue = devices.value?.filter { descriptor ->
+                isDemoMode || entries.any { it.address == descriptor.macAddress && (it.model == null || it.model == screen.model) }
+            }?.map { descriptor ->
+                val match = entries.find { it.address == descriptor.macAddress }
+                if (isDemoMode || match == null) descriptor else ConnectionDescriptor(match.alias, descriptor.macAddress)
+            }
             SelectDeviceForPairingScreen(
                 model = screen.model,
                 isDemoMode = isDemoMode,
                 devices = devicesValue,
-                connected = if (isDemoMode) emptySet() else connected.map { it.macAddress }.toSet(),
+                connected = if (isDemoMode) emptySet() else live,
                 onDemoModeChange = { isDemoMode = it },
                 onDescriptorSelected = {
                     viewModel.pair(
@@ -174,7 +243,12 @@ private fun DeviceSelectionContent(
                         ),
                         onPaired = {
                             navController.popBackStack<Screen.Connect>(false)
-                            if (!isDemoMode) onDeviceSelected(PairedDevice(it.macAddress, screen.model, false))
+                            if (!isDemoMode) {
+                                AudioCache(context, it.macAddress).clear()
+                                saveBasic(basic - it.macAddress)
+                                prefs.edit().remove("basic-${it.macAddress}").apply()
+                                onDeviceSelected(PairedDevice(it.macAddress, screen.model, false))
+                            }
                         },
                     )
                 },
@@ -203,6 +277,9 @@ private fun DeviceSelectionContent(
 private sealed class Screen {
     @Serializable
     data object Connect : Screen()
+
+    @Serializable
+    data object AddAudio : Screen()
 
     @Serializable
     data object SelectModelForPairing : Screen()

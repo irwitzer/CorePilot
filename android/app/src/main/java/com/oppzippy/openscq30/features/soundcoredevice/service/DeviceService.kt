@@ -21,8 +21,6 @@ import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.features.soundcoredevice.ConnectionTrace
 import com.oppzippy.openscq30.features.soundcoredevice.ConnectionTrace.Event
 import com.oppzippy.openscq30.features.soundcoredevice.connectionBackends
-import com.oppzippy.openscq30.features.statusnotification.storage.FeaturedSettingSlotDao
-import com.oppzippy.openscq30.features.statusnotification.storage.QuickPresetSlotDao
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Exception
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
 import com.oppzippy.openscq30.lib.bindings.SettingIdValuePair
@@ -30,7 +28,6 @@ import com.oppzippy.openscq30.lib.wrapper.Value
 import com.oppzippy.openscq30.widget.SettingWidget
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -38,13 +35,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -58,8 +50,25 @@ class DeviceService : LifecycleService() {
 
         const val NOTIFICATION_CHANNEL_ID = "com.oppzippy.openscq30.notification.DeviceServiceChannel"
         const val NOTIFICATION_ID = 1
+        const val PERSISTENT = "permanentConnection"
+        fun channel(context: Context): NotificationChannel = NotificationChannel(
+            NOTIFICATION_CHANNEL_ID,
+            com.oppzippy.openscq30.ui.tr("Permanente Verbindungsanzeige", "Persistent connection status"),
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = com.oppzippy.openscq30.ui.tr(
+                "Zeigt den Hintergrundbetrieb ohne Geräteaktionen an.",
+                "Shows background activity without device actions.",
+            )
+            enableVibration(false)
+            enableLights(false)
+            setSound(null, null)
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(this)
+        }
 
-        const val ACTION_QUICK_PRESET = "com.oppzippy.openscq30.broadcast.QuickPreset"
+        private val live = MutableStateFlow<DeviceConnectionManager?>(null)
+        internal val current = live.asStateFlow()
+
         const val ACTION_DISCONNECT = "com.oppzippy.openscq30.broadcast.Disconnect"
         const val ACTION_SEND_NOTIFICATION = "com.oppzippy.openscq30.broadcast.SendNotification"
         const val ACTION_SET_SETTING_VALUE = "com.oppzippy.openscq30.broadcast.SetSettingValue"
@@ -67,7 +76,7 @@ class DeviceService : LifecycleService() {
 
         private val ACTIONS = listOf(
             ACTION_DISCONNECT,
-            ACTION_QUICK_PRESET,
+            QUICK_ACTION,
             ACTION_SEND_NOTIFICATION,
             ACTION_SET_SETTING_VALUE,
             ACTION_UPDATE_WIDGET,
@@ -89,31 +98,15 @@ class DeviceService : LifecycleService() {
     @Inject
     lateinit var notificationBuilder: NotificationBuilder
 
-    @Inject
-    lateinit var quickPresetSlotDao: QuickPresetSlotDao
-
-    @Inject
-    lateinit var featuredSettingSlotDao: FeaturedSettingSlotDao
-
     val connectionStatusFlow: MutableStateFlow<ConnectionStatus> =
         MutableStateFlow(ConnectionStatus.AwaitingConnection)
 
-    private var quickPresetNames = connectionStatusFlow.flatMapLatest { connectionStatus ->
-        if (connectionStatus is ConnectionStatus.Connected) {
-            val device = connectionStatus.deviceManager.device
-            quickPresetSlotDao.allNames(device.model())
-        } else {
-            flowOf(emptyList())
-        }
-    }.stateIn(lifecycleScope, SharingStarted.Lazily, emptyList())
-    private var featuredSettingIds = connectionStatusFlow.flatMapLatest { connectionStatus ->
-        if (connectionStatus is ConnectionStatus.Connected) {
-            val device = connectionStatus.deviceManager.device
-            featuredSettingSlotDao.allSettingIds(device.model())
-        } else {
-            flowOf(emptyList())
-        }
-    }.stateIn(lifecycleScope, SharingStarted.Lazily, emptyList())
+    private val preferences by lazy { getSharedPreferences("pilot", 0) }
+    private val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key == PEERS || key == NOISE || key == "permanent" ||
+            key.startsWith("name-") || key.startsWith("order-") || key.startsWith("pin-") ||
+            key.startsWith("hidden-")) sendNotification()
+    }
 
     private val broadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -123,32 +116,20 @@ class DeviceService : LifecycleService() {
                     disconnect()
                 }
 
-                ACTION_QUICK_PRESET -> {
-                    val presetIndex = intent.getIntExtra(INTENT_EXTRA_PRESET_SLOT_INDEX, Int.MIN_VALUE)
-                    if (presetIndex == Int.MIN_VALUE) {
-                        Log.e(TAG, "got ACTION_QUICK_PRESET, but INTENT_EXTRA_PRESET_SLOT_INDEX is not specified")
-                        return
-                    }
-                    val presetName = quickPresetNames.value.getOrNull(presetIndex) ?: return
+                QUICK_ACTION -> {
+                    val manager = active ?: return
                     lifecycleScope.launch {
-                        connectionStatusFlow.value.let {
-                            if (it is ConnectionStatus.Connected) {
-                                val device = it.deviceManager.device
-                                session.quickPresetHandler().use { quickPresetHandler ->
-                                    try {
-                                        val preset = quickPresetHandler.quickPresets(device).find {
-                                            it.name ==
-                                                presetName
-                                        }
-                                        if (preset != null && com.oppzippy.openscq30.ui.canActivate(preset)) {
-                                            quickPresetHandler.activate(device, presetName)
-                                        }
-                                    } catch (ex: OpenScq30Exception) {
-                                        Log.e(TAG, "error activating quick preset", ex)
-                                    }
-                                }
-                            }
+                        val success = try {
+                            notificationBuilder.perform(manager, intent)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            false
                         }
+                        if (!success && manager === active) Toast.makeText(applicationContext,
+                            com.oppzippy.openscq30.ui.tr("Aktion nicht bestätigt", "Action unconfirmed"),
+                            Toast.LENGTH_SHORT).show()
+                        sendNotification()
                     }
                 }
 
@@ -200,12 +181,32 @@ class DeviceService : LifecycleService() {
         }
     }
 
+    // System broadcasts are hints only. Verify against Android before closing a session.
+    private val radio = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val current = active ?: return
+            if (current.demo) return
+            val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
+            if (adapter?.isEnabled == false) {
+                disconnect()
+                return
+            }
+            val device = IntentCompat.getParcelableExtra(intent, android.bluetooth.BluetoothDevice.EXTRA_DEVICE,
+                android.bluetooth.BluetoothDevice::class.java)
+            if (android.os.Build.VERSION.SDK_INT >= 33 && intent.getIntExtra(
+                    android.bluetooth.BluetoothDevice.EXTRA_TRANSPORT, android.bluetooth.BluetoothDevice.TRANSPORT_AUTO,
+                ) == android.bluetooth.BluetoothDevice.TRANSPORT_LE) return
+            if (device?.address == current.address &&
+                intent.action == android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED) disconnect()
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         _isRunning.value = true
 
-        lifecycleScope.launch { quickPresetNames.collectLatest { sendNotification() } }
-        lifecycleScope.launch { featuredSettingIds.collectLatest { sendNotification() } }
+        preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
+        notificationBuilder.clear()
 
         ContextCompat.registerReceiver(
             this,
@@ -214,7 +215,12 @@ class DeviceService : LifecycleService() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
 
+        ContextCompat.registerReceiver(this, radio, IntentFilter().apply {
+            addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
+        }, ContextCompat.RECEIVER_EXPORTED)
         createNotificationChannel()
+        createQuickChannels(this)
         // A service may receive many start intents. Observe each stream once per lifetime.
         lifecycleScope.launch {
             connectionStatusFlow.collectLatest { connectionStatus ->
@@ -235,6 +241,7 @@ class DeviceService : LifecycleService() {
                 if (it == ConnectionStatus.Disconnected) {
                     // A fast failure can precede the binder's first observation.
                     // Release bound clients even if they never saw Connecting.
+                    cancelNotification()
                     _isRunning.value = false
                     stopSelf()
                 }
@@ -243,7 +250,7 @@ class DeviceService : LifecycleService() {
         lifecycleScope.launch {
             connectionStatusFlow.collectLatest {
                 if (it is ConnectionStatus.Connected) {
-                    it.deviceManager.watchForChangeNotification.debounce(500.milliseconds).collectLatest {
+                    it.deviceManager.watchForChangeNotification.collectLatest {
                         sendNotification()
                     }
                 }
@@ -268,17 +275,24 @@ class DeviceService : LifecycleService() {
     private var requestedAddress: String? = null
     private var active: DeviceConnectionManager? = null
 
+    private var persistent = false
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         _isRunning.value = true
-        startForeground(NOTIFICATION_ID, buildNotification())
-        intent?.getStringExtra(INTENT_EXTRA_MAC_ADDRESS)?.let { address ->
-            if (!address.equals(requestedAddress, ignoreCase = true)) connect(address)
+        persistent = intent?.getBooleanExtra(PERSISTENT, true) ?: true
+        if (persistent) {
+            startForeground(NOTIFICATION_ID, notificationBuilder.minimal())
+        } else {
+            stopForeground(STOP_FOREGROUND_REMOVE)
         }
-        return START_REDELIVER_INTENT
+        intent?.getStringExtra(INTENT_EXTRA_MAC_ADDRESS)?.let { address ->
+            if (!address.equals(requestedAddress, ignoreCase = true)) connect(address, intent.getBooleanExtra("demo", false))
+        }
+        return if (persistent) START_REDELIVER_INTENT else START_NOT_STICKY
     }
 
-    private fun connect(address: String) {
+    private fun connect(address: String, demo: Boolean) {
         val previous = request
         previous?.cancel()
         failure.value = null
@@ -296,8 +310,9 @@ class DeviceService : LifecycleService() {
                 )
                 try {
                     ensureActive()
-                    val manager = DeviceConnectionManager(device, trace, address)
+                    val manager = DeviceConnectionManager(device, trace, address, demo)
                     active = manager
+                    live.value = manager
                     trace.mark(Event.CONNECTED)
                     connectionStatusFlow.value = ConnectionStatus.Connected(manager)
                 } catch (failure: Exception) {
@@ -319,6 +334,8 @@ class DeviceService : LifecycleService() {
     }
 
     private fun releaseDevice() {
+        live.compareAndSet(active, null)
+        notificationBuilder.clear()
         active?.let {
             it.trace.mark(Event.DISCONNECTED)
             it.close()
@@ -327,6 +344,7 @@ class DeviceService : LifecycleService() {
     }
 
     private fun disconnect() {
+        cancelNotification()
         request?.cancel()
         requestedAddress = null
         connectionStatusFlow.value = ConnectionStatus.Disconnected
@@ -336,6 +354,8 @@ class DeviceService : LifecycleService() {
     override fun onDestroy() {
         super.onDestroy()
         unregisterReceiver(broadcastReceiver)
+        unregisterReceiver(radio)
+        preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
         cancelNotification()
         disconnect()
         MainScope().launch {
@@ -345,35 +365,30 @@ class DeviceService : LifecycleService() {
     }
 
     private fun createNotificationChannel() {
-        val channel = NotificationChannel(
-            NOTIFICATION_CHANNEL_ID,
-            "Device Connection Service",
-            NotificationManager.IMPORTANCE_LOW,
-        )
-        channel.enableVibration(false)
-        channel.enableLights(false)
-        channel.setSound(null, null)
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(channel)
+        channel(this)
     }
 
     private fun sendNotification() {
-        val notificationManager =
-            getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        notificationManager.notify(NOTIFICATION_ID, buildNotification())
+        val manager = active ?: return
+        if (manager.connectionStatusFlow.value != com.oppzippy.openscq30.lib.bindings.ConnectionStatus.Connected) {
+            notificationBuilder.clear()
+            return
+        }
+        try {
+            notificationBuilder.refresh(manager)
+        } catch (_: SecurityException) {
+            notificationBuilder.clear()
+        } catch (_: IllegalStateException) {
+            notificationBuilder.clear()
+        }
     }
 
     private fun cancelNotification() {
-        val notificationManager =
-            getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        notificationManager.cancel(NOTIFICATION_ID)
+        persistent = false
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        notificationBuilder.clear()
+        getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
     }
-
-    private fun buildNotification(): Notification = notificationBuilder(
-        status = connectionStatusFlow.value,
-        quickPresetNames = quickPresetNames.value,
-        featuredSettingIds = featuredSettingIds.value,
-    )
 
     private val binder = MyBinder()
 

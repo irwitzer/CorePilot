@@ -9,6 +9,10 @@ import kotlin.time.TimeSource
 internal class ConnectionTrace {
     enum class Event {
         REQUEST,
+        AUDIO_REQUEST,
+        AUDIO_SETTINGS,
+        AUDIO_READY,
+        AUDIO_TIMEOUT,
         CONNECTED,
         FAILED,
         CANCELLED,
@@ -27,6 +31,7 @@ internal class ConnectionTrace {
         CONNECTING_PEER,
         RESTORING,
         RESTORED,
+        RECOVERY_FAILED,
         SWITCH_CONFIRMED,
         SETTINGS_SENT,
         SETTINGS_FAILED,

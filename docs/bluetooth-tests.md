@@ -1,5 +1,49 @@
 # Bluetooth-Tests und Sniffing
 
+## CorePilot 2.18.0
+
+Die Debug-Ereignisse `AUDIO_REQUEST`, `AUDIO_SETTINGS`, `AUDIO_READY` und `AUDIO_TIMEOUT` messen ab der manuellen Gerätewahl. Zeit in den Systemeinstellungen zählt mit. Der anschließende Steuerungsaufbau verwendet eine eigene Messung von `REQUEST` bis `CONNECTED`. Beide Messungen enthalten weder Gerätenamen noch Adressen.
+
+- Auf einem Galaxy Tab unter Android 14 die CorePilot-Kachel über die App hinzufügen. Ohne aktive Steuerung erschienen vier gespeicherte Geräte. Beim Antippen der getrennten Motion Boom öffnete Android die Bluetooth-Einstellungen. Derselbe Weg funktionierte auf der Startseite.
+- Im Android-17-Emulator im Sport-X20-Demo-Modus die Kachel öffnen, Tablet auswählen und die geschützte Verbindung prüfen. Beim Sortieren auf der Startseite müssen Vorschau und Nachbarn mitwandern. Über dem Stift muss das Ziel hervorgehoben werden und nach dem Loslassen der Namensdialog aufgehen.
+- Bei aktivem Multipoint bis zu drei freie, sichtbare Quellen anbieten. Nach einem Wechsel prüfen, dass die beiden anderen Tasten ihre Position behalten. Die Geräuschsteuerung und den Dienststatus unabhängig testen. Nach dem Trennen dürfen keine veralteten Schnellaktionen bleiben.
+- Noch am echten Gerät prüfen, ob Android 17 bei gültiger Companion-Zuordnung eine A2DP- oder LE-Audio-Verbindung herstellt. Ohne Zuordnung, nach verweigerter Berechtigung und bei ausgeschaltetem Bluetooth auch die Systemdialoge prüfen. Eine Telefonieverbindung allein genügt für den Medientest nicht.
+
+## CorePilot 2.17.0
+
+- In einer getrennten Testinstallation den Sport X20 über **Speichern und prüfen** in den Basismodus aufnehmen. Am Galaxy Tab S6 Lite mit aktiver Telefonieverbindung ohne A2DP lieferte SDP sieben Kennungen. Fünf davon waren bekannt (SPP, HSP, A2DP Sink, AVRCP, HFP). Die Mediensteuerung blieb gesperrt. Abbrechen während einer erneuten Abfrage wurde geprüft.
+- Bei den gekoppelten, getrennten Philips TAT1209 zeigte Android vier gespeicherte Dienste. Die Anzeige muss diese als Cache kennzeichnen, das generische In-Ear-Bild verwenden und auf die Verbindung warten.
+- Mit einem LE-Audiogerät separat testen. Gerätewerte mit einer unabhängigen Anzeige vergleichen. Deskriptoren und private Merkmale müssen unverändert bleiben. Verbindung während der Abfrage lösen, den Dialog schließen und erneut öffnen. Keine Livewerte aus der vorherigen Sitzung übernehmen. Dieser Hardwaretest steht noch aus.
+- [Prüfkatalog und Treiberentwicklung](adding-devices.md) erklären die Grenzen und den Testaufbau.
+
+## CorePilot 2.15.0
+
+- [Select 4 Go](select-4-go.md) mit der originalen Kurve und [Motion Boom](motion-boom.md) mit zwei Quellen prüfen. Nach Ausgabewechsel auf dem Tablet beide Richtungen prüfen. Der PC-Helfer darf ohne passende Ausgabe oder bei mehreren aktiven Playern keinen Player starten.
+- 247 Rust-Tests, 27 JVM-Tests, 29 Instrumentierungstests und 39 synthetische Wireshark-Pakete bestanden. Android 17 im Emulator, Android 14 auf dem Galaxy Tablet und Android 12 auf dem Moto G Pro.
+- Je vier Kaltstarts mit `am start -W -S` im Debug-Build, TotalTime in ms. Samsung SM-P619 2408, 1997, 1928, 1895. Moto G Pro 2583, 2514, 2528, 2548. Vorversion 2.13.1 auf dem Moto 3317, 2528, 2548, 2541. Median 1962,5 ms auf dem Tablet und 2538 ms auf dem Moto gegenüber 2544,5 ms zuvor. Die kleine Stichprobe zeigt keine belastbare Beschleunigung. Die Zeit bis zur vollständigen Bluetooth-Synchronisation wurde damit nicht gemessen.
+
+## CorePilot 2.14.0
+
+- [Motion Boom A3118 mit Firmware 00.55](motion-boom.md) mit zwei verbundenen Audioquellen prüfen. Lokale Übernahme mit pausiertem Player wiederholen. Bei anderer Medienausgabe muss die Übernahme gesperrt bleiben.
+- Timer, EQ, BassUp, Ansagen und Lautstärke nach dem Wechsel zurücklesen. Ausschalten abbrechen und Verbindung prüfen. Nur bei erreichbarer Einschalttaste wirklich ausschalten.
+
+## CorePilot 2.13.1
+
+- Zwei aktive Quellen ohne Pin prüfen. Die letzte Verbindung separat von der Wiedergabe betrachten. Ohne gesicherte Nutzung nachfragen. Beim Trennen des Steuergeräts können Rückmeldung und Folgebefehl ausbleiben.
+- Beim Ziehen auf die bereits aktive Quelle darf keine Trennung erfolgen. Kurz antippen trennt ausdrücklich. Pin nach bestätigter Trennung prüfen. Ausgeblendete Quellen zählen mit. Abbrechen im Löschdialog darf die Reihenfolge nicht ändern.
+- Basisgerät bei mehreren Ausgängen, Routenwechsel, fehlender Bluetooth-Freigabe und ausbleibender SDP-Antwort prüfen. Kein Schreibbefehl beim Dienstetest. Die App startet den Kopplungsmodus nicht automatisch.
+- Nur im isolierten Testprofil zurücksetzen. Vor dem Import Version, Prüfsumme, Geräte und Profile prüfen. Ordnerfreigabe entziehen, wöchentliche Sicherung und erneute Freigabe prüfen. Bei Gerätewechsel Bluetooth-Kopplungen separat herstellen.
+
+## Wireshark für Android-HCI-Dateien
+
+Das passive Lua-Plugin in `tools/wireshark/plugins/soundcore.lua` wertet die von Wireshark bereitgestellten Nutzdaten aus. Es sendet keine Befehle. Es verwendet `data.data` bei RFCOMM und `btatt.value` bei ATT. Bereits von anderen Protokollen vollständig beanspruchte Daten oder verschlüsselte Inhalte können unsichtbar bleiben. Die Protokollspalte kann weiterhin RFCOMM oder ATT zeigen. Über den Anzeigefilter `soundcore` suchen.
+
+- `soundcore.command == 0x0b01` zeigt Multipoint-Anfragen und Antworten. `soundcore.part` und `soundcore.parts` geben die Reihenfolge der Listenteile an. `soundcore.peer`, `soundcore.peer_name` und `soundcore.connected` enthalten private Daten.
+- `soundcore.command == 0x0b83` bezeichnet das Vergessen einer Quelle. Trennen verwendet `0x0b81`. Modellabhängige Bedeutungen immer durch Vergleich kontrollierter Aktionen prüfen.
+- `soundcore.unknown == 1` zeigt neue Befehle mit bekannter Signatur. `soundcore.invalid || soundcore.incomplete || soundcore.mismatch` findet auffällige Frames. Bei fehlender Prüfsumme wie beim A3116 die Soundcore-Einstellung „Expect checksum suffix“ abschalten. Im Zweifel Rohdaten behalten.
+- Das Plugin erkennt die beiden bekannten Fünf-Byte-Präfixe. Teilstücke ab vollständigem Präfix werden nur innerhalb einer gerichteten RFCOMM-Verbindung zusammengesetzt. Der Pufferspeicher ist begrenzt auf 32 offene Nachrichten bis je 16 KiB, weniger als 512 Frames Abstand und 128 Einträge für erneutes Auslesen. ATT-Werte werden separat behandelt. Keine Zuordnung allein aus Zeitnähe ableiten.
+- Test mit installiertem Plugin aus Repo über `python -I -B tools/wireshark/check.py <Pfad-zu-tshark.exe>`. Die synthetische Datei entsteht im temporären Verzeichnis. Sie enthält keine echte Gerätekommunikation.
+
 ## Offene Leitfrage
 
 Unter welchen Bedingungen kann ein gekoppeltes Smartphone die Medienverbindung zum Sport X20 anfordern, wenn gerade ein anderes Gerät verbunden ist? Getrennt nachweisen, wer den Vorgang auslöst und wer ihn bestätigt.
@@ -34,7 +78,7 @@ Vor jedem Lauf notieren, welcher physische X20 benutzt wird. Für Berichte neutr
 
 ## Messung und Datenschutz
 
-Unter **Mehr → App-Einstellungen → Diagnose** direkt nach dem Versuch das gefilterte Protokoll kopieren. Pro Lauf Startzeit, Ziel, wahrgenommenen Ton, tatsächliche Audioausgabe und Ergebnis notieren. Bei CorePilotBT ist id die Sitzung und ms die Zeit seit Beginn der Ablaufmessung. Für die Wechseldauer nur Differenzen derselben Sitzung auswerten.
+Unter **Mehr → App-Einstellungen → Diagnose** direkt nach dem Versuch das gefilterte Protokoll kopieren. Pro Lauf Startzeit, Ziel, wahrgenommenen Ton, tatsächliche Audioausgabe und Ergebnis notieren. CorePilotBT vergibt getrennte IDs für die Sitzung und jeden Wechsel. Für die Wechseldauer nur Zeitdifferenzen derselben Wechsel-ID auswerten. PEERS_UPDATED gehört zur Sitzung. Bei fehlender oder fragmentarischer Quellenliste darf kein Folgebefehl eine Verbindung verdrängen.
 
 Erwartete Abfolge bei belegtem Platz: RELEASING → SLOT_FREE → CONNECTING_PEER → SWITCH_CONFIRMED. Beim Fehlschlag je nach Zustand RESTORING und gegebenenfalls RESTORED. SETTINGS_SENT ist keine Verbindungsbestätigung. Vor einer Änderung der Wartezeiten prüfen, ob eine verspätete Antwort eintrifft, ein anderer Platz belegt wurde oder die Steuerverbindung abbrach.
 

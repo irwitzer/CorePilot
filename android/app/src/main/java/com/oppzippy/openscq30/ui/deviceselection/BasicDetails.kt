@@ -1,0 +1,114 @@
+@file:Suppress("DEPRECATION")
+@file:android.annotation.SuppressLint("MissingPermission")
+package com.oppzippy.openscq30.ui.deviceselection
+
+import android.content.*
+import android.media.*
+import android.provider.Settings
+import android.view.KeyEvent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.oppzippy.openscq30.ui.*
+import kotlinx.coroutines.*
+
+@Composable
+internal fun BasicDetails(entry: AudioEntry, live: Boolean, close: () -> Unit, upgrade: (() -> Unit)? = null, remove: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = pilotPreferences()
+    val audio = remember { context.getSystemService(AudioManager::class.java)!! }
+    val address = entry.address
+    val connect = rememberAudioConnect(audioLinks()) { }
+    var name by remember { mutableStateOf(prefs.getString("name-$address", null)) }
+    var editing by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var output by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleStartEffect(live) {
+        val job = kotlinx.coroutines.CoroutineScope(Dispatchers.Main.immediate).launch {
+            while (isActive) {
+                output = live && audio.isOutput(address, context)
+                playing = output && audio.isMusicActive
+                delay(1200)
+            }
+        }
+        onStopOrDispose { job.cancel() }
+    }
+    Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextButton(onClick = close, modifier = Modifier.align(Alignment.Start)) { Text(tr("‹ Geräte", "‹ Devices")) }
+                Image(painterResource(entry.artwork()), null, Modifier.fillMaxWidth().height(126.dp))
+                Text(name ?: entry.alias, style = MaterialTheme.typography.headlineSmall)
+                Text(if (live) tr("Audio verbunden", "Audio connected") else tr("Nicht verbunden", "Disconnected"))
+                Text(tr("Basismodus · Android verwaltet die Kopplung.", "Basic mode · Android manages pairing."))
+                if (upgrade != null) {
+                    Button(onClick = upgrade) { Text(tr("Modellsteuerung einrichten", "Enable model controls")) }
+                }
+                CapabilityPanel(address, live)
+                HorizontalDivider()
+                Text(if (output) tr("Android-Medienausgabe aktiv", "Android media output active")
+                    else tr("Medienausgabe nicht eindeutig zugeordnet", "Media route not confirmed"))
+                if (output) {
+                    Text(if (playing) tr("Wiedergabe aktiv", "Playing") else tr("Keine aktive Musik", "No music playing"))
+                    Row {
+                        fun volume(direction: Int) {
+                            if (live && audio.isOutput(address, context) && !audio.isVolumeFixed) runCatching {
+                                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+                            }
+                        }
+                        TextButton(enabled = !audio.isVolumeFixed, onClick = { volume(-1) }) { Text("−") }
+                        OutlinedButton(onClick = {
+                            if (live && audio.isOutput(address, context)) runCatching {
+                                for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP))
+                                    audio.dispatchMediaKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+                            }
+                        }) { Text("Play / Pause") }
+                        TextButton(enabled = !audio.isVolumeFixed, onClick = { volume(1) }) { Text("+") }
+                    }
+                }
+                TextButton(onClick = { editing = true }) { Text(tr("Anzeigename", "Display name")) }
+                if (!live) Button(onClick = { connect(address) }) {
+                    Text(tr("Verbinden", "Connect"))
+                }
+                TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) {
+                    Text(tr("Bluetooth-Einstellungen", "Bluetooth settings"))
+                }
+                TextButton(onClick = { deleting = true }) { Text(tr("Aus CorePilot entfernen", "Remove from CorePilot")) }
+            }
+        }
+    }
+    if (editing) {
+        var input by remember { mutableStateOf(name ?: entry.alias) }
+        fun save(value: String?) {
+            prefs.edit().putString("name-$address", value).apply()
+            name = value
+            editing = false
+        }
+        AlertDialog(onDismissRequest = { editing = false }, text = { Column {
+            OutlinedTextField(input, { input = it.take(36) }, singleLine = true)
+            TextButton(onClick = { save(null) }) { Text(tr("Android-Namen verwenden", "Use Android name")) }
+            AndroidAliasButton(address, input) { save(null) }
+        } }, confirmButton = { TextButton(enabled = input.isNotBlank(), onClick = { save(input.trim()) }) { Text(tr("Speichern", "Save")) } },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text(tr("Abbrechen", "Cancel")) } })
+    }
+    if (deleting) AlertDialog(onDismissRequest = { deleting = false }, title = { Text(name ?: entry.alias) },
+        text = { Text(tr("Aus CorePilot entfernen? Die Kopplung bleibt erhalten.", "Remove from CorePilot? Android pairing is preserved.")) },
+        confirmButton = { TextButton(onClick = {
+            AudioCache(context, address).clear()
+            prefs.edit().remove("name-$address").apply()
+            remove()
+        }) { Text(tr("Entfernen", "Remove")) } },
+        dismissButton = { TextButton(onClick = { deleting = false }) { Text(tr("Abbrechen", "Cancel")) } })
+}

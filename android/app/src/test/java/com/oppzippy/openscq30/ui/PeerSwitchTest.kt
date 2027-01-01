@@ -10,6 +10,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PeerSwitchTest {
+    @Test fun hiddenAndPinnedSlotsStayInPlace() {
+        val natural = listOf("a", "hidden", "b", "pin", "c")
+        val moved = reorderSubset(natural, listOf("a", "b", "c"), "a", "c")
+        assertEquals(listOf("b", "hidden", "c", "pin", "a"), moved)
+        assertEquals(moved, orderedPeers(moved, natural, null))
+        assertEquals("pin", orderedPeers(moved, natural, "pin").first())
+        assertEquals(natural, reorderSubset(natural, listOf("a", "b"), "pin", "a"))
+    }
+
+    @Test fun weeklyTiming() {
+        val week = com.oppzippy.openscq30.ui.settings.WEEK_MS
+        assertTrue(com.oppzippy.openscq30.ui.settings.archiveDue(week + 15, 15))
+        assertTrue(!com.oppzippy.openscq30.ui.settings.archiveDue(week, 15))
+    }
+
     private val ids = listOf("phone", "old", "new", "other", "tv")
     private val initial = PeerState(ids, ids.take(2))
     private val state = MutableStateFlow(initial)
@@ -28,6 +43,13 @@ class PeerSwitchTest {
         }
         assertEquals(SwitchResult.RESTORED, result)
         assertEquals(listOf(listOf("phone", "new"), listOf("phone", "old")), writes)
+    }
+
+    @Test fun rightEdgeAndAnchorsSurviveResizeAndReorder() {
+        assertEquals(320, anchorPosition(ids, "end", 0f, 160, 320))
+        assertEquals(150, anchorPosition(ids, "old", .5f, 100, 300))
+        assertEquals(250, anchorPosition(ids.reversed(), "old", .5f, 100, 250))
+        assertEquals(0, anchorPosition(ids, "missing", .5f, 100, 300))
     }
 
     @Test fun reorderRespectsPinAndBounds() {
@@ -86,12 +108,20 @@ class PeerSwitchTest {
         assertEquals(1, writes.size)
     }
 
-    @Test fun hintEnvelopeIsQuietAndShort() {
-        for (ok in listOf(true, false)) {
-            val signal = hintSamples(ok)
-            assertEquals(14400, signal.size)
-            assertTrue(signal.all { it.toInt() in -2300..2300 })
-            assertTrue(signal.first().toInt() == 0 && signal.last().toInt() == 0)
-        }
+    @Test fun recoveryRetriesOnlyOnce() = runTest {
+        assertEquals(SwitchResult.RECOVERY_FAILED, switch { state.value = initial.copy(active = listOf("phone")) })
+        assertEquals(2, writes.count { "old" in it })
+    }
+
+    @Test fun lateSuccessWinsDuringRecovery() = runTest {
+        assertEquals(SwitchResult.CONNECTED, switch {
+            state.value = initial.copy(active = if ("old" in it) listOf("phone", "new") else listOf("phone"))
+        })
+        assertEquals(3, writes.size)
+    }
+
+    @Test fun missingHostStopsRecovery() = runTest {
+        assertEquals(SwitchResult.FAILED, switch { state.value = PeerState(ids, emptyList()) })
+        assertEquals(1, writes.size)
     }
 }

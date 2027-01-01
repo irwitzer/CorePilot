@@ -3,6 +3,8 @@ package com.oppzippy.openscq30.ui
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothHeadset
+import android.bluetooth.BluetoothLeAudio
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
@@ -23,22 +25,28 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
-// A2DP describes the media link, not whether audio is currently playing.
+// Device discovery also accepts a calls-only connection. Media controls verify the route separately.
 // A missing permission, unavailable proxy or binder failure means unknown.
 @SuppressLint("MissingPermission")
 @Composable
-internal fun audioLinks(): Set<String>? {
+internal fun audioLinks(includeCalls: Boolean = false): Set<String>? {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var links by remember { mutableStateOf<Set<String>?>(null) }
-    DisposableEffect(context, lifecycle) {
+    DisposableEffect(context, lifecycle, includeCalls) {
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
-        var proxy: BluetoothProfile? = null
-        var bound = false
+        val profiles = buildList {
+            add(BluetoothProfile.A2DP)
+            if (includeCalls) add(BluetoothProfile.HEADSET)
+            if (Build.VERSION.SDK_INT >= 33) add(BluetoothProfile.LE_AUDIO)
+        }
+        val proxies = mutableMapOf<Int, BluetoothProfile>()
+        val bound = mutableSetOf<Int>()
         var disposed = false
         fun refresh() {
             links = try {
-                proxy?.connectedDevices?.map { it.address.uppercase() }?.toSet()
+                if (proxies.isEmpty() || adapter?.isEnabled != true) null
+                else proxies.values.flatMap { it.connectedDevices }.mapTo(mutableSetOf()) { it.address.uppercase() }
             } catch (_: SecurityException) {
                 null
             }
@@ -49,12 +57,13 @@ internal fun audioLinks(): Set<String>? {
                     adapter?.closeProfileProxy(profile, service)
                     return
                 }
-                proxy = service
+                proxies[profile] = service
                 refresh()
             }
             override fun onServiceDisconnected(profile: Int) {
-                proxy = null
-                links = null
+                if (disposed) return
+                proxies.remove(profile)
+                refresh()
             }
         }
         fun check() {
@@ -65,11 +74,14 @@ internal fun audioLinks(): Set<String>? {
                 links = null
                 return
             }
-            if (!bound) {
-                bound = try {
-                    adapter.getProfileProxy(context, listener, BluetoothProfile.A2DP)
+            for (profile in profiles) {
+                if (profile in bound) continue
+                try {
+                    if (adapter.getProfileProxy(context, listener, profile)) bound.add(profile)
                 } catch (_: SecurityException) {
-                    false
+                    // Permission may have changed since the activity resumed.
+                    links = null
+                    return
                 }
             }
             refresh()
@@ -82,6 +94,8 @@ internal fun audioLinks(): Set<String>? {
             receiver,
             IntentFilter().apply {
                 addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+                if (includeCalls) addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
+                if (Build.VERSION.SDK_INT >= 33) addAction(BluetoothLeAudio.ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED)
                 addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             },
             ContextCompat.RECEIVER_EXPORTED,
@@ -92,7 +106,7 @@ internal fun audioLinks(): Set<String>? {
             disposed = true
             lifecycle.removeObserver(observer)
             context.unregisterReceiver(receiver)
-            proxy?.let { adapter?.closeProfileProxy(BluetoothProfile.A2DP, it) }
+            proxies.toMap().forEach { (id, proxy) -> adapter?.closeProfileProxy(id, proxy) }
         }
     }
     return links

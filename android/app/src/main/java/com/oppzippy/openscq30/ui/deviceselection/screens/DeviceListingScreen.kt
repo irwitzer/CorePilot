@@ -35,14 +35,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
-import com.oppzippy.openscq30.lib.wrapper.ConnectionDescriptor
+import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
+import com.oppzippy.openscq30.ui.deviceselection.AudioRow
 import com.oppzippy.openscq30.lib.wrapper.PairedDevice
 import com.oppzippy.openscq30.ui.ActionRow
 import com.oppzippy.openscq30.ui.Block
 import com.oppzippy.openscq30.ui.deviceselection.components.ConnectToDeviceCard
-import com.oppzippy.openscq30.ui.deviceselection.matchedModel
 import com.oppzippy.openscq30.ui.dim
-import com.oppzippy.openscq30.ui.mint
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
 import com.oppzippy.openscq30.ui.tr
 import com.oppzippy.openscq30.ui.utils.Loading
@@ -50,10 +49,13 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DeviceListingScreen(
+internal fun DeviceListingScreen(
     devices: List<PairedDevice>?,
-    connected: List<ConnectionDescriptor> = emptyList(),
-    onSuggested: (ConnectionDescriptor, String) -> Unit = { _, _ -> },
+    entries: List<AudioEntry> = emptyList(),
+    basics: List<AudioEntry> = emptyList(),
+    live: Set<String> = emptySet(),
+    upgradeBasic: ((AudioEntry) -> Unit)? = null,
+    removeBasic: (String) -> Unit = {},
     onRefreshClick: () -> Unit = {},
     onInfoClick: () -> Unit = {},
     onDeviceClick: (PairedDevice) -> Unit = {},
@@ -111,50 +113,17 @@ fun DeviceListingScreen(
                 // child needs to be scrollable so that pull to refresh works
                 if (devices == null) {
                     Loading()
-                } else if (devices.isEmpty()) {
+                } else if (devices.isEmpty() && basics.isEmpty()) {
                     CenteredScrollableBox {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            connected.forEach { source ->
-                                val model = remember(source.name) { matchedModel(source.name) }
-                                Block {
-                                    Text(
-                                        tr("●  Mit diesem Handy verbunden", "●  Connected to this phone"),
-                                        color = mint,
-                                    )
-                                    ActionRow(
-                                        "phones",
-                                        source.name,
-                                        if (model !=
-                                            null
-                                        ) {
-                                            tr("Hinzufügen", "Add")
-                                        } else {
-                                            tr("Modell wählen", "Choose model")
-                                        },
-                                    ) {
-                                        if (model != null) onSuggested(source, model) else onAddDeviceClick()
-                                    }
-                                }
-                            }
-                            Block {
-                                Text(
-                                    tr("Noch kein Gerät in CorePilot", "No devices in CorePilot yet"),
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                                )
-                                Text(
-                                    tr(
-                                        "Ist dein Gerät schon mit Android gekoppelt? Wähle das passende Modell aus.",
-                                        "Already paired with Android? Choose your model.",
-                                    ),
-                                    color = dim,
-                                )
-                                ActionRow("plus", tr("Modell auswählen", "Select model"), go = onAddDeviceClick)
-                            }
+                        Block {
+                            Text(tr("Noch kein Gerät in CorePilot", "No devices in CorePilot yet"))
+                            ActionRow("plus", tr("Gerät hinzufügen", "Add device"), go = onAddDeviceClick)
                         }
                     }
                 } else {
                     DeviceList(
                         devices = devices,
+                        entries = entries, basics = basics, live = live, removeBasic = removeBasic, upgradeBasic = upgradeBasic,
                         modifier = Modifier.fillMaxSize(),
                         onDeviceClick = onDeviceClick,
                         onUnpair = onUnpair,
@@ -180,6 +149,12 @@ private fun CenteredScrollableBox(content: @Composable () -> Unit) {
 @Composable
 private fun DeviceList(
     devices: List<PairedDevice>,
+    entries: List<AudioEntry> = emptyList(),
+    basics: List<AudioEntry> = emptyList(),
+    live: Set<String> = emptySet(),
+    upgradeBasic: ((AudioEntry) -> Unit)? = null,
+    removeBasic: (String) -> Unit = {},
+
     modifier: Modifier = Modifier,
     onDeviceClick: (device: PairedDevice) -> Unit = {},
     onUnpair: (device: PairedDevice) -> Unit = {},
@@ -216,12 +191,29 @@ private fun DeviceList(
         )
     }
 
+    var details by remember { mutableStateOf<AudioEntry?>(null) }
+    var version by remember { mutableStateOf(0) }
+    details?.let { entry ->
+        fun close() { details = null; version++ }
+        com.oppzippy.openscq30.ui.deviceselection.BasicDetails(
+            entries.find { it.address == entry.address } ?: entry, entry.address in live, ::close,
+            upgrade = entries.find { it.address == entry.address && it.model != null }?.let { matched ->
+                upgradeBasic?.let { apply -> { close(); apply(matched) } }
+            },
+        ) { removeBasic(entry.address); close() }
+    }
+
     LazyColumn(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
         userScrollEnabled = true,
     ) {
+        items(basics) { entry ->
+            val prefs = com.oppzippy.openscq30.ui.pilotPreferences()
+            val title = remember(entry, version) { prefs.getString("name-${entry.address}", null) ?: entry.alias }
+            Block { AudioRow(entry.copy(alias = title), entry.address in live, true) { details = entry } }
+        }
         items(devices) { device ->
             ConnectToDeviceCard(
                 modifier = Modifier.combinedClickable(
@@ -229,9 +221,10 @@ private fun DeviceList(
                     onLongClick = { deviceToUnpair = device },
                 ),
                 model = device.model,
-                name = translateDeviceModel(device.model),
+                name = entries.find { it.address == device.macAddress }?.alias ?: translateDeviceModel(device.model),
                 macAddress = device.macAddress,
                 isDemo = device.isDemo,
+                connected = device.macAddress in live,
             )
         }
     }

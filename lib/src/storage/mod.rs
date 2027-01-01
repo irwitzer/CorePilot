@@ -2,6 +2,7 @@ mod equalizer_profile;
 mod migration;
 mod paired_device;
 mod quick_preset;
+mod snapshot;
 mod type_conversions;
 
 use std::{
@@ -209,6 +210,8 @@ macro_rules! commands {
 }
 
 commands!(
+    snapshot::export => fn export_settings() -> Result<String>;
+    snapshot::restore => fn restore_settings(data: String, apply: bool) -> Result<()>;
     paired_device::fetch_all => fn fetch_all_paired_devices() -> Result<Vec<PairedDevice>>;
     paired_device::fetch => fn fetch_paired_device(mac_address: MacAddr6) -> Result<Option<PairedDevice>>;
     paired_device::insert => fn insert_paired_device(paired_device: PairedDevice) -> Result<()>;

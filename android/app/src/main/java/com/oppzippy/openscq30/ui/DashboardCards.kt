@@ -1,0 +1,107 @@
+package com.oppzippy.openscq30.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.oppzippy.openscq30.lib.wrapper.Setting
+import com.oppzippy.openscq30.lib.wrapper.toValue
+
+@Composable
+internal fun PowerOffCard(manager: DeviceSettingsManager, categories: List<String>, open: () -> Unit) {
+    val timer = manager.group("miscellaneous", categories)["autoPowerOff"] as? Setting.SelectSetting
+    if (timer != null && timer.setting.options.isNotEmpty()) {
+        Block(Modifier.padding(horizontal = 15.dp)) {
+            Heading(tr("Automatisch ausschalten", "Power off timer")) { open() }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val columns = if (maxWidth >= 450.dp) 5 else if (timer.setting.options.size == 4) 2 else 3
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    timer.setting.options.indices.chunked(columns).forEach { group ->
+                        Strip(group.map { timerLabel(timer.setting.localizedOptions[it]) }, group.indexOf(timer.setting.options.indexOf(timer.value))) {
+                            manager.setSettingValues(listOf("autoPowerOff" to timer.setting.options[group[it]].toValue()))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal fun timerLabel(raw: String): String {
+    if (raw == "Off") return tr("Aus", "Off")
+    val digits = raw.filter { it.isDigit() }
+    return if (digits.isNotEmpty() && raw.contains("min", ignoreCase = true)) {
+        "$digits " + tr("Min.", "min")
+    } else {
+        raw
+    }
+}
+
+@Composable
+internal fun QuickProfiles(manager: DeviceSettingsManager, demo: Boolean, edit: () -> Unit) {
+    val profiles by manager.quickPresetsFlow.collectAsState()
+    Column(Modifier.padding(horizontal = 17.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                tr("Schnellprofile", "Quick presets"),
+                Modifier.weight(1f),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            TextButton(onClick = edit) { Text(tr("Bearbeiten", "Edit")) }
+        }
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            profiles.forEach { p ->
+                val ready = canActivate(p)
+                Chip(p.name, if (ready) "star" else "edit") {
+                    if (ready) manager.activateQuickPreset(p.name) else edit()
+                }
+            }
+            if (profiles.isEmpty() && demo && manager.model == "SoundcoreA3968") {
+                listOf(tr("Fokus", "Focus"), "Sport", tr("Abends", "Evening")).forEachIndexed { i, name ->
+                    Chip(name, listOf("focus", "run", "moon")[i]) { manager.demoPreset(i) }
+                }
+            }
+            Chip(
+                if (profiles.isEmpty() && !demo) tr("Profil erstellen", "Create preset") else "",
+                "plus",
+                edit,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Chip(name: String, icon: String, action: () -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(17.dp)).background(paper).clickable(onClick = action).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph(icon, blue, 20)
+        if (name.isNotEmpty()) Text(name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+    }
+}
+
+private fun DeviceSettingsManager.demoPreset(index: Int) {
+    setSettingValues(
+        listOf(
+            "ambientSoundMode" to listOf("NoiseCanceling", "Transparency", "Normal")[index].toValue(),
+            "presetEqualizerProfile" to listOf("SoundcoreSignature", "BassBooster", "Classical")[index].toValue(),
+        ),
+    )
+}

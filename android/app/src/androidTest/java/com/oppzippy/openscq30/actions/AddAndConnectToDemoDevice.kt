@@ -66,6 +66,8 @@ fun <Rule : TestRule, A : ComponentActivity> addDemoDevice(
 ) {
     composeRule.onNodeWithTag("tab-Devices").performClick()
     composeRule.onNodeWithContentDescription(composeRule.activity.getString(R.string.add)).performClick()
+        composeRule.waitUntil(5000) { composeRule.onAllNodes(hasText("Choose model manually")).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("Choose model manually").performClick()
     composeRule.onNodeWithTag("modelList").performScrollToNode(hasText(modelName))
     composeRule.onNodeWithText(modelName).performClick()
     composeRule.onNodeWithText(composeRule.activity.getString(R.string.demo_mode)).performClick()

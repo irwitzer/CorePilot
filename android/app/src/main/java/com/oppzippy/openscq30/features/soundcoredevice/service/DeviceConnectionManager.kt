@@ -7,12 +7,22 @@ import com.oppzippy.openscq30.lib.bindings.OpenScq30Device
 import com.oppzippy.openscq30.lib.wrapper.ConnectionStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.*
+import com.oppzippy.openscq30.ui.quickSwitch
 
 class DeviceConnectionManager internal constructor(
     val device: OpenScq30Device,
     internal val trace: ConnectionTrace,
     internal val address: String = "",
+    internal val demo: Boolean = false,
 ) : AutoCloseable {
+    // Finishing the tile dialog must not interrupt a two-step handoff.
+    private val switchScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    internal fun runSwitch(prefs: android.content.SharedPreferences, id: String,
+        expected: List<String>, keep: String?) = switchScope.async { quickSwitch(prefs, id, expected, keep) }
+
+    internal val switchLock = kotlinx.coroutines.sync.Mutex()
+    internal val sessionId = java.util.UUID.randomUUID().toString()
     val connectionStatusFlow = MutableStateFlow(ConnectionStatus.Connected)
 
     val watchForChangeNotification = MutableStateFlow(0)
@@ -35,6 +45,7 @@ class DeviceConnectionManager internal constructor(
     }
 
     override fun close() {
+        switchScope.cancel()
         device.close()
     }
 }

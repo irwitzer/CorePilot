@@ -101,6 +101,10 @@ impl DemoConnection {
 
 #[async_trait]
 impl RfcommConnection for DemoConnection {
+    fn is_demo(&self) -> bool {
+        true
+    }
+
     async fn write(&self, data: &[u8]) -> connection::Result<()> {
         if data.len() < 7 {
             tracing::error!("packet should always contain direction and command: {data:?}");
@@ -152,7 +156,7 @@ fn demo_peer_response(
 ) -> Option<packet::Inbound> {
     match request.command.0 {
         [0x0b, 0x01] => Some(peers.to_packet()),
-        [0x0b, action @ (0x81 | 0x82 | 0x83)] => {
+        [0x0b, action @ 0x81..=0x83] => {
             let index = peers
                 .devices
                 .iter()

@@ -2,11 +2,50 @@
 
 ## Unreleased
 
+### CorePilot 2.18.0
+
+- Add a Quick Settings tile for Multipoint and saved devices. Share permission, pairing and audio connection handling between the tile and the app.
+- Split notifications into independent categories for source switching, noise control and service status. Reject stale session actions.
+- Show a floating drag preview, move neighbouring sources and highlight edit and delete targets. Compact the Multipoint list and make the last disconnect warning optional.
+
+### CorePilot 2.17.0
+
+- Add a cancellable basic-mode check for paired audio devices. Show cached and live services, validated GATT readings and three generic illustrations. Include call-only and LE audio connections in device discovery.
+- Share speaker status, equalizer and playback logic. Dispatch real and demo connections through one model table. Keep demo behavior independent of device serial numbers.
+- Extract dashboard cards and the name editor. Retain speaker source names in settings archives. Exclude capability cache and local backup folder access from Android transfers.
+- Update the model generator and catalog tests. Export the seven missing multipoint trace events. Remove an obsolete UniFFI build override.
+
+### CorePilot 2.16.0
+
+- Show the default EQ preset as Neutral, including on Motion Boom and Select 4 Go. Distinguish the German Flat preset and the action to reset bands to 0 dB. Preserve internal preset keys and curve data.
+
+### CorePilot 2.15.0
+
+- Add the Select 4 Go speaker profile, artwork, settings, per-band EQ, playback control and a Wireshark decoder. Display the short development version in the tab bar.
+- Add an Android output picker, local handoff label and optional Windows playback helper over authorized ADB. Track Samsung output changes with two connected speakers.
+
+### Motion Boom A3118
+
+- Add the A3118 model, speaker dashboard, nine-band EQ, playback takeover beta, volume, BassUp, prompts, timer and confirmed power-off action. Document measured limits and add an opt-in Wireshark decoder.
+
+### Wireshark
+
+- Decode known Soundcore command identifiers in wire order, validate bounds and optional checksums, and inspect multipoint sources. Add passive ATT support, bounded RFCOMM fragment handling and synthetic Android HCI regression tests.
+
 ### Interface prototype
 
 - Try a standalone German browser demo with drag or tap switching, a pinned audio source, failure and retry, sound profiles, button assignments and simulated device setup. The browser remembers the chosen start tab across reloads when storage is available.
 
 ### CorePilot for Android
+
+- Restore default multipoint actions. Allow no pin, per-headset visibility, drag sorting, explicit disconnect and guided source selection.
+- Add a basic device page, Bluetooth service checks and route-guarded media controls.
+- Add versioned manual and weekly backups, restore preview, corruption checks and confirmed app reset.
+
+- Browse connected and paired audio devices by Android alias. Confirm a model suggestion or save a basic audio status entry. Show model artwork and smaller masked addresses.
+- Reorder multipoint tiles directly, remember horizontal position per headset and use extra tablet width. Check source state before each command, recognize late success and retry failed recovery once. Guide pairing of an additional source.
+- Show the power-off timer on the dashboard and place Both first in gesture controls. Remove the app-generated error sound.
+- Use a separate connection notification channel and opt into a persistent notification for normal in-app use. Android foreground service requirements still apply to background mode.
 
 - Switch between English and German and choose halo or wave artwork. Find device controls under More, with a single Sound tab and a monochrome notification owl.
 - Detect existing Android audio links, reorder secondary sources and retain the recovery target when retrying. Keep failures inline and remove success popups.

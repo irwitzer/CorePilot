@@ -5,6 +5,11 @@ on:
     paths: &push_paths
       - Cargo.lock
       - android/**
+      - lib/src/devices/**
+      - lib/scripts/new-soundcore-device.py
+      - lib/i18n/en/openscq30-lib.ftl
+      - tests/test_*.py
+      - tools/android_trace.py
       - .github/workflows/test-android.yml
   pull_request:
     paths: *push_paths
@@ -19,6 +24,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check model catalog and diagnostic events
+        run: python3 -I -B -m unittest discover -s tests
       - name: Install build tools
         uses: ./.github/actions/install-android-build-tools
         with:

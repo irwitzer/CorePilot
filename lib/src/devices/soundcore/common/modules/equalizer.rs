@@ -34,7 +34,7 @@ use crate::{
 
 use super::ModuleCollection;
 
-mod custom_equalizer_profile_store;
+pub mod custom_equalizer_profile_store;
 mod import_export_setting_handler;
 mod setting_handler;
 mod state_modifier;

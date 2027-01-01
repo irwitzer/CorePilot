@@ -32,7 +32,9 @@ impl<K: Hash + Eq + Copy, V> MultiQueue<K, V> {
     pub fn add_n(&self, key: K, num: usize) -> VecDeque<MultiQueueHandle<'_, K, V>> {
         let mut queues = self.queues.lock().unwrap();
         let queue = queues.entry(key).or_default();
-        (0..num).map(|_| self.reserve(key, queue)).collect()
+        std::iter::repeat_with(|| self.reserve(key, queue))
+            .take(num)
+            .collect()
     }
 
     fn reserve(&self, key: K, queue: &mut VecDeque<Entry<V>>) -> MultiQueueHandle<'_, K, V> {

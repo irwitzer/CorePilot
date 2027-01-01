@@ -32,6 +32,10 @@ impl Drop for PacketIOController {
 }
 
 impl PacketIOController {
+    pub(crate) fn is_demo(&self) -> bool {
+        self.connection.is_demo()
+    }
+
     /// In addition to the PacketIOController, also returns a channel that all packets received
     /// that weren't a result of send_with_response will be forwarded to.
     pub async fn new(

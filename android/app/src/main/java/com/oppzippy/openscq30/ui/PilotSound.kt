@@ -28,6 +28,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -106,7 +107,14 @@ internal fun PilotSound(manager: DeviceSettingsManager, onOpen: (String) -> Unit
         if ("soundModes" in cats) ModeCard(manager) { onOpen("soundModes") }
         if ("equalizer" in cats) {
             Block(Modifier.padding(horizontal = 15.dp)) {
-                Heading("Equalizer", tr("Profile", "Profiles")) { onOpen("equalizer") }
+                val boom = settings["boomPreset"] as? Setting.SelectSetting
+                if (boom != null) {
+                    BoomProfiles(manager, boom)
+                    if (boom.value != "Custom") {
+                        Text(tr("Die Regler zeigen deine gespeicherte eigene Kurve. Eine Änderung aktiviert sie.",
+                            "The sliders show your stored custom curve. Editing activates it."), color = dim, fontSize = 13.sp)
+                    }
+                } else Heading("Equalizer", tr("Profile", "Profiles")) { onOpen("equalizer") }
                 if (eq != null && eq.value.size >= 2 && eq.value.size == eq.setting.bandHz.size &&
                     eq.setting.max > eq.setting.min
                 ) {
@@ -114,6 +122,15 @@ internal fun PilotSound(manager: DeviceSettingsManager, onOpen: (String) -> Unit
                         manager.setSettingValues(listOf("volumeAdjustments" to values.toValue()))
                     }
                     val custom = settings["customEqualizerProfile"] as? Setting.ModifiableSelectSetting
+                    if (boom != null && custom != null && custom.setting.options.isNotEmpty()) {
+                        Row(Modifier.horizontalScroll(rememberScrollState())) {
+                            custom.setting.options.forEach { profile ->
+                                TextButton(onClick = { manager.setSettingValues(listOf("customEqualizerProfile" to profile.toValue())) }) {
+                                    Text(profile)
+                                }
+                            }
+                        }
+                    }
                     val active = presets?.select?.options?.indexOf(presets.value) ?: -1
                     val name =
                         presets?.select?.localizedOptions?.getOrNull(active) ?: custom?.value
@@ -127,7 +144,7 @@ internal fun PilotSound(manager: DeviceSettingsManager, onOpen: (String) -> Unit
                             ) {
                                 TextButton(onClick = { update(List(eq.value.size) { 0.toShort() }) }) {
                                     Glyph("reset", blue, 17)
-                                    Text(" Neutral")
+                                    Text(tr(" Auf 0 dB", " Reset to 0 dB"))
                                 }
                             }
                             if (custom != null) {

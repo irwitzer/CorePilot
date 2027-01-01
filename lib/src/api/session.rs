@@ -19,6 +19,13 @@ pub struct OpenSCQ30Session {
 }
 
 impl OpenSCQ30Session {
+    pub async fn export_settings(&self) -> device::Result<String> {
+        Ok(self.database.export_settings().await?)
+    }
+    pub async fn restore_settings(&self, data: String, apply: bool) -> device::Result<()> {
+        Ok(self.database.restore_settings(data, apply).await?)
+    }
+
     /// Creates a session with an sqlite database at the specified path. The database will be created if it does not
     /// exist.
     pub async fn new(db_path: PathBuf) -> device::Result<Self> {

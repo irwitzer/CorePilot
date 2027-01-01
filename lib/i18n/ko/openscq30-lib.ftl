@@ -94,7 +94,7 @@ automatic-update = 자동 업데이트
 airplane-mode = 비행기 모드
 real-time-adaptive-noise-canceling = 실시간 적응형 노이즈 캔슬링
 
-soundcore-signature = Soundcore 시그니처
+soundcore-signature = 뉴트럴
 acoustic = 어쿠스틱
 bass-booster = 저음 강화
 bass-reducer = 저음 감소
@@ -256,3 +256,8 @@ light-on = 조명 켜짐
 breathing = 숨쉬기
 flash = 깜박임
 music-follows = 음악에 맞춤
+soundcore-a3118 = Soundcore Motion Boom
+soundcore-a31b1 = Soundcore Select 4 Go
+boom-playback = Playback
+boom-refresh = Refresh status
+boom-preset = Sound profile

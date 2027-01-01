@@ -61,6 +61,11 @@ pub enum RfcommServiceSelectionStrategy {
 
 #[async_trait]
 pub trait RfcommConnection {
+    /// Simulation is a transport property, never inferred from a device serial number.
+    fn is_demo(&self) -> bool {
+        false
+    }
+
     /// Sends `data` over the RFCOMM connection. This will be sent as a single packet when possible.
     async fn write(&self, data: &[u8]) -> Result<()>;
 

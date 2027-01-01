@@ -101,7 +101,7 @@ automatic-update = Automatic Update
 airplane-mode = Airplane Mode
 real-time-adaptive-noise-canceling = Real Time Adaptive Noise Canceling
 
-soundcore-signature = Soundcore Signature
+soundcore-signature = Neutral
 acoustic = Acoustic
 bass-booster = Bass Booster
 bass-reducer = Bass Reducer
@@ -331,3 +331,8 @@ alarm-n-snooze-duration-minutes = Alarm { $number } Snooze Duration (minutes)
 both-earbuds-must-be-connected = Both earbuds must be connected.
 
 hey-anka-wake-word = "Hey Anka" Wake Word
+soundcore-a3118 = Soundcore Motion Boom
+soundcore-a31b1 = Soundcore Select 4 Go
+boom-playback = Playback
+boom-refresh = Refresh status
+boom-preset = Sound profile
