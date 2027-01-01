@@ -48,6 +48,7 @@ fun ConnectToDeviceCard(
     macAddress: String,
     isDemo: Boolean,
     connected: Boolean = false,
+    callsOnly: Boolean = false,
     details: (() -> Unit)? = null,
 ) {
     val alias = pilotPreferences().getString("name-$macAddress", null)
@@ -74,7 +75,12 @@ fun ConnectToDeviceCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (connected) {
-                    Text(tr("● Verbunden", "● Connected"), color = mint, fontSize = 12.sp, maxLines = 1)
+                    Text(
+                        if (callsOnly) tr("● Telefonie", "● Calls") else tr("● Verbunden", "● Connected"),
+                        color = mint,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                    )
                 }
                 if (details != null) {
                     androidx.compose.material3.TextButton(onClick = details) {
@@ -84,7 +90,7 @@ fun ConnectToDeviceCard(
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("•• " + macAddress.takeLast(5), Modifier.weight(1f), fontSize = 11.sp, color = dim)
-                if (connected) OutputButton(macAddress)
+                if (connected && !callsOnly) OutputButton(macAddress)
             }
         }
     }

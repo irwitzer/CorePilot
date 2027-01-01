@@ -207,7 +207,7 @@ private fun FallbackSettingCategoryScreen(
                         "DoublePress" -> tr("Zweimal drücken", "Double press")
                         "TriplePress" -> tr("Dreimal drücken", "Triple press")
                         "LongPress" -> tr("Gedrückt halten", "Long press")
-                        else -> translateSettingId(settingId)
+                        else -> com.oppzippy.openscq30.ui.toneName(settingId)
                     }
                     val mixed = side == 2 && pair?.value != setting.value
                     val index = setting.setting.options.indexOf(setting.value)
@@ -276,10 +276,10 @@ private fun FallbackSettingCategoryScreen(
                             "DoublePress" -> tr("Zweimal drücken", "Double press")
                             "TriplePress" -> tr("Dreimal drücken", "Triple press")
                             "LongPress" -> tr("Gedrückt halten", "Long press")
-                            else -> translateSettingId(settingId)
+                            else -> com.oppzippy.openscq30.ui.toneName(settingId)
                         }
                     } else {
-                        translateSettingId(settingId)
+                        com.oppzippy.openscq30.ui.toneName(settingId)
                     }
                     when (setting) {
                         is Setting.ToggleSetting -> Toggle(

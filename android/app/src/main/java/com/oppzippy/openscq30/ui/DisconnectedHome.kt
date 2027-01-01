@@ -57,15 +57,7 @@ internal fun DisconnectedHome(
     val prefs = pilotPreferences()
     val saved = savedAudio(devices.orEmpty(), prefs.getString("last", null))
     val counts = saved.groupingBy { it.model }.eachCount()
-    val dark = base.luminance() < .5f
-    val violet = prefs.getBoolean("violet", false)
-    val sky = if (violet) {
-        tint
-    } else if (dark) {
-        Color(0xff183c53)
-    } else {
-        Color(0xffd8f6f7)
-    }
+    val sky = tint
     Column(
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(sky, base, base)))
             .verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
@@ -73,19 +65,14 @@ internal fun DisconnectedHome(
     ) {
         val hasAudio = saved.any { it.macAddress.uppercase() in audio }
         Text(
-            if (hasAudio) tr("Audio verbunden", "Audio connected") else tr("Keine Verbindung", "Not connected"),
+            "OwlSwitch " + com.oppzippy.openscq30.BuildConfig.VERSION_NAME.removeSuffix(".0"),
+            color = mint,
             fontWeight = FontWeight.Bold,
             fontSize = 26.sp,
             textAlign = TextAlign.Center,
         )
         Box(Modifier.fillMaxWidth().height(162.dp), contentAlignment = Alignment.Center) {
-            val accent = if (violet) {
-                blue
-            } else if (dark) {
-                Color(0xff41ebd2)
-            } else {
-                Color(0xff008983)
-            }
+            val accent = mint
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
@@ -100,8 +87,12 @@ internal fun DisconnectedHome(
                 drawCircle(accent.copy(alpha = .08f), h * .44f)
                 drawCircle(accent.copy(alpha = .12f), h * .36f)
             }
-            Box(Modifier.size(96.dp).background(paper, CircleShape), contentAlignment = Alignment.Center) {
-                Glyph("unlinked", accent, 50)
+            Box(Modifier.size(96.dp).background(Color(0xff54e4cf), CircleShape), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(com.oppzippy.openscq30.R.drawable.pilot_owl),
+                    null,
+                    Modifier.size(90.dp),
+                )
             }
         }
         Text(
@@ -218,21 +209,31 @@ internal fun DisconnectedHome(
             }
         }
         Spacer(Modifier.weight(1f).heightIn(min = 18.dp))
-        Column(
-            Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                .background(tint).clickable(enabled = devices != null, onClick = demo).padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Glyph("play", blue, 19)
-                Text(tr("Demo starten", "Start demo"), color = blue, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        if (prefs.getBoolean("show-demo", true) && devices != null) {
+            Column(
+                Modifier.padding(horizontal = 18.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                    .background(tint).clickable(onClick = demo).padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Glyph("play", blue, 19)
+                    Text(
+                        tr("Demo starten", "Start demo"),
+                        color = blue,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                    )
+                }
+                Text(
+                    tr("Sport X20 ohne Kopfhörer ausprobieren", "Try Sport X20 without headphones"),
+                    color = dim,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                )
             }
-            Text(
-                tr("Sport X20 ohne Kopfhörer ausprobieren", "Try Sport X20 without headphones"),
-                color = dim,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center,
-            )
         }
     }
 }

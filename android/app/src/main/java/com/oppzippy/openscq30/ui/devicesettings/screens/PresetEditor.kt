@@ -2,6 +2,7 @@ package com.oppzippy.openscq30.ui.devicesettings.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -12,13 +13,16 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,7 +52,7 @@ private val unchanged get() = tr("Keine Änderung", "No change")
 private fun title(id: String) = when (id) {
     "ambientSoundMode" -> tr("Hörmodus", "Listening mode")
     "windNoiseSuppression" -> tr("Windgeräuschdämpfung", "Wind noise reduction")
-    "voicePrompt" -> tr("Hinweiston", "Prompt tone")
+    "voicePrompt", "touchTone" -> com.oppzippy.openscq30.ui.toneName(id)
     "surroundSound" -> tr("3D-Sound", "3D sound")
     in soundFields -> tr("Klang", "Sound")
     else -> translateSettingId(id)
@@ -139,6 +143,7 @@ fun EditQuickPresetPage(
     quickPreset: QuickPreset,
     onSave: suspend (QuickPreset) -> Boolean,
     close: () -> Unit,
+    applyDraft: (List<Pair<String, Value>>) -> Unit = {},
 ) {
     if (settings.isEmpty()) return
     val available = settings.editablePresets()
@@ -152,6 +157,48 @@ fun EditQuickPresetPage(
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val valid = available.presetValues(draft)
+
+    val initial = remember(quickPreset.name, original) { available.presetValues(original) }
+    val ready = valid.isNotEmpty() && valid == draft && !saving
+    var exit by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun save(done: () -> Unit) {
+        if (!ready) return
+        exit = null
+        saving = true
+        saveFailed = false
+        val preset = valid.asPreset(quickPreset.name)
+        scope.launch {
+            try {
+                if (onSave(preset)) done() else saveFailed = true
+            } finally {
+                saving = false
+            }
+        }
+    }
+    val guard = com.oppzippy.openscq30.ui.LocalExitGuard.current
+    val dirty = draft != initial
+    androidx.activity.compose.BackHandler(dirty || saving) { if (!saving) exit = close }
+    DisposableEffect(guard, dirty, saving) {
+        guard?.intercept = if (dirty || saving) ({ leave -> if (!saving) exit = leave }) else null
+        onDispose { guard?.intercept = null }
+    }
+    exit?.let { leave ->
+        AlertDialog(
+            onDismissRequest = { exit = null },
+            title = { Text(tr("Änderungen speichern?", "Save changes?")) },
+            text = { Text(tr("Ungespeicherte Änderungen gehen verloren.", "Unsaved changes will be lost.")) },
+            confirmButton = {
+                Button(enabled = ready, onClick = { save(leave) }) { Text(tr("Speichern", "Save")) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    exit = null
+                    leave()
+                }) { Text(tr("Verwerfen", "Discard")) }
+                TextButton(onClick = { exit = null }) { Text(tr("Weiter bearbeiten", "Keep editing")) }
+            },
+        )
+    }
 
     fun replace(next: Map<String, Value>, message: String?) {
         undo = draft
@@ -215,7 +262,13 @@ fun EditQuickPresetPage(
                 )
             }
             Block {
-                ValuePicker(title(id), label, ids.flatMap { choices(it, available.getValue(it)) }) { selection ->
+                ValuePicker(
+                    title(id),
+                    label,
+                    ids.sortedBy {
+                        it != "volumeAdjustments"
+                    }.flatMap { choices(it, available.getValue(it)) },
+                ) { selection ->
                     val next = (valid - ids.toSet()).toMutableMap()
                     if (selection != null) {
                         next[selection.id] = if (selection.id == "volumeAdjustments" && chosen == selection.id) {
@@ -249,20 +302,19 @@ fun EditQuickPresetPage(
                     ),
                 )
             }
-            Button(enabled = valid.isNotEmpty() && valid == draft && !saving, onClick = {
-                saving = true
-                saveFailed = false
-                val preset = valid.asPreset(quickPreset.name)
-                scope.launch {
-                    try {
-                        if (onSave(preset)) close() else saveFailed = true
-                    } finally {
-                        saving = false
-                    }
-                }
-            }) { Text(tr("Profil speichern", "Save preset")) }
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(enabled = !saving, onClick = close) { Text(tr("Abbrechen", "Cancel")) }
+                androidx.compose.material3.OutlinedButton(enabled = ready, onClick = {
+                    applyDraft(valid.toList())
+                    feedback = tr("An Gerät gesendet · Profil unverändert", "Sent to device · Preset unchanged")
+                }) { Text(tr("Anwenden", "Apply")) }
+                Button(enabled = ready, onClick = { save(close) }) { Text(tr("Profil speichern", "Save preset")) }
+            }
             if (saveFailed) Text(tr("Speichern fehlgeschlagen", "Could not save"))
-            Text(tr("Speichern ändert das Gerät nicht.", "Saving leaves the device unchanged."), color = dim)
         }
     }
 }

@@ -41,6 +41,16 @@ internal class PeerDrag {
     var start by mutableStateOf(Offset.Zero)
     var scrollStart = 0
 
+    // A translated row can hit its own bounds at the destination. Use the
+    // other rows first, and accept the gap between adjacent vertical items.
+    private fun destination(id: String): String? {
+        val others = areas.filterKeys { it != id }
+        return others.entries.firstOrNull { finger in it.value }?.key
+            ?: others.entries.filter { finger in it.value.inflate(8f) }
+                .minByOrNull { (it.value.center - finger).getDistanceSquared() }?.key
+            ?: areas[id]?.takeIf { finger in it }?.let { id }
+    }
+
     fun handle(id: String, scroll: ScrollState, immediate: Boolean, begin: () -> Unit, drop: (String) -> Unit) =
         Modifier.composed {
             val currentBegin by rememberUpdatedState(begin)
@@ -68,7 +78,7 @@ internal class PeerDrag {
                             if (node.isAttached) finger = node.localToRoot(change.position)
                         }
                         if (complete) currentEvent.changes.filter { it.changedToUp() }.forEach { it.consume() }
-                        val target = areas.entries.firstOrNull { finger in it.value }?.key
+                        val target = destination(id)
                         held = null
                         if (complete && target != null) currentDrop(target)
                     }
@@ -83,10 +93,11 @@ internal class PeerDrag {
         scroll: ScrollState,
         horizontal: Boolean,
         shake: Boolean = false,
+        ghost: Boolean = horizontal,
         order: List<String> = emptyList(),
     ) = Modifier.composed {
         val from = held?.let { order.indexOf(it) } ?: -1
-        val to = if (from >= 0) order.indexOfFirst { areas[it]?.contains(finger) == true } else -1
+        val to = held?.let { destination(it) }?.let(order::indexOf) ?: -1
         val index = order.indexOf(id)
         val shift = when {
             from < 0 || to < 0 -> 0f
@@ -110,8 +121,8 @@ internal class PeerDrag {
         Modifier.onGloballyPositioned { areas[id] = it.boundsInRoot() }.zIndex(if (moving) 1f else 0f)
             .graphicsLayer {
                 rotationZ = angle
-                translationX = slide * size.width
-                if (moving && horizontal) {
+                if (horizontal) translationX = slide * size.width else translationY = slide * size.height
+                if (moving && ghost) {
                     alpha = 0f
                 } else if (moving) {
                     val delta = finger - start
@@ -122,7 +133,7 @@ internal class PeerDrag {
             }
     }
 
-    fun edge(scroll: ScrollState, horizontal: Boolean) = Modifier.composed {
+    fun edge(scroll: ScrollState, horizontal: Boolean = false) = Modifier.composed {
         var box by remember { mutableStateOf(Rect.Zero) }
         LaunchedEffect(held, scroll) {
             if (held != null) {

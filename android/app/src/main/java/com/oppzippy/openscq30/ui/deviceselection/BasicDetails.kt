@@ -215,8 +215,8 @@ internal fun BasicDetails(
             text = {
                 Text(
                     tr(
-                        "Aus OwlSwitch entfernen? Die Kopplung bleibt erhalten.",
-                        "Remove from OwlSwitch? Android pairing is preserved.",
+                        "Gerät, Einstellungen und Schnellprofile aus OwlSwitch löschen? Die Android-Kopplung bleibt erhalten.",
+                        "Remove the device, settings and presets from OwlSwitch? Android pairing is preserved.",
                     ),
                 )
             },

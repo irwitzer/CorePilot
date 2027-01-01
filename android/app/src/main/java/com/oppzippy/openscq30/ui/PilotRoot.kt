@@ -33,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,7 +68,7 @@ internal fun PilotRoot(
     // Restore active navigation on rotation. Changing the default must not jump out of Settings.
     var tab by rememberSaveable { mutableStateOf(start) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var violet by remember { mutableStateOf(prefs.getBoolean("violet", false)) }
+    var accent by remember { mutableStateOf(prefs.accent()) }
     val dark = prefersDarkTheme()
     val status by root.connectionStatusFlow.collectAsState()
     val manager by root.deviceSettingsManager.collectAsState()
@@ -145,6 +147,13 @@ internal fun PilotRoot(
             requestAudio(device.macAddress)
         }
     }
+    LaunchedEffect(paired) {
+        if (!prefs.contains("show-demo") &&
+            (paired.orEmpty().any { !it.isDemo } || !prefs.getStringSet("basic", null).isNullOrEmpty())
+        ) {
+            prefs.edit { putBoolean("show-demo", false) }
+        }
+    }
     val devices = paired.orEmpty().filter { !it.isDemo && it.macAddress.uppercase() in reachable }
     val basics = prefs.getStringSet("basic", null).orEmpty().filter { it.uppercase() in reachable }
     val available = devices.map { it.macAddress } + basics
@@ -186,7 +195,7 @@ internal fun PilotRoot(
     LaunchedEffect(failedAddress) {
         fallback = failedAddress?.takeIf { it == attempted && tab == PilotTab.Home }
     }
-    PilotColors(dark, violet) {
+    PilotColors(dark, accent) {
         basicScreen?.let { address ->
             val alias = prefs.getString("basic-$address", null) ?: "Bluetooth"
             androidx.compose.runtime.key(address) {
@@ -214,11 +223,16 @@ internal fun PilotRoot(
                 },
             )
         }
-        CompositionLocalProvider(LocalContentColor provides ink) {
+        val guard = remember { ExitGuard() }
+        CompositionLocalProvider(LocalContentColor provides ink, LocalExitGuard provides guard) {
             Column(Modifier.fillMaxSize().background(base)) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     val page = detail
                     when {
+                        page == "info" -> com.oppzippy.openscq30.ui.deviceselection.screens.AppInfoScreen {
+                            detail = null
+                        }
+
                         page == "app" -> Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = { detail = null }) {
@@ -262,6 +276,12 @@ internal fun PilotRoot(
                                     fontSize = 28.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
+                                androidx.compose.material3.IconButton(
+                                    onClick = { detail = "app" },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = tr("Einstellungen", "Settings")
+                                    },
+                                ) { Glyph("gear", mint) }
                                 val version = com.oppzippy.openscq30.BuildConfig.VERSION_NAME.removeSuffix(".0")
                                 Text(
                                     "OwlSwitch $version",
@@ -337,34 +357,18 @@ internal fun PilotRoot(
                             }
                             Block {
                                 LanguagePicker()
-                                var rings by remember { mutableStateOf(prefs.getBoolean("rings", true)) }
-                                Text(tr("Hintergrund", "Background"), fontWeight = FontWeight.Bold)
-                                Strip(listOf(tr("Lichtringe", "Halo"), tr("Welle", "Wave")), if (rings) 0 else 1) {
-                                    rings = it == 0
-                                    prefs.edit { putBoolean("rings", rings) }
+                                Appearance(dark, accent) {
+                                    accent = it
+                                    prefs.edit { putString("accent", it.name) }
                                 }
                                 PilotToggle(tr("Dunkles Design", "Dark mode"), dark) {
                                     settings.setTheme(if (it) ThemeType.Dark else ThemeType.Light)
                                 }
-                                PilotToggle(tr("Violetter Akzent", "Violet accent"), violet) {
-                                    violet = it
-                                    prefs.edit { putBoolean("violet", it) }
-                                }
                                 ActionRow("gear", tr("App-Einstellungen", "App settings")) { detail = "app" }
                             }
-                            if (current != null) {
-                                TextButton(onClick = ::disconnect) {
-                                    val demo = paired.orEmpty().any { it.isDemo && it.macAddress == current.address }
-                                    Text(
-                                        if (demo) {
-                                            tr(
-                                                "Demo beenden",
-                                                "Exit demo",
-                                            )
-                                        } else {
-                                            tr("Steuerverbindung trennen", "Disconnect controls")
-                                        },
-                                    )
+                            Block {
+                                ActionRow("info", tr("Info, Lizenzen & Danksagung", "About, licenses & credits")) {
+                                    detail = "info"
                                 }
                             }
                         }
@@ -423,10 +427,13 @@ internal fun PilotRoot(
                         )
                     }
                 }
-                TabBar(tab) {
-                    adding = false
-                    detail = null
-                    tab = it
+                TabBar(tab) { next ->
+                    val leave: () -> Unit = {
+                        adding = false
+                        detail = null
+                        tab = next
+                    }
+                    guard.intercept?.invoke(leave) ?: leave()
                 }
             }
         }
@@ -484,3 +491,9 @@ internal fun batteryPercent(key: String, raw: String?, demo: Boolean): Int? {
     val maximum = parts.getOrNull(1)?.toIntOrNull() ?: return null
     return if (maximum > 0 && level in 0..maximum) (level.toLong() * 100 / maximum).toInt() else null
 }
+
+internal class ExitGuard {
+    var intercept: ((() -> Unit) -> Unit)? = null
+}
+
+internal val LocalExitGuard = androidx.compose.runtime.staticCompositionLocalOf<ExitGuard?> { null }

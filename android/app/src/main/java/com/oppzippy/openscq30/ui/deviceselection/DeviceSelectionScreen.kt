@@ -110,6 +110,7 @@ private fun DeviceSelectionContent(
     var basic by remember { mutableStateOf(prefs.getStringSet("basic", emptySet()).orEmpty().toSet()) }
     var addedBasic by remember { mutableStateOf<AudioEntry?>(null) }
     fun saveBasic(next: Set<String>) {
+        if (next.isNotEmpty() && !prefs.contains("show-demo")) prefs.edit().putBoolean("show-demo", false).apply()
         basic = next
         prefs.edit().putStringSet("basic", next).apply()
     }
@@ -138,6 +139,7 @@ private fun DeviceSelectionContent(
         onDispose { context.unregisterReceiver(receiver) }
     }
     val live = com.oppzippy.openscq30.ui.audioLinks(includeCalls = true).orEmpty()
+    val media = com.oppzippy.openscq30.ui.audioLinks()
     val paired by viewModel.pairedDevices.collectAsState()
     val saved = paired.orEmpty().filterNot { it.isDemo }.map { it.macAddress }.toSet()
     val entries by androidx.compose.runtime.produceState(emptyList<AudioEntry>(), refresh, live) {
@@ -157,7 +159,7 @@ private fun DeviceSelectionContent(
             },
             remove = {
                 saveBasic(basic - entry.address)
-                prefs.edit().remove("basic-${entry.address}").apply()
+                forgetDevice(context, entry.address)
                 addedBasic = null
             },
         )
@@ -200,7 +202,12 @@ private fun DeviceSelectionContent(
         composable<Screen.Connect> {
             val activity = LocalActivity.current!!
             DeviceListingScreen(
-                devices = paired,
+                media = media,
+                devices = paired?.filter {
+                    !it.isDemo ||
+                        prefs.getBoolean("show-demo", saved.isEmpty() && basic.isEmpty())
+                },
+                disconnect = if (activeAddress == null) null else onActiveRemoved,
                 entries = entries,
                 basics = basics,
                 live = live,
@@ -216,7 +223,7 @@ private fun DeviceSelectionContent(
                 removeBasic = {
                     AudioCache(context, it).clear()
                     saveBasic(basic - it)
-                    prefs.edit().remove("basic-$it").apply()
+                    forgetDevice(context, it)
                 },
                 onDeviceClick = { onDeviceSelected(it) },
                 onUnpair = {
@@ -231,7 +238,6 @@ private fun DeviceSelectionContent(
                     viewModel.refreshPairedDevices()
                 },
                 onSettingsClick = { navController.navigate(Screen.Settings) },
-                onInfoClick = { navController.navigate(Screen.Info) },
             )
         }
 
@@ -262,6 +268,7 @@ private fun DeviceSelectionContent(
             }
             SelectDeviceForPairingScreen(
                 model = screen.model,
+                showDemo = prefs.getBoolean("show-demo", saved.isEmpty() && basic.isEmpty()),
                 isDemoMode = isDemoMode,
                 devices = devicesValue,
                 connected = if (isDemoMode) emptySet() else live,
@@ -325,4 +332,15 @@ private sealed class Screen {
 
     @Serializable
     data object Settings : Screen()
+}
+
+internal fun forgetDevice(context: android.content.Context, address: String) {
+    AudioCache(context, address).clear()
+    val prefs = context.getSharedPreferences("pilot", 0)
+    val edit = prefs.edit()
+    prefs.all.keys.filter { com.oppzippy.openscq30.ui.settings.deviceOwner(it) == address.uppercase() }
+        .forEach { edit.remove(it) }
+    if (prefs.getString("last", null) == address) edit.remove("last")
+    val ordered = prefs.getString("devices-order", null).orEmpty().split(",") - address
+    edit.putString("devices-order", ordered.joinToString(",")).apply()
 }

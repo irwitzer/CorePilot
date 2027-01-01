@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -33,9 +36,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.bindings.translateSettingId
 import com.oppzippy.openscq30.lib.bindings.translateValue
@@ -46,13 +52,18 @@ import com.oppzippy.openscq30.lib.wrapper.Setting
 import com.oppzippy.openscq30.lib.wrapper.Value
 import com.oppzippy.openscq30.lib.wrapper.toValue
 import com.oppzippy.openscq30.ui.Block
+import com.oppzippy.openscq30.ui.Glyph
+import com.oppzippy.openscq30.ui.PeerDrag
+import com.oppzippy.openscq30.ui.blue
 import com.oppzippy.openscq30.ui.canActivate
 import com.oppzippy.openscq30.ui.dim
+import com.oppzippy.openscq30.ui.profileOrder
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
 import com.oppzippy.openscq30.ui.tr
 
 @Composable
 fun QuickPresetsScreen(
+    address: String,
     quickPresets: List<QuickPreset>,
     settings: Map<String, Setting>,
     onActivate: (String) -> Unit,
@@ -65,6 +76,7 @@ fun QuickPresetsScreen(
     ) { innerPadding ->
         Box(Modifier.padding(innerPadding)) {
             QuickPresetsList(
+                address = address,
                 quickPresets = quickPresets,
                 settings = settings,
                 onActivate = onActivate,
@@ -77,12 +89,14 @@ fun QuickPresetsScreen(
 
 @Composable
 private fun QuickPresetsList(
+    address: String,
     quickPresets: List<QuickPreset>,
     settings: Map<String, Setting>,
     onActivate: (String) -> Unit,
     onEdit: (String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
+    val order = profileOrder(address, quickPresets.map { it.name })
     var deleteDialog by remember { mutableStateOf<String?>(null) }
     deleteDialog?.let { currentDeleteDialog ->
         AlertDialog(
@@ -90,6 +104,7 @@ private fun QuickPresetsList(
             confirmButton = {
                 Button(
                     onClick = {
+                        order.forget(currentDeleteDialog)
                         onDelete(currentDeleteDialog)
                         deleteDialog = null
                     },
@@ -108,17 +123,58 @@ private fun QuickPresetsList(
     }
 
     if (quickPresets.isNotEmpty()) {
-        LazyColumn(Modifier.fillMaxSize()) {
-            items(quickPresets) { preset ->
-                Block {
-                    Text(preset.name, fontWeight = FontWeight.Bold)
-                    Text(tr("Ausgewählt: ", "Selected: ") + preset.fields.count { it.isEnabled }, color = dim)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Button(enabled = canActivate(preset, settings), onClick = { onActivate(preset.name) }) {
-                            Text(stringResource(R.string.activate))
+        var sorting by remember { mutableStateOf(false) }
+        val drag = remember(address) { PeerDrag() }
+        val scroll = rememberScrollState()
+        Column(Modifier.fillMaxSize().then(drag.edge(scroll)).verticalScroll(scroll).padding(bottom = 84.dp)) {
+            TextButton(onClick = { sorting = !sorting }, modifier = Modifier.align(Alignment.End)) {
+                Text(if (sorting) tr("Fertig", "Done") else tr("Reihenfolge", "Reorder"))
+            }
+            order.all.forEachIndexed { index, name ->
+                androidx.compose.runtime.key(name) {
+                    val preset = quickPresets.first { it.name == name }
+                    Block(
+                        Modifier.then(drag.item(name, scroll, false, order = order.all))
+                            .then(
+                                drag.handle(name, scroll, false, {
+                                }) { order.place(name, it) },
+                            ).padding(bottom = 8.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(name, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                                Text(
+                                    tr("Ausgewählt · ", "Selected · ") + preset.fields.count {
+                                        it.isEnabled
+                                    },
+                                    color = dim,
+                                )
+                            }
+                            if (sorting) {
+                                ProfileAction("up", tr("Nach oben", "Move up"), index > 0) {
+                                    order.place(
+                                        name,
+                                        order.all[
+                                            index -
+                                                1,
+                                        ],
+                                    )
+                                }
+                                ProfileAction("down", tr("Nach unten", "Move down"), index < order.all.lastIndex) {
+                                    order.place(name, order.all[index + 1])
+                                }
+                            } else {
+                                val hidden = name in order.hidden
+                                ProfileAction("edit", tr("Bearbeiten", "Edit")) { onEdit(name) }
+                                ProfileAction(
+                                    if (hidden) "hidden" else "eye",
+                                    if (hidden) tr("Einblenden", "Show") else tr("Ausblenden", "Hide"),
+                                ) {
+                                    order.toggle(name)
+                                }
+                                ProfileAction("trash", tr("Löschen", "Delete")) { deleteDialog = name }
+                            }
                         }
-                        TextButton(onClick = { onEdit(preset.name) }) { Text(stringResource(R.string.edit)) }
-                        TextButton(onClick = { deleteDialog = preset.name }) { Text(stringResource(R.string.delete)) }
                     }
                 }
             }
@@ -178,5 +234,12 @@ private fun CreateQuickPresetFloatingButton(names: List<String>, onCreate: (Stri
             painter = painterResource(R.drawable.add_24px),
             contentDescription = stringResource(R.string.create),
         )
+    }
+}
+
+@Composable
+private fun ProfileAction(icon: String, label: String, enabled: Boolean = true, action: () -> Unit) {
+    IconButton(onClick = action, enabled = enabled, modifier = Modifier.semantics { contentDescription = label }) {
+        Glyph(icon, if (enabled && icon != "hidden") blue else dim)
     }
 }

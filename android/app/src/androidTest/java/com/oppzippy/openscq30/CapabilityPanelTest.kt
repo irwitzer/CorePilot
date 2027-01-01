@@ -84,10 +84,12 @@ class CapabilityPanelTest {
                 AudioEntry(address, "Select 4 Go", "Select 4 Go", "SoundcoreA31B1"),
                 live = true,
                 close = {},
+                registered = true,
                 retry = { retries++ },
             )
         }
-        compose.onNodeWithText(tr("Audio verbunden", "Audio connected")).assertExists()
+        compose.onNodeWithText(tr("Bluetooth verbunden", "Bluetooth connected")).assertExists()
+        compose.onNodeWithText(tr("Funktionen prüfen", "Check capabilities")).assertDoesNotExist()
         compose.onNodeWithText(tr("Steuerung erneut versuchen", "Retry controls")).performClick()
         compose.runOnIdle { assertEquals(1, retries) }
     }

@@ -48,7 +48,7 @@ fun <Rule : TestRule, A : ComponentActivity> addAndConnectToDemoDevice(
             composeRule.activity.setContent {
                 val manager = root.deviceSettingsManager.collectAsState().value
                 val status = root.connectionStatusFlow.collectAsState().value
-                PilotColors(false, false) {
+                PilotColors(false, com.oppzippy.openscq30.ui.Accent.Petrol) {
                     if (manager != null && status is ConnectionStatus.Connected) {
                         Box(Modifier.safeDrawingPadding()) { DeviceDetails(manager, status, "all") {} }
                     } else {

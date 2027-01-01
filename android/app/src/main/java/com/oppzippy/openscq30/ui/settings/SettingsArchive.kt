@@ -80,6 +80,9 @@ class SettingsArchive @Inject constructor(
         key in com.oppzippy.openscq30.ui.labFlags -> "boolean"
 
         key in setOf(
+            "show-demo",
+            "follow-output",
+            "boot",
             "rings",
             "violet",
             "permanent",
@@ -93,8 +96,10 @@ class SettingsArchive @Inject constructor(
 
         key.startsWith("peer-scroll-") && key.endsWith("-offset") -> "float"
 
-        key in setOf("language", "start", "last") ||
-            listOf("cards-", "name-", "icon-", "basic-", "speaker-source-", "pin-", "order-", "peer-scroll-").any {
+        key in setOf("language", "start", "last", "accent", "sky", "graphic", "devices-order") ||
+            listOf(
+                "profiles-", "cards-", "name-", "icon-", "basic-", "speaker-source-", "pin-", "order-", "peer-scroll-",
+            ).any {
                 key.startsWith(it)
             } -> "string"
 
@@ -292,3 +297,10 @@ class SettingsArchive @Inject constructor(
         }
     }
 }
+
+private val deviceKey = Regex(
+    "^(?:name|icon|pin|order|hidden|hidden-cards|hidden-profiles|cards|profiles|basic|speaker-source|" +
+        "peers-ready|peer-scroll|local-source)-((?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2})(?:-|$)",
+)
+
+internal fun deviceOwner(key: String) = deviceKey.find(key)?.groupValues?.get(1)?.uppercase()

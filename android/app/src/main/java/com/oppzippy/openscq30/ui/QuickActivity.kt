@@ -96,6 +96,7 @@ class QuickActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setFinishOnTouchOutside(true)
         setContent {
             OpenSCQ30Theme {
                 val manager by DeviceService.current.collectAsState()
@@ -174,6 +175,7 @@ class QuickActivity : ComponentActivity() {
                 ask = id
                 return
             }
+            message = null
             busy = true
             lifecycleScope.launch {
                 val result = try {
@@ -210,11 +212,6 @@ class QuickActivity : ComponentActivity() {
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
-                if (!fromAction && candidates.size > 1 && address != null) {
-                    TextButton(onClick = { selected = null }) {
-                        Text(tr("‹ Geräteauswahl", "‹ Choose device"))
-                    }
-                }
                 Spacer(Modifier.height(10.dp))
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     when {
@@ -277,11 +274,24 @@ class QuickActivity : ComponentActivity() {
                             ),
                         )
                     }
-                    message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    if (!busy) message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                val nested = !fromAction && candidates.size > 1 && address != null
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = if (nested) Arrangement.SpaceBetween else Arrangement.Center,
+                ) {
+                    if (nested) {
+                        TextButton(onClick = {
+                            selected = null
+                            message = null
+                            ask = null
+                        }, enabled = !busy) {
+                            Glyph("back")
+                            Text(tr("Zurück", "Back"))
+                        }
+                    }
                     TextButton(onClick = ::openApp) { Text(tr("App öffnen", "Open app")) }
-                    TextButton(onClick = { finish() }) { Text(tr("Schließen", "Close")) }
                 }
             }
         }

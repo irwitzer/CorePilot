@@ -1,5 +1,6 @@
 package com.oppzippy.openscq30.ui.deviceselection.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,10 +40,13 @@ import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.wrapper.PairedDevice
 import com.oppzippy.openscq30.ui.ActionRow
 import com.oppzippy.openscq30.ui.Block
+import com.oppzippy.openscq30.ui.PeerDrag
 import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
 import com.oppzippy.openscq30.ui.deviceselection.AudioRow
 import com.oppzippy.openscq30.ui.deviceselection.components.ConnectToDeviceCard
 import com.oppzippy.openscq30.ui.dim
+import com.oppzippy.openscq30.ui.orderedDevices
+import com.oppzippy.openscq30.ui.reorderSubset
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
 import com.oppzippy.openscq30.ui.tr
 import com.oppzippy.openscq30.ui.utils.Loading
@@ -54,10 +59,11 @@ internal fun DeviceListingScreen(
     entries: List<AudioEntry> = emptyList(),
     basics: List<AudioEntry> = emptyList(),
     live: Set<String> = emptySet(),
+    media: Set<String>? = null,
     upgradeBasic: ((AudioEntry) -> Unit)? = null,
     removeBasic: (String) -> Unit = {},
     onRefreshClick: () -> Unit = {},
-    onInfoClick: () -> Unit = {},
+    disconnect: (() -> Unit)? = null,
     onDeviceClick: (PairedDevice) -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onUnpair: (PairedDevice) -> Unit = {},
@@ -70,11 +76,10 @@ internal fun DeviceListingScreen(
                     Text(tr("Geräte", "Devices"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 },
                 actions = {
-                    IconButton(onClick = onInfoClick) {
-                        Icon(
-                            painter = painterResource(R.drawable.info_24px),
-                            contentDescription = stringResource(id = R.string.info),
-                        )
+                    if (disconnect != null) {
+                        androidx.compose.material3.TextButton(onClick = disconnect) {
+                            Text(tr("Steuerung trennen", "Disconnect controls"), maxLines = 1)
+                        }
                     }
                     IconButton(onClick = onSettingsClick) {
                         Icon(
@@ -123,6 +128,7 @@ internal fun DeviceListingScreen(
                 } else {
                     DeviceList(
                         devices = devices,
+                        media = media,
                         entries = entries, basics = basics, live = live,
                         removeBasic = removeBasic, upgradeBasic = upgradeBasic,
                         modifier = Modifier.fillMaxSize(),
@@ -154,43 +160,12 @@ private fun DeviceList(
     entries: List<AudioEntry> = emptyList(),
     basics: List<AudioEntry> = emptyList(),
     live: Set<String> = emptySet(),
+    media: Set<String>? = null,
     upgradeBasic: ((AudioEntry) -> Unit)? = null,
     removeBasic: (String) -> Unit = {},
     onDeviceClick: (device: PairedDevice) -> Unit = {},
     onUnpair: (device: PairedDevice) -> Unit = {},
 ) {
-    var deviceToUnpair: PairedDevice? by remember { mutableStateOf(null) }
-
-    deviceToUnpair?.let { device ->
-        AlertDialog(
-            onDismissRequest = { deviceToUnpair = null },
-            title = { Text(stringResource(id = R.string.unpair_device)) },
-            text = {
-                Text(
-                    stringResource(
-                        id = R.string.unpairing_from_device_name,
-                        translateDeviceModel(device.model),
-                    ),
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { deviceToUnpair = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onUnpair(device)
-                        deviceToUnpair = null
-                    },
-                ) {
-                    Text(stringResource(R.string.unpair))
-                }
-            },
-        )
-    }
-
     var details by remember { mutableStateOf<AudioEntry?>(null) }
     var version by remember { mutableStateOf(0) }
     details?.let { entry ->
@@ -216,52 +191,52 @@ private fun DeviceList(
                     }
                 }
             },
-            remove = if (registered) {
-                null
-            } else {
-                (
-                    {
-                        removeBasic(entry.address)
-                        close()
-                    }
-                    )
+            remove = {
+                val paired = devices.find { it.macAddress == entry.address }
+                if (paired != null) onUnpair(paired) else removeBasic(entry.address)
+                close()
             },
         )
     }
 
-    LazyColumn(
-        modifier = modifier,
+    val prefs = com.oppzippy.openscq30.ui.pilotPreferences()
+    val scroll = rememberScrollState()
+    val drag = remember { PeerDrag() }
+    val addresses = devices.map { it.macAddress } + basics.map { it.address }
+    var order by remember(addresses) {
+        mutableStateOf(orderedDevices(addresses, prefs.getString("devices-order", null)))
+    }
+    Column(
+        modifier.then(drag.edge(scroll)).verticalScroll(scroll).padding(bottom = 84.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        userScrollEnabled = true,
     ) {
-        items(basics) { entry ->
-            val prefs = com.oppzippy.openscq30.ui.pilotPreferences()
-            val title = remember(entry, version) { prefs.getString("name-${entry.address}", null) ?: entry.alias }
-            Block { AudioRow(entry.copy(alias = title), entry.address in live, true) { details = entry } }
-        }
-        items(devices) { device ->
-            ConnectToDeviceCard(
-                modifier = Modifier.combinedClickable(
-                    onClick = { onDeviceClick(device) },
-                    onLongClick = { deviceToUnpair = device },
-                ),
-                model = device.model,
-                name = entries.find { it.address == device.macAddress }?.alias ?: translateDeviceModel(device.model),
-                macAddress = device.macAddress,
-                isDemo = device.isDemo,
-                connected = device.macAddress in live,
-                details = if (device.isDemo) {
-                    null
-                } else {
-                    (
-                        {
-                            val label = translateDeviceModel(device.model)
-                            details = AudioEntry(device.macAddress, label, label, device.model)
-                        }
+        order.forEach { id ->
+            key(id, version) {
+                val device = devices.find { it.macAddress == id }
+                val entry = basics.find { it.address == id }
+                val move = drag.handle(id, scroll, false, {}) { to ->
+                    order = reorderSubset(order, order, id, to)
+                    prefs.edit().putString("devices-order", order.joinToString(",")).apply()
+                }
+                Box(Modifier.then(drag.item(id, scroll, false, order = order)).then(move).padding(bottom = 12.dp)) {
+                    if (device != null) {
+                        val label = translateDeviceModel(device.model)
+                        ConnectToDeviceCard(
+                            modifier = Modifier.clickable { onDeviceClick(device) },
+                            model = device.model,
+                            name = entries.find { it.address == id }?.alias ?: label,
+                            macAddress = id,
+                            isDemo = device.isDemo,
+                            connected = id in live,
+                            callsOnly = media != null && id in live && id !in media,
+                            details = { details = AudioEntry(id, label, label, device.model) },
                         )
-                },
-            )
+                    } else if (entry != null) {
+                        val title = prefs.getString("name-$id", null) ?: entry.alias
+                        Block { AudioRow(entry.copy(alias = title), id in live, true) { details = entry } }
+                    }
+                }
+            }
         }
     }
 }

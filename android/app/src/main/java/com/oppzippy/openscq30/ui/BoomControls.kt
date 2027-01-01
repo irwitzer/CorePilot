@@ -273,11 +273,20 @@ internal fun BassCard(manager: DeviceSettingsManager, categories: List<String>) 
 @Composable
 internal fun PromptCard(manager: DeviceSettingsManager, categories: List<String>) {
     val misc = manager.group("miscellaneous", categories)
-    val id = if ("voicePrompt" in misc) "voicePrompt" else "touchTone"
-    val prompt = misc[id] as? Setting.ToggleSetting ?: return
+    val tones = listOf("touchTone", "voicePrompt").filter { misc[it] is Setting.ToggleSetting }
+    if (tones.isEmpty()) return
     Block(Modifier.padding(horizontal = 15.dp)) {
-        PilotToggle(tr("Hinweiston", "Prompt tone"), prompt.value) {
-            manager.setSettingValues(listOf(id to it.toValue()))
+        for (id in tones) {
+            val prompt = misc.getValue(id) as Setting.ToggleSetting
+            PilotToggle(toneName(id), prompt.value) {
+                manager.setSettingValues(listOf(id to it.toValue()))
+            }
         }
     }
+}
+
+internal fun toneName(id: String) = when (id) {
+    "voicePrompt" -> tr("Hinweistöne", "Voice prompts")
+    "touchTone" -> tr("Berührungston", "Touch tone")
+    else -> com.oppzippy.openscq30.lib.bindings.translateSettingId(id)
 }

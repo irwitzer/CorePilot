@@ -42,7 +42,7 @@ internal enum class CardId(val de: String, val en: String) {
     TIMER("Automatisch ausschalten", "Power off timer"),
     PRESETS("Schnellprofile", "Quick presets"),
     BUTTONS("Tastenbelegung", "Button controls"),
-    PROMPT("Hinweiston", "Prompt tone"),
+    PROMPT("Gerätetöne", "Device sounds"),
     ;
 
     val title get() = tr(de, en)

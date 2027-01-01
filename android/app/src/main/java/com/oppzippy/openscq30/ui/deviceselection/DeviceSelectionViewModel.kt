@@ -137,6 +137,7 @@ class DeviceSelectionViewModel @Inject constructor(
             // associated but not be paired with openscq30_lib rather than the other way around. The other way around would
             // show the user a device available to connect to that we can't actually connect to.
             session().unpair(pairedDevice.macAddress)
+            forgetDevice(application, pairedDevice.macAddress)
             reload()
             if (!pairedDevice.isDemo) {
                 val deviceManager = activity.getSystemService(CompanionDeviceManager::class.java)

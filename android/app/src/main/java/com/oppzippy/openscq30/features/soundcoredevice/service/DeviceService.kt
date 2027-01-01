@@ -54,8 +54,21 @@ class DeviceService : LifecycleService() {
         const val NOTIFICATION_CHANNEL_ID = "com.oppzippy.openscq30.notification.DeviceServiceChannel"
         const val NOTIFICATION_ID = 1
         const val PERSISTENT = "permanentConnection"
+
+        // A channel's badge behavior cannot be changed after creation. Preserve
+        // any existing user block instead of bypassing it with a fresh channel.
+        fun persistentId(context: Context): String {
+            val old = context.getSystemService(NotificationManager::class.java)
+                .getNotificationChannel(NOTIFICATION_CHANNEL_ID)
+            return if (old?.importance == NotificationManager.IMPORTANCE_NONE || old?.canShowBadge() == false) {
+                NOTIFICATION_CHANNEL_ID
+            } else {
+                "$NOTIFICATION_CHANNEL_ID.silent"
+            }
+        }
+
         fun channel(context: Context): NotificationChannel = NotificationChannel(
-            NOTIFICATION_CHANNEL_ID,
+            persistentId(context),
             com.oppzippy.openscq30.ui.tr("Permanente Verbindungsanzeige", "Persistent connection status"),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
@@ -64,6 +77,7 @@ class DeviceService : LifecycleService() {
                 "Shows background activity without device actions.",
             )
             enableVibration(false)
+            setShowBadge(false)
             enableLights(false)
             setSound(null, null)
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(this)

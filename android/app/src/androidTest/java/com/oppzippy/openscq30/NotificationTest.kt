@@ -114,7 +114,7 @@ class NotificationTest : OpenSCQ30RootTestBase() {
         assertNotNull(note(PEER_ID))
     }
 
-    @Test fun hidingEveryFreeDestinationRemovesOnlyTheSourceActions() {
+    @Test fun hidingEveryRemoteSourceRemovesOnlyTheSourceActions() {
         connect()
         composeRule.waitUntil(8000) { controls(PEER_ID).size == 3 }
         val manager = requireNotNull(DeviceService.current.value)
@@ -123,12 +123,12 @@ class NotificationTest : OpenSCQ30RootTestBase() {
         val previous = prefs.getStringSet(hiddenKey, null)?.toSet()
         try {
             for (count in 2 downTo 0) {
-                val hidden = state.targets.drop(count).toSet()
+                val hidden = state.order.filterNot { it == state.active.first() }.drop(count).toSet()
                 prefs.edit().putStringSet(hiddenKey, hidden).apply()
                 composeRule.waitUntil(6000) { controls(PEER_ID).size == count }
                 assertEquals(
-                    state.targets.take(count).map(state.names::get),
-                    controls(PEER_ID).map { it.contentDescription.toString() },
+                    state.order.filterNot { it == state.active.first() }.take(count).map(state.names::get),
+                    controls(PEER_ID).map { it.contentDescription.toString().substringBefore(" · ") },
                 )
             }
             assertNull(note(PEER_ID))
@@ -139,18 +139,23 @@ class NotificationTest : OpenSCQ30RootTestBase() {
         }
     }
 
-    @Test fun inactiveTargetsOnlyAndReleasedSourceTakesSlot() {
+    @Test fun connectedRemoteStaysInItsSlotAfterSwitch() {
         connect()
         composeRule.waitUntil(8000) { controls(PEER_ID).isNotEmpty() }
         val manager = requireNotNull(DeviceService.current.value)
         val state = requireNotNull(manager.sources(prefs))
-        val before = controls(PEER_ID)
-        assertEquals(state.targets.take(3).map(state.names::get), before.map { it.contentDescription.toString() })
-        val target = state.targets.first()
-        val previous = state.active.single { it != state.keep }
-        assertTrue(before.first().performClick())
+        val slots = state.order.filterNot { it == state.active.first() }.take(3)
+        val labels = slots.map(state.names::get)
+        fun displayed() = controls(PEER_ID).map { it.contentDescription.toString().substringBefore(" · ") }
+        assertEquals(labels, displayed())
+        val i = slots.indexOfFirst { it in state.targets }
+        val target = slots[i]
+        assertTrue(controls(PEER_ID)[i].performClick())
         composeRule.waitUntil(9000) { manager.sources(prefs)?.active?.contains(target) == true }
-        composeRule.waitUntil(6000) { controls(PEER_ID).firstOrNull()?.contentDescription == state.names[previous] }
+        composeRule.waitUntil(6000) {
+            controls(PEER_ID).getOrNull(i)?.contentDescription.toString().contains(" · ")
+        }
+        assertEquals(labels, displayed())
         assertTrue(state.keep in requireNotNull(manager.sources(prefs)).active)
     }
 }

@@ -59,10 +59,13 @@ class QuickSourcesTest {
         assertEquals("pc", sourceIcon("Tablet", "pc"))
     }
 
-    @Test fun slotsDoNotJumpWhenTheMiddleSourceChanges() {
-        assertEquals(listOf("a", "d", "c"), quickSlots(listOf("a", "b", "c"), listOf("d", "a", "c", "e")))
-        assertEquals(listOf("a", "c"), quickSlots(listOf("a", "b", "c"), listOf("c", "a")))
-        assertEquals(listOf("a", "b", "c"), quickSlots(emptyList(), listOf("a", "b", "c", "d")))
+    @Test fun slotsFollowSavedOrderRegardlessOfConnectionAndPin() {
+        val order = listOf("a", "b", "c", "d", "e")
+        assertEquals(listOf("a", "c", "d"), quickSlots(order, "b"))
+        assertEquals(listOf("a", "b", "c"), quickSlots(order, "e"))
+        assertEquals(listOf("a"), quickSlots(order.take(2), "b"))
+        assertEquals("b", identifyHost(order.take(2), mapOf("a" to "guest", "b" to "TAB"), setOf("Tab")))
+        assertNull(identifyHost(order.take(2), mapOf("a" to "Tab", "b" to "TAB"), setOf("Tab")))
     }
 
     @Test fun neverGuessWhichActiveSourceToRelease() {

@@ -14,11 +14,19 @@ class AutoStartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
         if (context != null && intent?.action == Intent.ACTION_BOOT_COMPLETED) {
             val preferences = Preferences(context.applicationContext)
-            if (preferences.backgroundAutoConnect) {
+            if (preferences.backgroundAutoConnect &&
+                context.getSharedPreferences("pilot", 0).getBoolean("boot", false)
+            ) {
                 Log.d(TAG, "starting background service")
-                context.applicationContext.startService(
-                    Intent(context.applicationContext, AutoConnectService::class.java),
-                )
+                try {
+                    context.applicationContext.startService(
+                        Intent(context.applicationContext, AutoConnectService::class.java),
+                    )
+                } catch (_: IllegalStateException) {
+                    Log.i(TAG, "Waiting for app resume after boot")
+                } catch (_: SecurityException) {
+                    Log.i(TAG, "Background connection unavailable at boot")
+                }
             } else {
                 Log.d(TAG, "not starting background service on boot since auto connect is disabled")
             }

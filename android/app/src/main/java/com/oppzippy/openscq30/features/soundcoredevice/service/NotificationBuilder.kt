@@ -17,6 +17,7 @@ import com.oppzippy.openscq30.ui.QuickActivity
 import com.oppzippy.openscq30.ui.QuickSources
 import com.oppzippy.openscq30.ui.SwitchResult
 import com.oppzippy.openscq30.ui.base
+import com.oppzippy.openscq30.ui.identifyHost
 import com.oppzippy.openscq30.ui.noise
 import com.oppzippy.openscq30.ui.noiseChoices
 import com.oppzippy.openscq30.ui.noiseLabel
@@ -54,9 +55,26 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
     private val system = context.getSystemService(NotificationManager::class.java)
     private val prefs = context.getSharedPreferences("pilot", 0)
     private val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-    private var slots = emptyList<String>()
-    private var previous = emptyList<String>()
-    private var lastOrder = ""
+
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun localPeer(manager: DeviceConnectionManager, state: QuickSources): String? {
+        if (manager.demo) {
+            return state.rawNames.entries.singleOrNull { it.value == "Phone" }?.key
+                ?: state.active.firstOrNull()
+        }
+        val key = "local-source-${manager.address}"
+        val cached = prefs.getString(key, null)
+        if (cached != null && cached in state.active) return cached
+        val names = setOfNotNull(
+            runCatching {
+                context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter?.name
+            }.getOrNull(),
+            android.provider.Settings.Global.getString(context.contentResolver, "device_name"),
+        )
+        val found = identifyHost(state.active, state.rawNames, names)
+        if (found != null && cached != found) prefs.edit().putString(key, found).apply()
+        return found
+    }
 
     private fun base(channel: String, title: String) = Notification.Builder(context, channel)
         .setSmallIcon(R.drawable.pilot_owl_small)
@@ -65,15 +83,13 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
         .setContentIntent(PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java), flags))
 
     fun minimal(): Notification = base(
-        DeviceService.NOTIFICATION_CHANNEL_ID,
+        DeviceService.persistentId(context),
         tr("OwlSwitch läuft im Hintergrund", "OwlSwitch is running in the background"),
     ).build()
 
     fun clear() {
         system.cancel(PEER_ID)
         system.cancel(NOISE_ID)
-        slots = emptyList()
-        previous = emptyList()
     }
 
     private fun action(
@@ -83,7 +99,7 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
         label: String,
         state: QuickSources? = null,
     ): Notification.Action {
-        val ask = state?.ambiguous == true
+        val ask = state?.ambiguous == true && id !in state.active
         val intent = if (ask) {
             Intent(context, QuickActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -109,28 +125,27 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
             ?: com.oppzippy.openscq30.ui.deviceselection.systemAlias(context, manager.address)
             ?: translateDeviceModel(manager.device.model()).removePrefix("Soundcore ")
         val state = if (prefs.getBoolean(PEERS, false)) manager.sources(prefs) else null
-        if (state == null || state.targets.isEmpty()) {
-            if (state == null) {
-                previous = emptyList()
-                slots = emptyList()
-            }
+        val local = state?.let { localPeer(manager, it) }
+        // If identification is ambiguous, never offer our own link or risk
+        // dropping another active source. Disconnected destinations remain safe.
+        val slots = if (state == null) {
+            emptyList()
+        } else {
+            quickSlots(
+                if (local == null) state.targets else state.order,
+                local,
+            )
+        }
+        if (state == null || slots.isEmpty()) {
             system.cancel(PEER_ID)
         } else {
-            val order = prefs.getString("order-${manager.address}", "").orEmpty()
-            if (order != lastOrder) slots = emptyList()
-            lastOrder = order
-            val released = previous.filter { it in state.targets }
-            slots = quickSlots(slots, (released + state.targets).distinct())
-            // Some devices report the release before the new source connects.
-            // Keep the freed source eligible until its replacement slot opens.
-            previous = (state.active + released.filterNot(slots::contains)).distinct()
             val buttons = slots.map { id ->
                 val label = state.names.getValue(id)
                 val icon = com.oppzippy.openscq30.ui.sourceIcon(
                     label,
                     prefs.getString("icon-${manager.address}-$id", null),
                 )
-                QuickButton(action(manager, PEERS, id, label, state), icon)
+                QuickButton(action(manager, PEERS, id, label, state), icon, id in state.active)
             }
             system.notify(PEER_ID, base(PEERS, "$name · Multipoint").controls(context, name, buttons))
         }

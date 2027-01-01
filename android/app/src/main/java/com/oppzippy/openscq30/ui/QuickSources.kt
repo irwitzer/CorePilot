@@ -51,19 +51,24 @@ internal data class QuickSources(
     val active: List<String>,
     val names: Map<String, String>,
     val pin: String?,
+    val rawNames: Map<String, String> = emptyMap(),
 ) {
     val targets get() = order.filterNot(active::contains)
     val keep get() = pin ?: active.singleOrNull()
     val ambiguous get() = active.size == 2 && keep == null
 }
 
-// A newly released source inherits the selected slot. Retain all other visible
-// positions, even if the device reports its list in a different order.
-internal fun quickSlots(previous: List<String>, available: List<String>): List<String> {
-    val replacements = ArrayDeque(available.filterNot(previous::contains))
-    val result = previous.mapNotNull { if (it in available) it else replacements.removeFirstOrNull() }
-    return (result + replacements).distinct().take(3)
+// Use the original peer names, never a user-editable display alias. Android
+// does not expose the local Bluetooth address to regular applications.
+internal fun identifyHost(active: List<String>, names: Map<String, String>, localNames: Set<String>): String? {
+    val identified = active.filter { id ->
+        val raw = names[id]?.trim().orEmpty()
+        raw.isNotBlank() && localNames.any { raw.equals(it.trim(), ignoreCase = true) }
+    }
+    return identified.singleOrNull() ?: active.singleOrNull()
 }
+
+internal fun quickSlots(order: List<String>, local: String?) = order.filterNot { it == local }.distinct().take(3)
 
 internal fun sourceLabel(raw: String, demo: Boolean) = when {
     !demo -> raw
@@ -98,7 +103,13 @@ internal fun DeviceConnectionManager.sources(prefs: SharedPreferences): QuickSou
                 ?: (tr("Gerät ", "Device ") + (index + 1))
             )
     }.toMap()
-    return QuickSources(orderedPeers(saved, ids, pin).filterNot(hidden::contains), active, names, pin)
+    return QuickSources(
+        orderedPeers(saved, ids, pin).filterNot(hidden::contains),
+        active,
+        names,
+        pin,
+        ids.zip(peers.setting.localizedOptions).toMap(),
+    )
 }
 
 internal val noiseChoices = listOf("Transparency", "NoiseCanceling", "Normal")

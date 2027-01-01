@@ -30,7 +30,7 @@ class DisconnectedHomeTest : EmptyActivityTestBase() {
         val demo = PairedDevice("test-3", "SoundcoreA3028", true)
         val selected = mutableListOf<PairedDevice>()
         composeRule.setContent {
-            PilotColors(false, false) {
+            PilotColors(false, com.oppzippy.openscq30.ui.Accent.Petrol) {
                 CompositionLocalProvider(LocalContentColor provides ink) {
                     Column(Modifier.safeDrawingPadding()) {
                         Box(Modifier.weight(1f)) {

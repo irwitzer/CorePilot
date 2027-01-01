@@ -114,12 +114,35 @@ private fun Settings(
                 color = dim,
             )
         }
+        Block {
+            var boot by remember { mutableStateOf(prefs.getBoolean("boot", false)) }
+            PilotToggle(tr("Beim Gerätestart verbinden", "Connect after restart"), boot) {
+                boot = it
+                prefs.edit().putBoolean("boot", it).apply()
+            }
+            Text(
+                if (bg) {
+                    tr(
+                        "Startet die Hintergrundverbindung nach einem Neustart.",
+                        "Starts background connections after reboot.",
+                    )
+                } else {
+                    tr("Erfordert „Auch im Hintergrund verbinden“.", "Requires Connect in background.")
+                },
+                color = dim,
+            )
+        }
         QuickSettings(bg, permanent) {
             permanent = it
             updateService(it || bg)
         }
         Block {
             Text(tr("Darstellung", "Appearance"), fontWeight = FontWeight.Bold)
+            var showDemo by remember { mutableStateOf(prefs.getBoolean("show-demo", true)) }
+            PilotToggle(tr("Demo-Gerät anzeigen", "Show demo device"), showDemo) {
+                showDemo = it
+                prefs.edit().putBoolean("show-demo", it).apply()
+            }
             val themes = listOf(null, ThemeType.Light, ThemeType.Dark)
             Strip(listOf("System", tr("Hell", "Light"), tr("Dunkel", "Dark")), themes.indexOf(theme)) {
                 onThemeChange(themes[it])

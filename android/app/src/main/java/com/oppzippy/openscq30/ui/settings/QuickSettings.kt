@@ -97,7 +97,7 @@ internal fun QuickSettings(background: Boolean, permanent: Boolean, update: (Boo
             "permanent" to tr("Permanente Verbindungsanzeige", "Persistent connection status"),
         )) {
             var enabled by remember(key, permanent) { mutableStateOf(prefs.getBoolean(key, false)) }
-            val channel = if (key == "permanent") DeviceService.NOTIFICATION_CHANNEL_ID else key
+            val channel = if (key == "permanent") DeviceService.persistentId(context) else key
             val allowed = remember(refresh, channel) {
                 system.areNotificationsEnabled() &&
                     system.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE

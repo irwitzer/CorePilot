@@ -174,7 +174,7 @@ class SettingTest : OpenSCQ30RootTestBase() {
 
     @Test
     fun disconnectedActions() {
-        awaitText("Not connected")
+        awaitText("OwlSwitch " + BuildConfig.VERSION_NAME.removeSuffix(".0"))
         composeRule.onNodeWithText("Start demo").assertExists()
         composeRule.onNodeWithText("Add device").performClick()
         composeRule.waitUntil(5000) {

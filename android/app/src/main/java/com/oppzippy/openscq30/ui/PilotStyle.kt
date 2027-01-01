@@ -105,11 +105,11 @@ internal val dim: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceV
 internal val mint: Color @Composable get() = MaterialTheme.colorScheme.tertiary
 
 @Composable
-internal fun PilotColors(dark: Boolean, violet: Boolean, content: @Composable () -> Unit) {
+internal fun PilotColors(dark: Boolean, accent: Accent, content: @Composable () -> Unit) {
     val palette = if (dark) {
         darkColorScheme(
-            primary = if (violet) Color(0xffc9a8ff) else Color(0xff8ebaff),
-            primaryContainer = if (violet) Color(0xff40305f) else Color(0xff253f6b),
+            primary = Color(accent.night),
+            primaryContainer = Color(accent.deep),
             onPrimary = Color(0xff10223d),
             onSurface = Color(0xfff2f6ff),
             onSurfaceVariant = Color(0xffa6bad3),
@@ -119,8 +119,8 @@ internal fun PilotColors(dark: Boolean, violet: Boolean, content: @Composable ()
         )
     } else {
         lightColorScheme(
-            primary = if (violet) Color(0xff7950d2) else Color(0xff245bec),
-            primaryContainer = if (violet) Color(0xffece6ff) else Color(0xffe4edff),
+            primary = Color(accent.day),
+            primaryContainer = Color(accent.pale),
             onPrimary = Color.White,
             onSurface = Color(0xff10223d),
             onSurfaceVariant = Color(0xff536682),
@@ -197,10 +197,10 @@ internal fun ActionRow(icon: String, title: String, value: String = "", go: () -
         if (value.isNotEmpty()) {
             Text(
                 value,
-                Modifier.widthIn(max = 115.dp),
+                Modifier.weight(1.35f, fill = false),
                 color = dim,
                 fontSize = 13.sp,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -240,14 +240,14 @@ internal fun Strip(labels: List<String>, selected: Int, icons: List<String> = em
 }
 
 internal enum class PilotTab(val icon: String) {
-    Home("home"),
+    Home("tune"),
     Sound("sound"),
     Devices("devices"),
     More("list"),
     ;
 
     val title: String get() = when (this) {
-        Home -> tr("Übersicht", "Overview")
+        Home -> tr("Steuerung", "Controls")
         Sound -> tr("Klang", "Sound")
         Devices -> tr("Geräte", "Devices")
         More -> tr("Mehr", "More")

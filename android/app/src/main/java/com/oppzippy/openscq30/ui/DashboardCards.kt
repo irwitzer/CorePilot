@@ -17,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,24 +82,28 @@ internal fun QuickProfiles(manager: DeviceSettingsManager, demo: Boolean, edit: 
     } else {
         manager.allSettingsFlow.collectAsState(emptyList()).value.toMap()
     }
-    Column(Modifier.padding(horizontal = 17.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                tr("Schnellprofile", "Quick presets"),
-                Modifier.weight(1f),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            TextButton(onClick = edit) { Text(tr("Bearbeiten", "Edit")) }
-        }
+    val order = profileOrder(manager.address, profiles.map { it.name })
+    val scroll = rememberScrollState()
+    val drag = remember(manager.address) { PeerDrag() }
+    Block(Modifier.padding(horizontal = 15.dp)) {
+        Heading(tr("Schnellprofile", "Quick presets"), go = edit)
         Row(
-            Modifier.horizontalScroll(rememberScrollState()),
+            Modifier.then(drag.edge(scroll, true)).horizontalScroll(scroll),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            profiles.forEach { p ->
-                val ready = canActivate(p, settings)
-                Chip(p.name, if (ready) "star" else "edit") {
-                    if (ready) manager.activateQuickPreset(p.name) else edit()
+            val visible = order.visible
+            visible.forEach { name ->
+                val preset = profiles.first { it.name == name }
+                val ready = canActivate(preset, settings)
+                androidx.compose.runtime.key(name) {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.then(drag.item(name, scroll, true, ghost = false, order = visible))
+                            .then(drag.handle(name, scroll, false, {}) { order.place(name, it, visible) }),
+                    ) {
+                        Chip(name, if (ready) "play" else "edit") {
+                            if (ready) manager.activateQuickPreset(name) else edit()
+                        }
+                    }
                 }
             }
             if (profiles.isEmpty() && demo && manager.model == "SoundcoreA3968") {
@@ -118,7 +123,7 @@ internal fun QuickProfiles(manager: DeviceSettingsManager, demo: Boolean, edit: 
 @Composable
 private fun Chip(name: String, icon: String, action: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(17.dp)).background(paper).clickable(onClick = action).padding(12.dp),
+        Modifier.clip(RoundedCornerShape(17.dp)).background(tint).clickable(onClick = action).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -33,6 +33,7 @@ import com.oppzippy.openscq30.ui.utils.Loading
 @Composable
 fun SelectDeviceForPairingScreen(
     model: String,
+    showDemo: Boolean = true,
     isDemoMode: Boolean,
     devices: List<ConnectionDescriptor>?,
     connected: Set<String> = emptySet(),
@@ -88,12 +89,14 @@ fun SelectDeviceForPairingScreen(
                     .fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                item {
-                    LabeledSwitch(
-                        label = stringResource(R.string.demo_mode),
-                        isChecked = isDemoMode,
-                        onCheckedChange = { onDemoModeChange(it) },
-                    )
+                if (showDemo) {
+                    item {
+                        LabeledSwitch(
+                            label = stringResource(R.string.demo_mode),
+                            isChecked = isDemoMode,
+                            onCheckedChange = { onDemoModeChange(it) },
+                        )
+                    }
                 }
                 if (devices != null) {
                     if (devices.isEmpty()) {

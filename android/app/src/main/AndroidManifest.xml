@@ -38,6 +38,8 @@
         tools:targetApi="37">
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:screenOrientation="sensorPortrait"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
@@ -58,6 +60,8 @@
         </activity>
         <activity
             android:name=".ui.QuickActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:screenOrientation="sensorPortrait"
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity="${applicationId}.quick"

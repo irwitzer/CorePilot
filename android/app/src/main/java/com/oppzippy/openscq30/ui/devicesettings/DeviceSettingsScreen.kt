@@ -131,6 +131,7 @@ private fun DeviceSettingsNavigationScreen(
         Pair(it.baseRoute::class.qualifiedName!!, it.name.translated())
     }
 
+    val guard = com.oppzippy.openscq30.ui.LocalExitGuard.current
     val navController = rememberNavController()
     Scaffold(
         topBar = {
@@ -165,10 +166,8 @@ private fun DeviceSettingsNavigationScreen(
                 navigationIcon = {
                     IconButton(
                         onClick = {
-                            val isAtTopOfStack = !navController.popBackStack()
-                            if (isAtTopOfStack) {
-                                onBack()
-                            }
+                            val leave: () -> Unit = { if (!navController.popBackStack()) onBack() }
+                            guard?.intercept?.invoke(leave) ?: leave()
                         },
                     ) {
                         Icon(
@@ -225,6 +224,7 @@ private fun DeviceSettingsNavigationScreen(
                 val quickPresets by quickPresetsFlow.collectAsState(emptyList())
                 val settings by allSettingsFlow.collectAsState(emptyList())
                 QuickPresetsScreen(
+                    address = connectionStatus.deviceManager.address,
                     settings = settings.toMap(),
                     quickPresets = quickPresets,
                     onActivate = activateQuickPreset,
@@ -243,6 +243,7 @@ private fun DeviceSettingsNavigationScreen(
                     settings = settings.toMap(),
                     quickPreset = quickPreset,
                     onSave = saveQuickPreset,
+                    applyDraft = setSettingValues,
                     close = { navController.popBackStack() },
                 )
             }

@@ -287,13 +287,7 @@ internal fun Dashboard(
         ) {
             Column(
                 Modifier.fillMaxWidth().background(
-                    Brush.linearGradient(
-                        if (dark) {
-                            listOf(base, Color(0xff174878), base)
-                        } else {
-                            listOf(Color(0xffecf4ff), Color(0xffd5ecff), Color(0xffc6faf0))
-                        },
-                    ),
+                    prefs.option("sky", Sky.Ocean).gradient(dark),
                 ).padding(horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -345,66 +339,10 @@ internal fun Dashboard(
                             contentDescription =
                                 tr("Geräteeinstellungen", "Device settings")
                         },
-                    ) { Glyph("gear") }
+                    ) { Glyph("info") }
                 }
                 Box(Modifier.fillMaxWidth().height(153.dp).cycle(carousel), contentAlignment = Alignment.Center) {
-                    val rings = prefs.getBoolean("rings", true)
-                    val glow = blue
-                    val haloOpacity = if (dark) .32f else .92f
-                    Canvas(Modifier.fillMaxSize()) {
-                        val w = size.width
-                        val h = size.height
-                        if (rings) {
-                            val radius = h * 1.12f
-                            drawCircle(
-                                androidx.compose.ui.graphics.Brush.radialGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = if (dark) .13f else .86f),
-                                        glow.copy(alpha = .09f),
-                                        Color.Transparent,
-                                    ),
-                                    center,
-                                    radius,
-                                ),
-                                radius,
-                            )
-                            rotate(-14f) {
-                                repeat(4) { i ->
-                                    val x = h * (.81f + .18f * i)
-                                    val y = h * (.26f + .095f * i)
-                                    drawOval(
-                                        Color.White.copy(alpha = haloOpacity / (1 + i * .42f)),
-                                        topLeft = center - Offset(x, y),
-                                        size = androidx.compose.ui.geometry.Size(
-                                            x * 2,
-                                            y * 2,
-                                        ),
-                                        style = Stroke((1.6f - i * .28f).dp.toPx()),
-                                    )
-                                }
-                            }
-                        } else {
-                            repeat(16) { i ->
-                                val f = i / 16f
-                                val line = Path().apply {
-                                    moveTo(-80f, h * (.2f + .5f * f))
-                                    cubicTo(
-                                        w * .3f,
-                                        h * (1.9f - f),
-                                        w * .62f,
-                                        h * (f - 1f),
-                                        w + 80f,
-                                        h * (.35f + .5f * f),
-                                    )
-                                }
-                                drawPath(
-                                    line,
-                                    Color.White.copy(alpha = if (dark) .2f else .68f),
-                                    style = Stroke(1.dp.toPx()),
-                                )
-                            }
-                        }
-                    }
+                    Box(Modifier.fillMaxSize().artwork(prefs.graphic(), dark))
                     val product = Modifier.fillMaxHeight().padding(
                         vertical = 9.dp,
                     ).testTag("product")
@@ -539,7 +477,7 @@ internal fun Dashboard(
                                     }.testTag("source-" + ids.indexOf(id)).onGloballyPositioned {
                                         drag.bounds[id] = it.boundsInRoot()
                                     }
-                                        .then(strip.item(id, scroll, true, sorting, moving))
+                                        .then(strip.item(id, scroll, true, sorting, order = moving))
                                         .then(
                                             if (live &&
                                                 !sorting
@@ -846,19 +784,19 @@ internal fun Dashboard(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (panel == "device") {
-                    Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        title,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     ActionRow("edit", tr("Gerätename", "Device name"), title) { editing = "device" }
                     if ("deviceInformation" in
                         categories
                     ) {
                         ActionRow("list", tr("Akku & Gerät", "Battery & device")) { onOpen("deviceInformation") }
                     }
-                    if ("miscellaneous" in categories) {
-                        ActionRow("power", tr("Energie & Verhalten", "Power & behavior")) {
-                            onOpen("miscellaneous")
-                        }
-                    }
-
                     TextButton(onClick = disconnect) {
                         Text(if (demo) tr("Demo beenden", "Exit demo") else tr("Trennen", "Disconnect"))
                     }
@@ -896,7 +834,19 @@ internal fun Dashboard(
                             color = dim,
                         )
                         ordered.forEachIndexed { index, id ->
-                            Column(Modifier.fillMaxWidth().then(rows.item(id, sheetScroll, false)).background(paper)) {
+                            Column(
+                                Modifier.fillMaxWidth().then(
+                                    rows.item(
+                                        id,
+                                        sheetScroll,
+                                        false,
+                                        order = ordered.filterNot {
+                                            it ==
+                                                pin
+                                        },
+                                    ),
+                                ).background(paper),
+                            ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     val live = id in active
                                     val label = source(id)
