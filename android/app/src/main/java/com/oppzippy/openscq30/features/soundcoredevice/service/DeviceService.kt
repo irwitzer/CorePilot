@@ -71,6 +71,8 @@ class DeviceService : LifecycleService() {
 
         private val live = MutableStateFlow<DeviceConnectionManager?>(null)
         internal val current = live.asStateFlow()
+        private val actionOwner = MutableStateFlow<String?>(null)
+        internal val actionSession = actionOwner.asStateFlow()
 
         const val ACTION_DISCONNECT = "com.oppzippy.openscq30.broadcast.Disconnect"
         const val ACTION_SEND_NOTIFICATION = "com.oppzippy.openscq30.broadcast.SendNotification"
@@ -230,7 +232,7 @@ class DeviceService : LifecycleService() {
         _isRunning.value = true
 
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
-        notificationBuilder.clear()
+        clearActions()
 
         ContextCompat.registerReceiver(
             this,
@@ -414,7 +416,7 @@ class DeviceService : LifecycleService() {
 
     private fun releaseDevice() {
         live.compareAndSet(active, null)
-        notificationBuilder.clear()
+        clearActions()
         active?.let {
             it.trace.mark(Event.DISCONNECTED)
             it.close()
@@ -449,10 +451,15 @@ class DeviceService : LifecycleService() {
         channel(this)
     }
 
+    private fun clearActions() {
+        actionOwner.value = null
+        notificationBuilder.clear()
+    }
+
     private fun sendNotification() {
         val manager = active ?: return
         if (manager.connectionStatusFlow.value != com.oppzippy.openscq30.lib.bindings.ConnectionStatus.Connected) {
-            notificationBuilder.clear()
+            clearActions()
             return
         }
         try {
@@ -463,20 +470,21 @@ class DeviceService : LifecycleService() {
             }
             if (actionsEnabled() && targetsCurrent(manager)) {
                 notificationBuilder.refresh(manager)
+                actionOwner.value = manager.sessionId
             } else {
-                notificationBuilder.clear()
+                clearActions()
             }
         } catch (_: SecurityException) {
-            notificationBuilder.clear()
+            clearActions()
         } catch (_: IllegalStateException) {
-            notificationBuilder.clear()
+            clearActions()
         }
     }
 
     private fun cancelNotification() {
         persistent = false
         stopForeground(STOP_FOREGROUND_REMOVE)
-        notificationBuilder.clear()
+        clearActions()
         getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
     }
 

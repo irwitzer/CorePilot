@@ -114,6 +114,31 @@ class NotificationTest : OpenSCQ30RootTestBase() {
         assertNotNull(note(PEER_ID))
     }
 
+    @Test fun hidingEveryFreeDestinationRemovesOnlyTheSourceActions() {
+        connect()
+        composeRule.waitUntil(8000) { controls(PEER_ID).size == 3 }
+        val manager = requireNotNull(DeviceService.current.value)
+        val state = requireNotNull(manager.sources(prefs))
+        val hiddenKey = "hidden-${manager.address}"
+        val previous = prefs.getStringSet(hiddenKey, null)?.toSet()
+        try {
+            for (count in 2 downTo 0) {
+                val hidden = state.targets.drop(count).toSet()
+                prefs.edit().putStringSet(hiddenKey, hidden).apply()
+                composeRule.waitUntil(6000) { controls(PEER_ID).size == count }
+                assertEquals(
+                    state.targets.take(count).map(state.names::get),
+                    controls(PEER_ID).map { it.contentDescription.toString() },
+                )
+            }
+            assertNull(note(PEER_ID))
+            assertNotNull(note(NOISE_ID))
+            assertNotNull(note(DeviceService.NOTIFICATION_ID))
+        } finally {
+            prefs.edit().putStringSet(hiddenKey, previous).apply()
+        }
+    }
+
     @Test fun inactiveTargetsOnlyAndReleasedSourceTakesSlot() {
         connect()
         composeRule.waitUntil(8000) { controls(PEER_ID).isNotEmpty() }

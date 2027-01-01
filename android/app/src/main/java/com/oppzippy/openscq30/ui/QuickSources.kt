@@ -20,6 +20,19 @@ internal val sourceModels = setOf(
     "SoundcoreD1202", "SoundcoreD1202C", "SoundcoreD1402",
 )
 
+// A stored driver can be opened only while the matching media link is live.
+// Its actual source list supersedes any previous check as soon as the session opens.
+internal fun sourceCandidates(
+    models: Map<String, String>,
+    linked: Set<String>,
+    current: String?,
+    ready: Boolean,
+    previouslyReady: (String) -> Boolean,
+) = models.filter { (address, model) ->
+    model in sourceModels && address.uppercase() in linked &&
+        (if (address.equals(current, true)) ready else previouslyReady(address))
+}
+
 internal fun sourceIcon(name: String, custom: String?): String {
     if (custom in deviceIcons) return requireNotNull(custom)
     val raw = name.lowercase()

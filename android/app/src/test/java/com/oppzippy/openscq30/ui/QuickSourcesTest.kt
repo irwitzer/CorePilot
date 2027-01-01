@@ -26,6 +26,22 @@ class QuickSourcesTest {
         assertEquals("X20", select("X20"))
     }
 
+    @Test fun chooserOffersOnlyConnectedVerifiedDriversAndOmitsDisabledSessions() {
+        val models = mapOf(
+            "A" to "SoundcoreA3968",
+            "B" to "SoundcoreA3968",
+            "C" to "SoundcoreA3959",
+            "D" to "SoundcoreA3118",
+            "E" to "SoundcoreA31B1",
+            "F" to "unknown",
+        )
+        val all = models.keys
+        assertEquals(listOf("A", "B", "C"), sourceCandidates(models, all, "A", true) { true }.keys.toList())
+        assertEquals(setOf("B", "C"), sourceCandidates(models, all, "A", false) { true }.keys)
+        assertEquals("C", sourceCandidates(models, all - "A", "C", true) { false }.keys.singleOrNull())
+        assertTrue(sourceCandidates(models, setOf("D", "E", "F"), "D", true) { true }.isEmpty())
+    }
+
     @Test fun noGuessForAmbiguousOrLostAudio() {
         val audio = setOf("a", "b")
         assertNull(actionTarget(audio, null, null, null, "a"))

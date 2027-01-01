@@ -45,6 +45,7 @@ import com.oppzippy.openscq30.MainActivity
 import com.oppzippy.openscq30.features.preferences.Preferences
 import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceConnectionManager
 import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
+import com.oppzippy.openscq30.features.soundcoredevice.service.PEERS
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.ui.deviceselection.androidName
@@ -61,7 +62,10 @@ class CorePilotTile : TileService() {
         super.onStartListening()
         qsTile?.apply {
             label = "OwlSwitch"
-            state = if (DeviceService.current.value != null) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            val capable = runCatching {
+                DeviceService.current.value?.sources(getSharedPreferences("pilot", MODE_PRIVATE)) != null
+            }.getOrDefault(false)
+            state = if (capable) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             updateTile()
         }
     }
@@ -118,21 +122,21 @@ class QuickActivity : ComponentActivity() {
         LaunchedEffect(Unit) {
             saved = withContext(Dispatchers.IO) {
                 session.get().pairedDevices()
-                    .filter { !it.isDemo && it.model in sourceModels }
-                    .associate { it.macAddress to translateDeviceModel(it.model) }
+                    .filterNot { it.isDemo }
+                    .associate { it.macAddress to it.model }
             }
         }
-        val candidates = saved.orEmpty().filterKeys { address ->
-            address.uppercase() in links.orEmpty() &&
-                (if (manager?.address == address) sources != null else prefs.getBoolean("peers-ready-$address", true))
-        }
+        val candidates = sourceCandidates(saved.orEmpty(), links.orEmpty(), manager?.address, sources != null) {
+            prefs.getBoolean("peers-ready-$it", true)
+        }.mapValues { translateDeviceModel(it.value) }
         val address = when {
             fromAction -> manager?.address
             selected in candidates -> selected
             else -> candidates.keys.singleOrNull()
         }
         val label = address?.let {
-            prefs.getString("name-$it", null) ?: androidName(it) ?: candidates[it] ?: saved?.get(it)
+            prefs.getString("name-$it", null) ?: androidName(it) ?: candidates[it]
+                ?: saved?.get(it)?.let(::translateDeviceModel)
         }
         LaunchedEffect(address) {
             if (fromAction || address == null || address == manager?.address || address == failed) {
@@ -148,18 +152,24 @@ class QuickActivity : ComponentActivity() {
         androidx.activity.compose.BackHandler(!fromAction && address != null && candidates.size > 1) {
             selected = null
         }
-        val matching = !fromAction || (
-            manager?.sessionId == intent.getStringExtra("session") &&
-                sources?.active?.toSet() == intent.getStringArrayExtra("expected")?.toSet()
+        val owner by DeviceService.actionSession.collectAsState()
+        fun canConfirm(session: String?) = !fromAction || (
+            manager != null && manager.sessionId == session && session == intent.getStringExtra("session") &&
+                prefs.getBoolean(PEERS, false) && intent.getStringExtra("kind") == PEERS &&
+                (manager.demo || manager.address.uppercase() in links.orEmpty()) &&
+                sources?.ambiguous == true && intent.getStringExtra("target") in sources.targets &&
+                sources.active.toSet() == intent.getStringArrayExtra("expected")?.toSet()
             )
-        var ask by remember(manager) { mutableStateOf(intent.getStringExtra("target").takeIf { matching }) }
+        val matching = canConfirm(owner)
+        var ask by remember(manager, matching) { mutableStateOf(intent.getStringExtra("target").takeIf { matching }) }
         var busy by remember { mutableStateOf(false) }
         var message by remember { mutableStateOf<String?>(null) }
         val current = sources?.takeIf {
             address != null && address == manager?.address && matching && (ask == null || ask in it.targets)
         }
         fun switch(id: String, keep: String?) {
-            if (manager == null || current == null || busy) return
+            if (manager == null || current == null || busy || !canConfirm(DeviceService.actionSession.value)) return
+            if (getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) return
             if (current.ambiguous && keep == null) {
                 ask = id
                 return
