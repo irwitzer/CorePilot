@@ -56,12 +56,10 @@ fun DeviceSettingsScreen(
     onQuickPresetSlotChange: (Int, String?) -> Unit,
     quickPresetsFlow: Flow<List<QuickPreset>>,
     activateQuickPreset: (name: String) -> Unit,
-    createQuickPreset: (name: String) -> Unit,
+    saveQuickPreset: suspend (QuickPreset) -> Boolean,
     deleteQuickPreset: (name: String) -> Unit,
-    toggleQuickPresetSetting: (name: String, settingId: String, enabled: Boolean) -> Unit,
     featuredSettingSlotsFlow: Flow<List<String?>>,
     onFeaturedSettingSlotChange: (Int, String?) -> Unit,
-    onQuickPresetLoadCurrentSettings: (String) -> Unit,
     legacyEqualizerProfilesFlow: Flow<List<LegacyEqualizerProfile>>,
     onMigrateLegacyEqualizerProfile: (LegacyEqualizerProfile) -> Unit,
 ) {
@@ -79,12 +77,10 @@ fun DeviceSettingsScreen(
                 onQuickPresetSlotChange = onQuickPresetSlotChange,
                 quickPresetsFlow = quickPresetsFlow,
                 activateQuickPreset = activateQuickPreset,
-                createQuickPreset = createQuickPreset,
+                saveQuickPreset = saveQuickPreset,
                 deleteQuickPreset = deleteQuickPreset,
-                toggleQuickPresetSetting = toggleQuickPresetSetting,
                 featuredSettingSlotsFlow = featuredSettingSlotsFlow,
                 onFeaturedSettingSlotChange = onFeaturedSettingSlotChange,
-                onQuickPresetLoadCurrentSettings = onQuickPresetLoadCurrentSettings,
                 legacyEqualizerProfilesFlow = legacyEqualizerProfilesFlow,
                 onMigrateLegacyEqualizerProfile = onMigrateLegacyEqualizerProfile,
             )
@@ -112,12 +108,10 @@ private fun DeviceSettingsNavigationScreen(
     onQuickPresetSlotChange: (Int, String?) -> Unit,
     quickPresetsFlow: Flow<List<QuickPreset>>,
     activateQuickPreset: (name: String) -> Unit,
-    createQuickPreset: (name: String) -> Unit,
+    saveQuickPreset: suspend (QuickPreset) -> Boolean,
     deleteQuickPreset: (name: String) -> Unit,
-    toggleQuickPresetSetting: (name: String, settingId: String, enabled: Boolean) -> Unit,
     featuredSettingSlotsFlow: Flow<List<String?>>,
     onFeaturedSettingSlotChange: (Int, String?) -> Unit,
-    onQuickPresetLoadCurrentSettings: (String) -> Unit,
     legacyEqualizerProfilesFlow: Flow<List<LegacyEqualizerProfile>>,
     onMigrateLegacyEqualizerProfile: (LegacyEqualizerProfile) -> Unit,
 ) {
@@ -229,10 +223,12 @@ private fun DeviceSettingsNavigationScreen(
 
             composable<Screen.QuickPresets> {
                 val quickPresets by quickPresetsFlow.collectAsState(emptyList())
+                val settings by allSettingsFlow.collectAsState(emptyList())
                 QuickPresetsScreen(
+                    settings = settings.toMap(),
                     quickPresets = quickPresets,
                     onActivate = activateQuickPreset,
-                    onCreate = createQuickPreset,
+                    onCreate = { navController.navigate(Screen.EditQuickPreset(it)) },
                     onEdit = { navController.navigate(Screen.EditQuickPreset(it)) },
                     onDelete = deleteQuickPreset,
                 )
@@ -241,16 +237,14 @@ private fun DeviceSettingsNavigationScreen(
             composable<Screen.EditQuickPreset> { backStackEntry ->
                 val route = backStackEntry.toRoute<Screen.EditQuickPreset>()
                 val quickPresets by quickPresetsFlow.collectAsState(emptyList())
-                val quickPreset = quickPresets.find { it.name == route.name }
+                val quickPreset = quickPresets.find { it.name == route.name } ?: QuickPreset(route.name, emptyList())
                 val settings by allSettingsFlow.collectAsState(emptyList())
-                if (quickPreset != null) {
-                    EditQuickPresetPage(
-                        settings = settings.toMap(),
-                        quickPreset = quickPreset,
-                        onToggleSetting = toggleQuickPresetSetting,
-                        onLoadCurrentSettings = { onQuickPresetLoadCurrentSettings(quickPreset.name) },
-                    )
-                }
+                EditQuickPresetPage(
+                    settings = settings.toMap(),
+                    quickPreset = quickPreset,
+                    onSave = saveQuickPreset,
+                    close = { navController.popBackStack() },
+                )
             }
 
             composable<Screen.StatusNotification> {

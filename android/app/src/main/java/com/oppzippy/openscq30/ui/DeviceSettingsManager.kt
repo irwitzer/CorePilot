@@ -250,28 +250,41 @@ class DeviceSettingsManager(
         }
     }
 
+    private val editLock = kotlinx.coroutines.sync.Mutex()
+
+    private fun liveSettings() = device.readSettings(null).associate { it.id to it.value }
+
     fun activateQuickPreset(name: String) {
-        if (quickPresetsFlow.value.none { it.name == name && canActivate(it) }) return
         coroutineScope.launch {
-            try {
-                quickPresetHandler.activate(device, name)
-            } catch (ex: OpenScq30Exception) {
-                Log.e(TAG, "error activating quick preset", ex)
-                toastHandler.add(R.string.error_activating_quick_preset, Toast.LENGTH_SHORT)
+            editLock.withLock {
+                try {
+                    val preset = quickPresetsFlow.value.firstOrNull { it.name == name } ?: return@withLock
+                    if (!canActivate(preset, liveSettings())) {
+                        toastHandler.add(R.string.error_activating_quick_preset, Toast.LENGTH_SHORT)
+                        return@withLock
+                    }
+                    quickPresetHandler.activate(device, name)
+                } catch (_: OpenScq30Exception) {
+                    toastHandler.add(R.string.error_activating_quick_preset, Toast.LENGTH_SHORT)
+                } catch (_: IllegalStateException) {
+                    // The user switched devices.
+                }
             }
-            refreshQuickPresets()
         }
     }
 
-    fun createQuickPreset(name: String) {
-        coroutineScope.launch {
-            try {
-                quickPresetHandler.save(device, name)
-            } catch (ex: OpenScq30Exception) {
-                Log.e(TAG, "error saving quick preset", ex)
-                toastHandler.add(R.string.error_saving_quick_preset, Toast.LENGTH_SHORT)
-            }
+    suspend fun saveQuickPreset(preset: QuickPreset): Boolean = editLock.withLock {
+        try {
+            if (!canActivate(preset, liveSettings())) return@withLock false
+            if (!quickPresetHandler.saveSelection(device, preset)) return@withLock false
             refreshQuickPresets()
+            true
+        } catch (_: OpenScq30Exception) {
+            false
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: IllegalStateException) {
+            false
         }
     }
 
@@ -284,36 +297,6 @@ class DeviceSettingsManager(
                 toastHandler.add(R.string.error_deleting_quick_preset, Toast.LENGTH_SHORT)
             }
             refreshQuickPresets()
-        }
-    }
-
-    private val editLock = kotlinx.coroutines.sync.Mutex()
-    fun toggleQuickPresetSetting(name: String, settingId: String, enabled: Boolean) {
-        coroutineScope.launch {
-            editLock.withLock {
-                val preset = quickPresetsFlow.value.find { it.name == name } ?: return@withLock
-                if (enabled && settingId !in eligibleFields(preset)) return@withLock
-                try {
-                    quickPresetHandler.toggleField(device, name, settingId, enabled)
-                    if (!enabled) {
-                        val updated = preset.copy(
-                            fields = preset.fields.map {
-                                if (it.settingId == settingId) it.copy(isEnabled = false) else it
-                            },
-                        )
-                        val allowed = eligibleFields(updated)
-                        for (field in updated.fields.filter {
-                            it.isEnabled && it.settingId !in allowed &&
-                                it.settingId in eligibleFields(preset)
-                        }) {
-                            quickPresetHandler.toggleField(device, name, field.settingId, false)
-                        }
-                    }
-                } catch (ex: OpenScq30Exception) {
-                    toastHandler.add(R.string.error_saving_quick_preset, Toast.LENGTH_SHORT)
-                }
-                refreshQuickPresets()
-            }
         }
     }
 

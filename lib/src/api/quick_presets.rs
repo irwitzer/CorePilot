@@ -72,6 +72,19 @@ impl QuickPresetsHandler {
             .await
     }
 
+    /// Store the exact fields selected in a draft. Omitted settings are absent from the
+    /// replacement row, so upsert cannot resurrect old selections or change the device.
+    pub async fn save_selection(
+        &self,
+        device: &(dyn OpenSCQ30Device + Send + Sync),
+        mut preset: QuickPreset,
+    ) -> storage::Result<()> {
+        preset.fields.retain(|field| field.is_enabled);
+        self.database
+            .upsert_quick_preset(device.model(), preset)
+            .await
+    }
+
     /// Toggles on/off a field for the specified quick preset. When a quick preset is activated, only the enabled
     /// fields will be set.
     pub async fn toggle_field(

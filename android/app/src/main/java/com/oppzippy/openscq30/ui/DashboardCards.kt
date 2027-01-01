@@ -76,6 +76,11 @@ internal fun timerLabel(raw: String): String {
 @Composable
 internal fun QuickProfiles(manager: DeviceSettingsManager, demo: Boolean, edit: () -> Unit) {
     val profiles by manager.quickPresetsFlow.collectAsState()
+    val settings = if (profiles.isEmpty()) {
+        emptyMap()
+    } else {
+        manager.allSettingsFlow.collectAsState(emptyList()).value.toMap()
+    }
     Column(Modifier.padding(horizontal = 17.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -91,7 +96,7 @@ internal fun QuickProfiles(manager: DeviceSettingsManager, demo: Boolean, edit: 
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             profiles.forEach { p ->
-                val ready = canActivate(p)
+                val ready = canActivate(p, settings)
                 Chip(p.name, if (ready) "star" else "edit") {
                     if (ready) manager.activateQuickPreset(p.name) else edit()
                 }

@@ -428,10 +428,9 @@ internal fun DeviceDetails(
             categoryIdsFlow = categoryIdsFlow, getSettingsInCategoryFlow = ::getSettingsInCategoryFlow,
             quickPresetSlotsFlow = quickPresetSlots, onQuickPresetSlotChange = ::setQuickPresetSlot,
             quickPresetsFlow = quickPresetsFlow, activateQuickPreset = ::activateQuickPreset,
-            createQuickPreset = ::createQuickPreset, deleteQuickPreset = ::deleteQuickPreset,
-            toggleQuickPresetSetting = ::toggleQuickPresetSetting, featuredSettingSlotsFlow = featuredSettingSlots,
+            saveQuickPreset = ::saveQuickPreset, deleteQuickPreset = ::deleteQuickPreset,
+            featuredSettingSlotsFlow = featuredSettingSlots,
             onFeaturedSettingSlotChange = ::setFeaturedSettingSlot,
-            onQuickPresetLoadCurrentSettings = ::createQuickPreset,
             legacyEqualizerProfilesFlow = legacyEqualizerProfilesFlow,
             onMigrateLegacyEqualizerProfile = ::migrateLegacyEqualizerProfile,
         )

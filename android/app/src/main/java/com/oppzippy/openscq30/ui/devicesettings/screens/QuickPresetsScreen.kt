@@ -48,24 +48,25 @@ import com.oppzippy.openscq30.lib.wrapper.toValue
 import com.oppzippy.openscq30.ui.Block
 import com.oppzippy.openscq30.ui.canActivate
 import com.oppzippy.openscq30.ui.dim
-import com.oppzippy.openscq30.ui.eligibleFields
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
 import com.oppzippy.openscq30.ui.tr
 
 @Composable
 fun QuickPresetsScreen(
     quickPresets: List<QuickPreset>,
+    settings: Map<String, Setting>,
     onActivate: (String) -> Unit,
     onCreate: (String) -> Unit,
     onEdit: (String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
     Scaffold(
-        floatingActionButton = { CreateQuickPresetFloatingButton(onCreate = onCreate) },
+        floatingActionButton = { CreateQuickPresetFloatingButton(quickPresets.map { it.name }, onCreate) },
     ) { innerPadding ->
         Box(Modifier.padding(innerPadding)) {
             QuickPresetsList(
                 quickPresets = quickPresets,
+                settings = settings,
                 onActivate = onActivate,
                 onEdit = onEdit,
                 onDelete = onDelete,
@@ -77,6 +78,7 @@ fun QuickPresetsScreen(
 @Composable
 private fun QuickPresetsList(
     quickPresets: List<QuickPreset>,
+    settings: Map<String, Setting>,
     onActivate: (String) -> Unit,
     onEdit: (String) -> Unit,
     onDelete: (String) -> Unit,
@@ -112,7 +114,7 @@ private fun QuickPresetsList(
                     Text(preset.name, fontWeight = FontWeight.Bold)
                     Text(tr("Ausgewählt: ", "Selected: ") + preset.fields.count { it.isEnabled }, color = dim)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Button(enabled = canActivate(preset), onClick = { onActivate(preset.name) }) {
+                        Button(enabled = canActivate(preset, settings), onClick = { onActivate(preset.name) }) {
                             Text(stringResource(R.string.activate))
                         }
                         TextButton(onClick = { onEdit(preset.name) }) { Text(stringResource(R.string.edit)) }
@@ -126,8 +128,8 @@ private fun QuickPresetsList(
             Text(stringResource(R.string.no_quick_presets))
             Text(
                 tr(
-                    "Tippe auf +, um deine aktuellen Einstellungen als Profil zu speichern.",
-                    "Tap + to save your current settings as a preset.",
+                    "Mit + wählst du aus, was das Profil ändern soll.",
+                    "Tap + to choose what your preset changes.",
                 ),
                 color = dim,
             )
@@ -136,7 +138,7 @@ private fun QuickPresetsList(
 }
 
 @Composable
-private fun CreateQuickPresetFloatingButton(onCreate: (String) -> Unit) {
+private fun CreateQuickPresetFloatingButton(names: List<String>, onCreate: (String) -> Unit) {
     var isDialogShown by remember { mutableStateOf(false) }
     if (isDialogShown) {
         var name by remember { mutableStateOf("") }
@@ -144,7 +146,7 @@ private fun CreateQuickPresetFloatingButton(onCreate: (String) -> Unit) {
             onDismissRequest = { isDialogShown = false },
             confirmButton = {
                 Button(
-                    enabled = name.isNotBlank(),
+                    enabled = name.isNotBlank() && name.trim() !in names && name.length <= 120,
                     onClick = {
                         isDialogShown = false
                         onCreate(name.trim())
@@ -163,6 +165,8 @@ private fun CreateQuickPresetFloatingButton(onCreate: (String) -> Unit) {
                 TextField(
                     value = name,
                     onValueChange = { name = it },
+                    isError = name.trim() in names || name.length > 120,
+                    singleLine = true,
                     label = { Text(stringResource(R.string.name)) },
                 )
             },
@@ -173,190 +177,6 @@ private fun CreateQuickPresetFloatingButton(onCreate: (String) -> Unit) {
         Icon(
             painter = painterResource(R.drawable.add_24px),
             contentDescription = stringResource(R.string.create),
-        )
-    }
-}
-
-@Composable
-fun EditQuickPresetPage(
-    settings: Map<String, Setting>,
-    quickPreset: QuickPreset,
-    onToggleSetting: (name: String, setting: String, isEnabled: Boolean) -> Unit,
-    onLoadCurrentSettings: () -> Unit,
-) {
-    var isInfoDialogOpen by remember { mutableStateOf(false) }
-    if (isInfoDialogOpen) {
-        AlertDialog(
-            onDismissRequest = { isInfoDialogOpen = false },
-            confirmButton = {},
-            dismissButton = { Button(onClick = { isInfoDialogOpen = false }) { Text(stringResource(R.string.close)) } },
-            title = { Text(stringResource(R.string.load_current_settings)) },
-            text = { Text(stringResource(R.string.load_current_settings_help)) },
-        )
-    }
-
-    val allowed = eligibleFields(quickPreset)
-    val groups = quickPreset.fields.filter { it.isEnabled || it.settingId in allowed }.groupBy {
-        val id = it.settingId
-        when {
-            id !in allowed -> tr("Auswahl prüfen", "Review selection")
-
-            id == "ambientSoundMode" || id == "transparencyMode" || id.contains(
-                "Noise",
-                true,
-            ) -> tr("Geräuschsteuerung", "Noise control")
-
-            id.startsWith(
-                "left",
-            ) || id.startsWith("right") || id == "touchTone" -> tr("Tastenbelegung", "Button controls")
-
-            id.contains("Equalizer") || id == "surroundSound" || id == "volumeAdjustments" -> tr("Klang", "Sound")
-
-            else -> tr("Weitere Optionen", "Other options")
-        }
-    }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Block {
-                Text(
-                    tr("Ausgewählt: ", "Selected: ") + quickPreset.fields.count {
-                        it.isEnabled
-                    },
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    tr(
-                        "Markiere die gespeicherten Werte, die das Profil anwenden soll. Alles andere bleibt unverändert.",
-                        "Select the saved values to apply. All other settings stay unchanged.",
-                    ),
-                    color = dim,
-                )
-                Text(
-                    tr(
-                        "Für andere Werte zuerst das Gerät einstellen und dann die aktuellen Werte übernehmen.",
-                        "To change values, adjust your device first and then load the current settings.",
-                    ),
-                    color = dim,
-                )
-            }
-        }
-        item {
-            Row {
-                Button(
-                    modifier = Modifier.weight(1f),
-                    onClick = onLoadCurrentSettings,
-                ) { Text(stringResource(R.string.load_current_settings)) }
-                IconButton(onClick = { isInfoDialogOpen = true }) {
-                    Icon(
-                        painter = painterResource(R.drawable.info_24px),
-                        contentDescription = stringResource(R.string.information),
-                    )
-                }
-            }
-        }
-        groups.forEach { (group, fields) ->
-            item {
-                Block {
-                    Text(group, fontWeight = FontWeight.Bold)
-                    if (group ==
-                        tr("Auswahl prüfen", "Review selection")
-                    ) {
-                        Text(
-                            tr(
-                                "Entferne unpassende Werte, bevor du das Profil aktivierst.",
-                                "Remove incompatible values before activating this preset.",
-                            ),
-                            color = dim,
-                        )
-                    }
-                    fields.sortedBy {
-                        when (it.settingId) {
-                            "ambientSoundMode" -> 0
-                            "noiseCancelingMode" -> 1
-                            else -> 2
-                        }
-                    }.forEach { field ->
-                        Row(
-                            Modifier.toggleable(field.isEnabled, role = Role.Checkbox) {
-                                onToggleSetting(quickPreset.name, field.settingId, it)
-                            },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                                val label = when (field.settingId) {
-                                    "volumeAdjustments" -> tr("Eigene EQ-Kurve", "Custom EQ curve")
-                                    "presetEqualizerProfile" -> tr("Klangprofil", "Sound preset")
-                                    else -> translateSettingId(field.settingId)
-                                }
-                                Text(label, fontWeight = FontWeight.Medium)
-                                val eq = settings[field.settingId] as? Setting.PresetEqualizerProfileSelect
-                                val value = when (val v = field.value) {
-                                    is Value.I16VecValue -> v.value.size.toString() + tr(" Frequenzbänder", " bands")
-
-                                    is Value.BoolValue -> if (v.value) tr("Ein", "On") else tr("Aus", "Off")
-
-                                    is Value.OptionalStringValue -> if (v.value ==
-                                        null
-                                    ) {
-                                        tr("Keine Aktion", "No action")
-                                    } else {
-                                        eq?.select?.let { it.localizedOptions.getOrNull(it.options.indexOf(v.value)) }
-                                            ?: translateValue(settings[field.settingId], v)
-                                    }
-
-                                    else -> translateValue(settings[field.settingId], v)
-                                }
-                                if (field.settingId in allowed) Text(value, color = dim)
-                            }
-                            Checkbox(checked = field.isEnabled, onCheckedChange = null)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewQuickPresetsList() {
-    OpenSCQ30Theme {
-        QuickPresetsList(
-            quickPresets = listOf(
-                QuickPreset(name = "Preset 1", fields = emptyList()),
-                QuickPreset(name = "Preset 2", fields = emptyList()),
-                QuickPreset(name = "Preset 3", fields = emptyList()),
-            ),
-            onEdit = {},
-            onActivate = {},
-            onDelete = {},
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewEditQuickPresetPage() {
-    OpenSCQ30Theme {
-        EditQuickPresetPage(
-            settings = mapOf(
-                Pair(
-                    "test",
-                    Setting.SelectSetting(
-                        setting = Select(
-                            options = listOf("a", "b", "c"),
-                            localizedOptions = listOf("A", "B", "C"),
-                        ),
-                        value = "b",
-                    ),
-                ),
-            ),
-            quickPreset = QuickPreset(
-                name = "Preset 1",
-                fields = listOf(QuickPresetField("test", "b".toValue(), true)),
-            ),
-            onToggleSetting = { _, _, _ -> },
-            onLoadCurrentSettings = {},
         )
     }
 }

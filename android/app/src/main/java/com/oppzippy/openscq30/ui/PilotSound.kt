@@ -249,7 +249,7 @@ private fun Curve(values: List<Short>, low: Float, high: Float, modifier: Modifi
 }
 
 @Composable
-private fun Bands(eq: Setting.EqualizerSetting, send: (List<Short>) -> Unit) {
+internal fun Bands(eq: Setting.EqualizerSetting, send: (List<Short>) -> Unit) {
     val low = eq.setting.min.toFloat()
     val high = eq.setting.max.toFloat()
     var draft by remember(eq) { mutableStateOf(eq.value) }

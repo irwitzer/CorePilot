@@ -272,10 +272,12 @@ internal fun BassCard(manager: DeviceSettingsManager, categories: List<String>) 
 
 @Composable
 internal fun PromptCard(manager: DeviceSettingsManager, categories: List<String>) {
-    val prompt = manager.group("miscellaneous", categories)["voicePrompt"] as? Setting.ToggleSetting ?: return
+    val misc = manager.group("miscellaneous", categories)
+    val id = if ("voicePrompt" in misc) "voicePrompt" else "touchTone"
+    val prompt = misc[id] as? Setting.ToggleSetting ?: return
     Block(Modifier.padding(horizontal = 15.dp)) {
         PilotToggle(tr("Hinweiston", "Prompt tone"), prompt.value) {
-            manager.setSettingValues(listOf("voicePrompt" to it.toValue()))
+            manager.setSettingValues(listOf(id to it.toValue()))
         }
     }
 }

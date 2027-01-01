@@ -23,28 +23,34 @@ impl QuickPresetsHandler {
             .collect())
     }
 
-    pub async fn save(
+    /// Saving an explicit draft never calls a driver setter. Validate the feature set
+    /// again because the connected firmware or its capabilities may have changed.
+    pub async fn save_selection(
         &self,
         device: &OpenSCQ30Device,
-        name: String,
-    ) -> Result<(), crate::OpenSCQ30Error> {
+        preset: serializable::QuickPreset,
+    ) -> Result<bool, crate::OpenSCQ30Error> {
+        let preset = preset.0;
+        let mut ids = std::collections::HashSet::new();
+        if preset.name.trim().is_empty()
+            || preset.name.len() > 512
+            || preset.fields.is_empty()
+            || !preset.fields.iter().all(|field| {
+                field.is_enabled
+                    && ids.insert(field.setting_id)
+                    && preset_setting(&field.setting_id)
+                    && device
+                        .inner
+                        .setting(&field.setting_id)
+                        .is_some_and(|setting| setting.mode().is_writable())
+            })
+        {
+            return Ok(false);
+        }
         self.inner
-            .save(device.inner.as_ref(), name)
-            .await
-            .map_err(Into::into)
-    }
-
-    pub async fn toggle_field(
-        &self,
-        device: &OpenSCQ30Device,
-        name: String,
-        setting_id: serializable::SettingId,
-        is_enabled: bool,
-    ) -> Result<(), crate::OpenSCQ30Error> {
-        self.inner
-            .toggle_field(device.inner.as_ref(), name, setting_id.0, is_enabled)
-            .await
-            .map_err(Into::into)
+            .save_selection(device.inner.as_ref(), preset)
+            .await?;
+        Ok(true)
     }
 
     pub async fn activate(

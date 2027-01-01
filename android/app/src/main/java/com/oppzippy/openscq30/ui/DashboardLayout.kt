@@ -110,7 +110,11 @@ internal fun DeviceSettingsManager.cards(categories: List<String>): Set<CardId> 
         if (misc["autoPowerOff"] is Setting.SelectSetting) add(CardId.TIMER)
         add(CardId.PRESETS)
         if ("buttonConfiguration" in categories) add(CardId.BUTTONS)
-        if (misc["voicePrompt"] is Setting.ToggleSetting) add(CardId.PROMPT)
+        if (misc["voicePrompt"] is Setting.ToggleSetting ||
+            misc["touchTone"] is Setting.ToggleSetting
+        ) {
+            add(CardId.PROMPT)
+        }
     }
 }
 

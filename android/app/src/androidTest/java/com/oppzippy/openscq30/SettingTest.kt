@@ -34,6 +34,7 @@ import com.oppzippy.openscq30.lib.bindings.translateCategoryId
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.bindings.translateSettingId
 import com.oppzippy.openscq30.lib.hilt.OpenSCQ30SessionModule
+import com.oppzippy.openscq30.ui.asPreset
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
@@ -46,6 +47,54 @@ class SettingTest : OpenSCQ30RootTestBase() {
     // Room and the native preset store have independent lifetimes.
     @BindValue
     val session: OpenScq30Session = runBlocking { newSessionWithInMemoryDb() }
+
+    @Test
+    fun selectPresetRoundTrip() = verifyPreset(
+        "SoundcoreA31B1",
+        mapOf("voicePrompt" to com.oppzippy.openscq30.lib.wrapper.Value.BoolValue(false)),
+    )
+
+    @Test
+    fun sportPresetRoundTrip() = verifyPreset(
+        "SoundcoreA3968",
+        mapOf(
+            "ambientSoundMode" to com.oppzippy.openscq30.lib.wrapper.Value.StringValue("NoiseCanceling"),
+            "windNoiseSuppression" to com.oppzippy.openscq30.lib.wrapper.Value.BoolValue(false),
+        ),
+    )
+
+    private fun verifyPreset(model: String, values: Map<String, com.oppzippy.openscq30.lib.wrapper.Value>) {
+        addAndConnectToDemoDevice(composeRule, translateDeviceModel(model), openCategories = false)
+        awaitText("Quick presets")
+        val device = requireNotNull(
+            com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService.current.value,
+        ).device
+        fun snapshot() = device.readSettings(null).associate { it.id to it.value.toValue() }
+        val before = snapshot()
+        check("volume" !in before)
+        val preset = values.asPreset("Night")
+        session.quickPresetHandler().use { store ->
+            runBlocking {
+                check(store.saveSelection(device, preset))
+                check(store.quickPresets(device).single() == preset)
+                check(snapshot() == before)
+                store.activate(device, preset.name)
+                check(snapshot().filterKeys { it in values } == values)
+                check(snapshot().filterKeys { it !in values } == before.filterKeys { it !in values })
+                check(
+                    !store.saveSelection(
+                        device,
+                        mapOf(
+                            "volume" to
+                                com.oppzippy.openscq30.lib.wrapper.Value.I32Value(4),
+                        ).asPreset("invalid"),
+                    ),
+                )
+                check(store.saveSelection(device, values.toList().takeLast(1).toMap().asPreset("Night")))
+                check(store.quickPresets(device).single().fields.size == 1)
+            }
+        }
+    }
 
     @Test
     fun backupRoundTrip() = runBlocking {
@@ -70,7 +119,9 @@ class SettingTest : OpenSCQ30RootTestBase() {
         val uri = android.net.Uri.fromFile(file)
         val prefs = ctx.getSharedPreferences("pilot", 0)
         try {
-            prefs.edit().clear().putString("name-a", "Küche").putStringSet("hidden-a", setOf("b")).commit()
+            prefs.edit().clear().putString("name-a", "Küche").putStringSet("hidden-a", setOf("b"))
+                .putString("cards-a", "PROMPT,TIMER").putStringSet("hidden-cards-a", setOf("TIMER"))
+                .putBoolean("lab", true).commit()
             archive.save(uri)
             check(org.json.JSONObject(file.readText()).getString("format") == "OwlSwitch")
             val current = archive.preview(uri)
@@ -80,6 +131,9 @@ class SettingTest : OpenSCQ30RootTestBase() {
             val payload = archive.preview(uri)
             check(!prefs.contains("name-a"))
             archive.restore(payload)
+            check(prefs.getString("cards-a", null) == "PROMPT,TIMER")
+            check(prefs.getStringSet("hidden-cards-a", null) == setOf("TIMER"))
+            check(prefs.getBoolean("lab", false))
             check(prefs.getString("name-a", null) == "Küche" && prefs.getStringSet("hidden-a", null) == setOf("b"))
             file.writeText(file.readText().replace("Küche", "Test"))
             check(runCatching { archive.preview(uri) }.isFailure)
