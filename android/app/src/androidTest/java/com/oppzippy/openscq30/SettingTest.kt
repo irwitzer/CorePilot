@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -172,6 +173,43 @@ class SettingTest : OpenSCQ30RootTestBase() {
             file.delete()
             prefs.edit().clear().commit()
         }
+    }
+
+    @Test
+    fun aboutShowsInlineCreditsAndReturnsToLicenses() {
+        awaitText("Start demo")
+        composeRule.onNodeWithText("More").performClick()
+        composeRule.onNodeWithText("About, licenses & credits").performScrollTo().performClick()
+        val version = "OwlSwitch " + BuildConfig.VERSION_NAME.removeSuffix(".0")
+        awaitText(version)
+        val overview = composeRule.onNodeWithTag("about-list")
+        for (text in listOf("Report an OwlSwitch bug", "OpenSCQ30 on GitHub", "Sponsor Kyle on GitHub")) {
+            overview.performScrollToNode(hasText(text))
+            composeRule.onNodeWithText(text).assertExists()
+        }
+        overview.performScrollToNode(hasText("Third-party notices"))
+        for ((entry, heading) in listOf(
+            "GNU GPL v3 · Full text" to "GNU GPL v3",
+            "Components and licenses" to "Components",
+            "Third-party notices" to "License texts",
+        )) {
+            composeRule.onNodeWithText(entry).performClick()
+            awaitText(heading)
+            composeRule.onNodeWithText("Back").performClick()
+            awaitText("Third-party notices")
+        }
+        overview.performScrollToNode(hasText(version))
+    }
+
+    @Test
+    fun bundledLicensesCoverTheListedComponents() {
+        val assets = composeRule.activity.assets
+        fun lines(file: String) = assets.open("legal/$file.txt").bufferedReader().use { it.readLines() }
+        val components = lines("components").filter { " · " in it }.map { it.substringBefore(" · ") }
+        check(components.isNotEmpty())
+        val notices = lines("notices").toSet()
+        check(notices.containsAll(components)) { "Missing notices for ${components - notices}" }
+        check(lines("gpl-3.0").any { "END OF TERMS AND CONDITIONS" in it })
     }
 
     @Test

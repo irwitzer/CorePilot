@@ -2217,6 +2217,100 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
+androidx.annotation:annotation 1.10.0
+androidx.arch.core:core-common 2.2.0
+androidx.arch.core:core-runtime 2.2.0
+androidx.autofill:autofill 1.0.0
+androidx.collection:collection 1.6.0
+androidx.compose:compose-bom 2026.11.01
+androidx.compose.animation:animation 1.13.0
+androidx.compose.animation:animation-core 1.13.0
+androidx.compose.foundation:foundation 1.13.0
+androidx.compose.foundation:foundation-layout 1.13.0
+androidx.compose.material:material-ripple 1.13.0
+androidx.compose.material3:material3 1.5.0
+androidx.compose.material3:material3-ripple 1.5.0
+androidx.compose.runtime:runtime 1.13.0
+androidx.compose.runtime:runtime-annotation 1.13.0
+androidx.compose.runtime:runtime-retain 1.13.0
+androidx.compose.runtime:runtime-saveable 1.13.0
+androidx.compose.ui:ui 1.13.0
+androidx.compose.ui:ui-geometry 1.13.0
+androidx.compose.ui:ui-graphics 1.13.0
+androidx.compose.ui:ui-text 1.13.0
+androidx.compose.ui:ui-tooling 1.13.0
+androidx.compose.ui:ui-tooling-data 1.13.0
+androidx.compose.ui:ui-tooling-preview 1.13.0
+androidx.compose.ui:ui-unit 1.13.0
+androidx.compose.ui:ui-util 1.13.0
+androidx.concurrent:concurrent-futures 1.1.0
+androidx.concurrent:concurrent-futures-ktx 1.1.0
+androidx.core:core-remoteviews 1.1.0
+androidx.cursoradapter:cursoradapter 1.0.0
+androidx.customview:customview 1.0.0
+androidx.customview:customview-poolingcontainer 1.0.0
+androidx.datastore:datastore 1.0.0
+androidx.datastore:datastore-core 1.0.0
+androidx.datastore:datastore-preferences 1.0.0
+androidx.datastore:datastore-preferences-core 1.0.0
+androidx.drawerlayout:drawerlayout 1.0.0
+androidx.fragment:fragment 1.5.4
+androidx.graphics:graphics-shapes 1.0.1
+androidx.interpolator:interpolator 1.0.0
+androidx.lifecycle:lifecycle-common 2.11.1
+androidx.lifecycle:lifecycle-runtime 2.11.1
+androidx.lifecycle:lifecycle-runtime-compose 2.11.1
+androidx.lifecycle:lifecycle-runtime-ktx 2.11.1
+androidx.lifecycle:lifecycle-viewmodel-compose 2.11.1
+androidx.lifecycle:lifecycle-viewmodel-savedstate 2.11.1
+androidx.loader:loader 1.0.0
+androidx.navigation:navigation-common 2.10.2
+androidx.navigation:navigation-compose 2.10.2
+androidx.navigation:navigation-runtime 2.10.2
+androidx.navigationevent:navigationevent 1.1.2
+androidx.navigationevent:navigationevent-compose 1.1.2
+androidx.resourceinspection:resourceinspection-annotation 1.0.1
+androidx.room:room-common 2.8.5
+androidx.room:room-runtime 2.8.5
+androidx.savedstate:savedstate 1.5.0
+androidx.savedstate:savedstate-compose 1.5.0
+androidx.sqlite:sqlite 2.6.2
+androidx.sqlite:sqlite-framework 2.6.2
+androidx.startup:startup-runtime 1.1.1
+androidx.tracing:tracing 1.2.0
+androidx.tracing:tracing-ktx 1.2.0
+androidx.vectordrawable:vectordrawable 1.1.0
+androidx.vectordrawable:vectordrawable-animated 1.1.0
+androidx.versionedparcelable:versionedparcelable 1.1.1
+androidx.viewpager:viewpager 1.0.0
+androidx.window:window-core 1.5.0
+com.google.accompanist:accompanist-permissions 0.37.3
+com.google.code.findbugs:jsr305 3.0.2
+com.google.dagger:dagger 2.60.1
+com.google.dagger:dagger-lint-aar 2.60.1
+com.google.dagger:hilt-android 2.60.1
+com.google.dagger:hilt-core 2.60.1
+com.google.guava:listenablefuture 1.0
+javax.inject:javax.inject 1
+net.java.dev.jna:jna 5.19.1
+org.jetbrains:annotations 23.0.0
+org.jetbrains.kotlin:kotlin-parcelize-runtime 2.4.21
+org.jetbrains.kotlin:kotlin-stdlib 2.4.21
+org.jetbrains.kotlinx:kotlinx-coroutines-android 1.9.0
+org.jetbrains.kotlinx:kotlinx-coroutines-bom 1.9.0
+org.jetbrains.kotlinx:kotlinx-coroutines-core 1.9.0
+org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm 1.9.0
+org.jetbrains.kotlinx:kotlinx-serialization-bom 1.13.0
+org.jetbrains.kotlinx:kotlinx-serialization-core 1.13.0
+org.jetbrains.kotlinx:kotlinx-serialization-core-jvm 1.13.0
+org.jetbrains.kotlinx:kotlinx-serialization-json 1.13.0
+org.jetbrains.kotlinx:kotlinx-serialization-json-jvm 1.13.0
+org.jspecify:jspecify 1.0.0
+deprecate-until v1.0.0
+fluent-langneg v0.13.1
+integer-sqrt v0.1.5
+intl_pluralrules v7.0.2
+pathfinding v4.16.0
 env_filter v0.1.4
 fallible-iterator v0.3.0
 fallible-streaming-iterator v0.1.9
@@ -4276,6 +4370,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 nom v8.0.0
+nom-language v0.1.0
 
 Copyright (c) 2014-2019 Geoffroy Couprie
 
@@ -6904,6 +6999,12 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
+uniffi v0.33.0
+uniffi_core v0.33.0
+uniffi_internal_macros v0.33.0
+uniffi_macros v0.33.0
+uniffi_meta v0.33.0
+uniffi_pipeline v0.33.0
 UniFFI · https://www.mozilla.org/MPL/2.0/
 
 Mozilla Public License Version 2.0

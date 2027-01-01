@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### OwlSwitch 3.1
+
+- Find the project version, bug reports, device support guidance and OpenSCQ30 credits together under More. The bundled license notices now identify each listed component. Returning from a license document keeps your place on the page.
+
 ### OwlSwitch 3.0
 
 - Cycle through connected devices, choose media output independently and open controls for call-only connections. Android may require confirmation in the system output panel.

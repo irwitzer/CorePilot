@@ -65,7 +65,7 @@ internal fun DisconnectedHome(
     ) {
         val hasAudio = saved.any { it.macAddress.uppercase() in audio }
         Text(
-            "OwlSwitch " + com.oppzippy.openscq30.BuildConfig.VERSION_NAME.removeSuffix(".0"),
+            owlSwitchLabel,
             color = mint,
             fontWeight = FontWeight.Bold,
             fontSize = 26.sp,

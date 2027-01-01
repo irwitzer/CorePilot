@@ -296,9 +296,8 @@ internal fun PilotRoot(
                                         contentDescription = tr("Einstellungen", "Settings")
                                     },
                                 ) { Glyph("gear", mint) }
-                                val version = com.oppzippy.openscq30.BuildConfig.VERSION_NAME.removeSuffix(".0")
                                 Text(
-                                    "OwlSwitch $version",
+                                    owlSwitchLabel,
                                     Modifier.testTag("app-version"),
                                     color = mint,
                                     fontSize = 14.sp,

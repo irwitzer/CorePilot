@@ -42,9 +42,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.oppzippy.openscq30.BuildConfig
+
+internal val owlSwitchLabel = "OwlSwitch " + BuildConfig.VERSION_NAME.removeSuffix(".0")
 
 // The same 24-unit paths are used in the offline interaction prototype.
 internal val glyphs = mapOf(
+    "bug" to
+        "M7 10a5 5 0 0 1 10 0v5a5 5 0 0 1-10 0ZM7 10h10M12 10v10M9 6 6 3M15 6l3-3" +
+        "M7 11 3 8M7 14H2M7 17l-4 3M17 11l4-3M17 14h5M17 17l4 3",
+    "code" to "M7 7 2 12l5 5M17 7l5 5-5 5M14 4l-4 16",
     "save" to "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
     "eye" to "M2 12Q12 -2 22 12Q12 26 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
     "hidden" to "M3 3l18 18M2 12Q6 6 8 7M11 5Q17 5 22 12L19 15M3 13Q9 21 16 18",

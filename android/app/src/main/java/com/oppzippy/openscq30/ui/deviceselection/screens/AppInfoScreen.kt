@@ -3,11 +3,15 @@ package com.oppzippy.openscq30.ui.deviceselection.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,7 +25,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oppzippy.openscq30.ui.ActionRow
@@ -29,11 +35,13 @@ import com.oppzippy.openscq30.ui.Block
 import com.oppzippy.openscq30.ui.Glyph
 import com.oppzippy.openscq30.ui.dim
 import com.oppzippy.openscq30.ui.mint
+import com.oppzippy.openscq30.ui.owlSwitchLabel
 import com.oppzippy.openscq30.ui.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private const val UPSTREAM = "https://github.com/Oppzippy/OpenSCQ30"
+private const val SPONSORS = "https://github.com/sponsors/Oppzippy"
 private const val PROJECT = "https://github.com/irwitzer/OwlSwitch"
 
 @Composable
@@ -52,15 +60,15 @@ fun AppInfoScreen(onBackClick: () -> Unit) {
         if (page.isEmpty()) onBackClick() else page = ""
     }
     BackHandler(onBack = ::back)
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    val overview = rememberLazyListState()
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.widthIn(max = 680.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = ::back) {
                 Glyph("back")
                 Text(tr("Zurück", "Back"))
             }
             Text(
                 when (page) {
-                    "thanks" -> tr("Danksagung", "Acknowledgements")
                     "gpl-3.0" -> "GNU GPL v3"
                     "components" -> tr("Komponenten", "Components")
                     "notices" -> tr("Lizenztexte", "License texts")
@@ -71,65 +79,100 @@ fun AppInfoScreen(onBackClick: () -> Unit) {
             )
         }
         when (page) {
-            "thanks" -> Thanks { open("https://github.com/sponsors/Oppzippy") }
-
             "gpl-3.0", "components", "notices" -> LegalText(page)
 
-            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            else -> LazyColumn(
+                state = overview,
+                modifier = Modifier.testTag("about-list").widthIn(max = 680.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(bottom = 20.dp),
+            ) {
                 item {
                     Block {
-                        Text("OwlSwitch · GNU GPL v3+", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("OpenSCQ30 © Kyle Scheuing", color = mint)
+                        Text(owlSwitchLabel, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = mint)
                         Text(
                             tr(
-                                "OwlSwitch baut auf OpenSCQ30 auf. Kyle Scheuing und die Mitwirkenden haben die Grundlagen der Gerätesteuerung geschaffen. Ich gestalte darauf aufbauend die Bedienung und ergänze Funktionen für meine Geräte.",
-                                "OwlSwitch builds on OpenSCQ30. Kyle Scheuing and the contributors created the foundations of device control. I design the interface and add features for the devices I use.",
+                                "OwlSwitch ist eine quelloffene Android-App zur Steuerung von Bluetooth-Audiogeräten. Du kannst das Projekt auf GitHub forken und selbst weiterentwickeln.",
+                                "OwlSwitch is an open-source Android app for controlling Bluetooth audio devices. You can fork the project on GitHub and build on it.",
+                            ),
+                        )
+                        ActionRow("code", tr("Quellcode auf GitHub", "Source code on GitHub")) { open(PROJECT) }
+                        Text(
+                            tr(
+                                "Ich entwickle OwlSwitch als Lernprojekt für meine eigenen Geräte. Fehlermeldungen zur App sind willkommen. Bitte hab Verständnis dafür, dass ich nicht für jeden Fehler eine Lösung oder einen Zeitrahmen zusagen kann.",
+                                "I develop OwlSwitch as a learning project for my own devices. I welcome app bug reports. Please understand that I can’t promise a fix or a timeline for every issue.",
+                            ),
+                        )
+                        ActionRow("bug", tr("Fehler in OwlSwitch melden", "Report an OwlSwitch bug")) {
+                            open("$PROJECT/issues")
+                        }
+                    }
+                }
+                item {
+                    Block {
+                        SectionTitle(tr("Geräteunterstützung", "Device support"))
+                        Text(
+                            tr(
+                                "OwlSwitch unterstützt Geräte, die ich selbst besitze und testen kann, sowie Modelle aus OpenSCQ30. Für Geräte, die ich nicht selbst testen kann, nehme ich hier keine Pull Requests an.",
+                                "OwlSwitch supports devices I own and can test, as well as models supported by OpenSCQ30. I don’t accept pull requests here for devices I can’t test myself.",
                             ),
                         )
                         Text(
                             tr(
-                                "Du darfst das Programm nach der GNU GPL Version 3 oder einer späteren Version weitergeben und verändern. Es kommt ohne Gewährleistung, auch für die Eignung für einen bestimmten Zweck. Maßgeblich ist der englische Lizenztext.",
-                                "You may redistribute and modify this program under the GNU GPL version 3 or later. It comes without warranty, including merchantability or fitness for a particular purpose. See the full license for the terms.",
+                                "Das unabhängige Projekt OpenSCQ30 pflegt und erweitert die Unterstützung für Soundcore-Geräte. Ich bin an seiner Entwicklung nicht beteiligt. Bitte melde gerätespezifische Fehler und neue Erkenntnisse zu Bluetooth-Protokollen direkt dort.",
+                                "The independent OpenSCQ30 project maintains and extends support for Soundcore devices. I’m not involved in its development. Please report device-specific issues and share Bluetooth protocol findings directly with OpenSCQ30.",
                             ),
-                            color = dim,
+                        )
+                        ActionRow("bt", tr("OpenSCQ30 auf GitHub", "OpenSCQ30 on GitHub")) { open(UPSTREAM) }
+                    }
+                }
+                item {
+                    Block {
+                        SectionTitle(tr("Dank und Unterstützung", "Acknowledgments and support"))
+                        Text(
+                            tr(
+                                "Vielen Dank an Kyle Scheuing und alle Mitwirkenden von OpenSCQ30 für die Analyse der Bluetooth-Befehle und die kontinuierliche Pflege der Gerätesteuerung. Ihre Arbeit bildet die Grundlage für die Android-Oberfläche von OwlSwitch.",
+                                "Thank you to Kyle Scheuing and all OpenSCQ30 contributors for documenting Bluetooth commands and maintaining the device controls that power the OwlSwitch interface.",
+                            ),
+                        )
+                        Text(
+                            tr(
+                                "Wenn dir OwlSwitch gefällt, unterstütze bitte Kyle Scheuing direkt über GitHub Sponsors. Auch ein kleiner monatlicher Beitrag hilft bei der Weiterentwicklung von OpenSCQ30. Ich selbst erhalte davon keinen Anteil.",
+                                "If you enjoy OwlSwitch, please sponsor Kyle Scheuing directly on GitHub Sponsors. Even a small monthly contribution helps sustain OpenSCQ30. I receive no share of these contributions.",
+                            ),
+                        )
+                        ActionRow("star", tr("Kyle auf GitHub unterstützen", "Sponsor Kyle on GitHub")) {
+                            open(SPONSORS)
+                        }
+                    }
+                }
+                item {
+                    Block {
+                        SectionTitle(tr("Lizenzen", "Licenses"))
+                        Text("OpenSCQ30 © Kyle Scheuing", color = dim)
+                        Text(
+                            tr(
+                                "OwlSwitch steht unter der GNU General Public License, Version 3 oder später. Die Software wird ohne Gewährleistung bereitgestellt.",
+                                "OwlSwitch is licensed under the GNU General Public License, version 3 or later. The software is provided without warranty.",
+                            ),
                         )
                         ActionRow("list", tr("GNU GPL v3 · Originaltext", "GNU GPL v3 · Full text")) {
                             page = "gpl-3.0"
                         }
                         ActionRow("list", tr("Komponenten und Lizenzen", "Components and licenses")) {
-                            page =
-                                "components"
+                            page = "components"
                         }
                         ActionRow("list", tr("Lizenztexte Dritter", "Third-party notices")) { page = "notices" }
-                        ActionRow("info", tr("GNU · Übersetzungen", "GNU · Translations")) {
-                            open("https://www.gnu.org/licenses/translations.html")
-                        }
-                        ActionRow("info", tr("Quellcode · OwlSwitch", "OwlSwitch source")) { open(PROJECT) }
                     }
                 }
                 item {
-                    Block {
-                        Text(tr("Rückmeldungen", "Feedback"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            tr(
-                                "Ich entwickle OwlSwitch für mich. Wenn dir die App auch Freude macht, freut mich das sehr. Eigene Unterstützung ergänze ich nur für Geräte, die ich selbst besitze oder ausführlich testen kann. Außerdem übernehme ich Modelle, die OpenSCQ30 geprüft und aufgenommen hat.",
-                                "I build OwlSwitch for my own use. If you enjoy it too, that makes me happy. I add support directly only for devices I own or can test thoroughly. I also include models tested and accepted by OpenSCQ30.",
-                            ),
-                        )
-                        ActionRow("info", tr("Fehler in OwlSwitch melden", "Report an OwlSwitch issue")) {
-                            open("$PROJECT/issues")
-                        }
-                        Text(
-                            tr(
-                                "Bitte teile Erkenntnisse zu Bluetooth-Befehlen, Gerätefehler und Beiträge für neue Modelle direkt mit OpenSCQ30. Für Geräte, die ich nicht testen kann, nehme ich hier keine Pull Requests an.",
-                                "Please share Bluetooth findings, device issues and pull requests for new models directly with OpenSCQ30. I cannot accept pull requests here for devices I cannot test.",
-                            ),
-                        )
-                        ActionRow("bt", tr("Gerätebeiträge · OpenSCQ30", "Device contributions · OpenSCQ30")) {
-                            open(UPSTREAM)
-                        }
-                        ActionRow("star", tr("Danksagung & Unterstützung", "Thanks & support")) { page = "thanks" }
-                    }
+                    Text(
+                        owlSwitchLabel,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                        fontSize = 14.sp,
+                        color = dim,
+                    )
                 }
             }
         }
@@ -137,38 +180,8 @@ fun AppInfoScreen(onBackClick: () -> Unit) {
 }
 
 @Composable
-private fun Thanks(support: () -> Unit) {
-    LazyColumn {
-        item {
-            Block {
-                Text(
-                    tr("Danke, Kyle.", "Thank you, Kyle."),
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = mint,
-                )
-                Text(
-                    tr(
-                        "Wenn ich morgens meine Kopfhörer aufsetze und mit einem Tipp die Quelle wechsle, merke ich kaum, wie viel Arbeit in diesem einen Moment steckt. Dass ich diese Oberfläche überhaupt bauen konnte, verdanke ich vor allem Kyle Scheuing und den Menschen hinter OpenSCQ30.",
-                        "When I put on my headphones in the morning and switch sources with a tap, it’s easy to miss the work behind that moment. I could build this interface because Kyle Scheuing and the people behind OpenSCQ30 shared their work.",
-                    ),
-                )
-                Text(
-                    tr(
-                        "Danke für jede geduldig geprüfte Geräteantwort, für jeden Test mit einem weiteren Kopfhörer und für die Zeit, die ihr euch für andere nehmt. Ihr habt euer Wissen offen geteilt. Davon lerne ich noch immer.",
-                        "Thank you for patiently checking each device response, for testing one more pair of headphones, and for taking time to help others. You have shared your knowledge openly, and I’m still learning from you.",
-                    ),
-                )
-                Text(
-                    tr(
-                        "Wenn dir OwlSwitch den Alltag erleichtert und du etwas zurückgeben möchtest, unterstütze bitte Kyle direkt bei GitHub Sponsors. Schon ein kleiner monatlicher Beitrag hilft, diese Arbeit weiterzuführen. Ich selbst erhalte davon nichts. Von Herzen danke!",
-                        "If OwlSwitch makes your day a little easier and you’d like to give something back, please support Kyle directly on GitHub Sponsors. Even a small monthly contribution helps keep this work going. I receive none of it. Thank you from the bottom of my heart.",
-                    ),
-                )
-                ActionRow("star", tr("Kyle auf GitHub unterstützen", "Support Kyle on GitHub"), go = support)
-            }
-        }
-    }
+private fun SectionTitle(label: String) {
+    Text(label, fontSize = 18.sp, fontWeight = FontWeight.Bold)
 }
 
 @Composable
@@ -176,10 +189,12 @@ private fun LegalText(document: String) {
     val context = LocalContext.current
     val paragraphs by produceState<List<String>>(emptyList(), document) {
         value = withContext(Dispatchers.IO) {
-            context.assets.open("legal/$document.txt").bufferedReader().use { it.readText().trim().split("\n\n") }
+            context.assets.open("legal/$document.txt").bufferedReader().use {
+                it.readText().replace("\r\n", "\n").trim().split("\n\n")
+            }
         }
     }
-    SelectionContainer {
+    SelectionContainer(Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(paragraphs) { Text(it, fontSize = 14.sp) }
         }
