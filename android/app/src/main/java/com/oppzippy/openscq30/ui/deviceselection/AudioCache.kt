@@ -34,14 +34,25 @@ internal class AudioCache(context: Context, private val address: String) {
             .apply()
     }
 
+    fun secondSource() = prefs.getLong("$address-second", 0L)
+    fun setSecondSource(time: Long) = prefs.edit().putLong("$address-second", time).apply()
+
     fun profile() = prefs.getString("$address-profile", "").orEmpty()
     fun rememberProfile(code: String, firmware: String, revision: UInt): Boolean {
         val key = "$address-revision"
-        val signature = "$revision-$code-$firmware"
         val old = prefs.getString(key, null)
+        // Missing firmware during a partial refresh is not a downgrade. Never store a free-form
+        // device name, firmware string or manufacturer field as part of the local cache key.
+        val prefix = "$revision-$code-"
+        if (firmware.isBlank() && old?.startsWith(prefix) == true) return false
+        val signature = prefix + firmware.takeIf { it.isNotBlank() }?.let {
+            java.security.MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).joinToString("") { b ->
+                "%02x".format(b)
+            }
+        }.orEmpty()
         if (old == signature) return false
         prefs.edit().putString("$address-profile", code).putString(key, signature)
-            .remove("$address-playback").remove("$address-observed").apply()
+            .remove("$address-playback").remove("$address-observed").remove("$address-second").apply()
         return old != null
     }
 

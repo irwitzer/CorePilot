@@ -44,7 +44,11 @@ class CapabilityPanelTest {
         cache.linkChanged(true)
         check(cache.playback() == "reconnected")
         cache.setObserved(true)
+        cache.setSecondSource(1234L)
+        check(!cache.rememberProfile("A31B1", "", 1u))
+        assertEquals(1234L, cache.secondSource())
         check(cache.rememberProfile("A31B1", "4.3.7", 1u))
+        assertEquals(0L, cache.secondSource())
         check(!cache.observed() && cache.playback() == null)
         cache.setObserved(true)
         check(cache.rememberProfile("A31B1", "4.3.7", 2u))
@@ -104,6 +108,32 @@ class CapabilityPanelTest {
             assertEquals(setOf(sig(0x180f)), cache.load().all)
             assertTrue(cache.load().readings.isEmpty())
         }
+    }
+
+    @Test fun cancelledSessionCannotReplaceNewObservation() {
+        var old: ((CapabilityReport) -> Unit)? = null
+        val check = AtomicInteger()
+        cache.schedule()
+        compose.setContent {
+            CapabilityPanel(address, true) { _, _, _, publish ->
+                if (check.incrementAndGet() == 1) {
+                    old = publish
+                    publish(CapabilityReport(ScanPhase.GATT, setOf(sig(0x110b)), sdp = true))
+                    awaitCancellation()
+                }
+                CapabilityReport(ScanPhase.DONE, setOf(sig(0x111e)), sdp = true)
+            }
+        }
+        compose.waitUntil(5000) { old != null }
+        compose.onNodeWithText(tr("Vorläufig", "Preliminary"), substring = true).assertExists()
+        compose.onNodeWithText(tr("Abbrechen", "Cancel")).performClick()
+        compose.onNodeWithText(tr("Funktionen prüfen", "Check capabilities")).performClick()
+        compose.waitUntil(5000) { sig(0x111e) in cache.load().services }
+        compose.runOnIdle {
+            old?.invoke(CapabilityReport(ScanPhase.DONE, setOf(sig(0x1101)), sdp = true))
+        }
+        compose.onNodeWithText("HFP · Hands-Free").assertExists()
+        compose.onNodeWithText("SPP").assertDoesNotExist()
     }
 
     @Test fun automaticStartAndCancellationReleaseTheSession() {

@@ -28,6 +28,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.oppzippy.openscq30.ui.tr
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.isActive
 
 private fun ScanPhase.label() = when (this) {
     ScanPhase.IDLE -> tr("Noch nicht geprüft", "Not checked yet")
@@ -57,6 +58,10 @@ internal fun CapabilityPanel(
     var requested by remember(address) { mutableStateOf(cache.scheduled()) }
     var details by remember(address) { mutableStateOf(false) }
     val running = requested && live
+    // A previous connection cannot supply live identity, even after a quick reconnect.
+    LaunchedEffect(address, live) {
+        if (!live && report.phase !in listOf(ScanPhase.IDLE, ScanPhase.CACHED)) report = cache.load()
+    }
 
     // One effect owns both pending and active checks. A second effect changing
     // its own key during initial composition can cancel the first SDP request.
@@ -73,8 +78,10 @@ internal fun CapabilityPanel(
                 val previous = cache.load()
                 cache.consume()
                 try {
-                    val result = inspect(context, address, true) { report = it }
-                    if (requested) {
+                    val result = inspect(context, address, true) {
+                        if (isActive && requested) report = it
+                    }
+                    if (isActive && requested) {
                         cache.save(result)
                         report = if (result.all.isEmpty() && previous.all.isNotEmpty()) {
                             previous.copy(phase = result.phase)
@@ -171,7 +178,7 @@ internal fun CapabilityPanel(
             ),
             style = MaterialTheme.typography.bodySmall,
         )
-        if (!running) InspectionPanel(address, label, live, report)
+        key(address) { InspectionPanel(address, label, live, report, running) }
         if (requested) {
             OutlinedButton(onClick = {
                 cache.consume()

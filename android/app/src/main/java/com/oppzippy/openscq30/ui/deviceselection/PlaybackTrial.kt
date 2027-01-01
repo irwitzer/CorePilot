@@ -67,13 +67,22 @@ internal fun PlaybackTrial(address: String, cache: AudioCache) {
         OutlinedButton(onClick = {
             if (!valid()) {
                 stop(tr("Ausgabe nicht eindeutig", "Output ambiguous"))
-            } else if (audio.isMusicActive != expected[step]) {
-                note = tr("Android meldet einen anderen Zustand.", "Android reports a different state.")
             } else {
-                note = null
-                samples = samples + audio.isMusicActive
+                // Capture measured values including mismatches. Rejecting contrary samples up front
+                // would make even an unstable route appear to pass the control measurements.
+                val observed = audio.isMusicActive
+                note =
+                    if (observed) {
+                        tr(
+                            "Erfasst · Wiedergabe",
+                            "Recorded · Playing",
+                        )
+                    } else {
+                        tr("Erfasst · Pause", "Recorded · Paused")
+                    }
+                samples = samples + observed
                 if (samples.size == expected.size) {
-                    if (comparePlayback(samples)) {
+                    if (!samples.first() && comparePlayback(samples)) {
                         if (cache.playback() == "reconnected") {
                             cache.setObserved(true)
                             confirmed = true
@@ -114,7 +123,7 @@ internal fun PlaybackTrial(address: String, cache: AudioCache) {
                 ),
             )
         }
-        OutlinedButton(onClick = {
+        OutlinedButton(enabled = !confirmed && (!pending || cache.playback() == "reconnected"), onClick = {
             samples = emptyList()
             note = null
             running = true

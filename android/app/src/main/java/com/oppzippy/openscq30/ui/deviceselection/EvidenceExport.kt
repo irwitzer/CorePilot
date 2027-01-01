@@ -24,18 +24,29 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // Allowlist stable standard identifiers only. No addresses, free text, metadata or unknown UUIDs.
-internal fun exportEvidence(report: CapabilityReport, revision: UInt, services: Boolean, fields: Boolean) =
-    buildString {
-        appendLine("OwlSwitch · $revision")
-        appendLine(report.phase.name)
-        if (services) appendLine(report.known.values.joinToString(", "))
-        if (fields) {
-            appendLine(
-                report.readings.map { it.field }.filterNot { it == AudioField.VOLUME }.distinct()
-                    .joinToString(", ") { it.name },
-            )
-        }
+private val outcomes = setOf(
+    "Offline", "Permission", "Basic", "ServiceMissing", "Conflict", "ConfirmModel",
+    "FirmwareMissing", "Variant", "Busy", "Driver", "MotionBoomStatus", "SelectGoStatus", "SourceStatus",
+)
+
+internal fun exportEvidence(
+    report: CapabilityReport,
+    revision: UInt,
+    services: Boolean,
+    fields: Boolean,
+    outcome: String? = null,
+) = buildString {
+    appendLine("OwlSwitch · $revision")
+    appendLine(report.phase.name)
+    if (outcome != null && outcome in outcomes) appendLine(outcome)
+    if (services) appendLine(report.known.values.joinToString(", "))
+    if (fields) {
+        appendLine(
+            report.readings.map { it.field }.filterNot { it == AudioField.VOLUME }.distinct()
+                .joinToString(", ") { it.name },
+        )
     }
+}
 
 @Composable
 internal fun EvidenceExport(report: CapabilityReport, plan: InspectionPlan) {
@@ -43,6 +54,7 @@ internal fun EvidenceExport(report: CapabilityReport, plan: InspectionPlan) {
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
     var services by remember { mutableStateOf(true) }
+    var outcome by remember { mutableStateOf(false) }
     var fields by remember { mutableStateOf(false) }
     var payload by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -62,7 +74,7 @@ internal fun EvidenceExport(report: CapabilityReport, plan: InspectionPlan) {
     TextButton(onClick = { open = true }) { Text(tr("Prüfbericht auswählen", "Choose report contents")) }
     message?.let { Text(it) }
     if (!open) return
-    val preview = exportEvidence(report, plan.revision, services, fields)
+    val preview = exportEvidence(report, plan.revision, services, fields, plan.reason.takeIf { outcome })
     AlertDialog(
         onDismissRequest = { open = false },
         title = { Text(tr("Vorschau", "Preview")) },
@@ -70,11 +82,12 @@ internal fun EvidenceExport(report: CapabilityReport, plan: InspectionPlan) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 PilotToggle(tr("Standarddienste", "Standard services"), services) { services = it }
                 PilotToggle(tr("Feldnamen ohne Werte", "Field names without values"), fields) { fields = it }
+                PilotToggle(tr("Prüfentscheidung", "Decision"), outcome) { outcome = it }
                 Text(preview)
             }
         },
         confirmButton = {
-            TextButton(enabled = services || fields, onClick = {
+            TextButton(enabled = services || fields || outcome, onClick = {
                 open = false
                 payload = preview
                 export.launch("OwlSwitch.txt")

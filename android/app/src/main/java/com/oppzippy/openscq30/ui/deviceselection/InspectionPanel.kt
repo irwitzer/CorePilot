@@ -25,6 +25,7 @@ import com.oppzippy.openscq30.lib.bindings.InspectionSnapshot
 import com.oppzippy.openscq30.lib.bindings.SettingIdValuePair
 import com.oppzippy.openscq30.lib.bindings.inspectProfile
 import com.oppzippy.openscq30.lib.bindings.inspectSources
+import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.wrapper.Setting
 import com.oppzippy.openscq30.lib.wrapper.toValue
 import com.oppzippy.openscq30.ui.AudioCodec
@@ -79,11 +80,17 @@ private fun InspectionPlan.nextStep() = when (reason) {
 }
 
 @Composable
-internal fun InspectionPanel(address: String, label: String, live: Boolean, report: CapabilityReport) {
+internal fun InspectionPanel(
+    address: String,
+    label: String,
+    live: Boolean,
+    report: CapabilityReport,
+    running: Boolean,
+) {
     val context = LocalContext.current
     val cache = remember(address) { AudioCache(context, address) }
     val session by DeviceService.current.collectAsState()
-    val manager = session?.takeIf { it.address == address && !it.demo }
+    val manager = session?.takeIf { it.address.equals(address, true) && !it.demo }
     val tick = manager?.watchForChangeNotification?.collectAsState()?.value
     val settings = remember(manager, tick) {
         runCatching { manager?.device?.readSettings(null)?.associate { it.id to it.value } }.getOrNull().orEmpty()
@@ -91,8 +98,9 @@ internal fun InspectionPanel(address: String, label: String, live: Boolean, repo
     val model = remember(manager) { runCatching { manager?.device?.model() }.getOrNull().orEmpty() }
     val firmware = (settings["firmwareVersion"] as? Setting.InformationSetting)?.value
         ?: report.value(AudioField.FIRMWARE)
-    val fresh = live && report.sdp && report.phase in setOf(ScanPhase.DONE, ScanPhase.PARTIAL)
-    val plan = remember(address, label, model, report, live, firmware) {
+    val fresh = live && report.sdp && (running || report.phase in setOf(ScanPhase.DONE, ScanPhase.PARTIAL))
+    val lab = pilotPreferences().experiment(LAB_LEARN)
+    val plan = remember(address, label, model, report, live, firmware, fresh) {
         inspectProfile(
             InspectionSnapshot(
                 label = label,
@@ -108,19 +116,39 @@ internal fun InspectionPanel(address: String, label: String, live: Boolean, repo
             ),
         )
     }
+    val driver = plan.reason in listOf("SourceStatus", "Driver") ||
+        (live && manager != null && model.isNotEmpty() && plan.reason == "Basic")
+    val reference = report.standardProfile(label, live)
+    val profileKey = when {
+        driver -> plan.profile.ifEmpty { model }
+        plan.reason == "Conflict" -> null
+        fresh && plan.endpoint -> plan.profile
+        reference != null -> reference.name
+        else -> null
+    }
     var stale by remember(address) { mutableStateOf(false) }
-    val driver = plan.reason in listOf("SourceStatus", "Driver")
-    LaunchedEffect(address, plan, firmware) {
-        if (driver || (fresh && plan.endpoint && plan.reason != "Conflict")) {
-            stale = cache.rememberProfile(plan.profile, firmware, plan.revision)
+    var ready by remember(address, profileKey, firmware, running) { mutableStateOf(false) }
+    LaunchedEffect(address, plan.revision, profileKey, firmware, running, live) {
+        if (!running && live) {
+            val code = profileKey ?: cache.profile()
+            stale = cache.rememberProfile(code, firmware, plan.revision) || stale
+            ready = true
         }
     }
+    var attempted by remember(manager, profileKey, firmware, report.timestamp) { mutableStateOf(false) }
     var expanded by remember(address) { mutableStateOf(false) }
     val profile = when (plan.profile) {
         "A3118" -> "Motion Boom"
+
         "A31B1" -> "Select 4 Go"
+
         "A3968" -> "Sport X20"
-        else -> if (model.isNotBlank()) model else tr("Basismodus", "Basic mode")
+
+        else -> when {
+            model.isNotBlank() -> translateDeviceModel(model)
+            reference != null -> tr("Standarddienste", "Standard services")
+            else -> tr("Basismodus", "Basic mode")
+        }
     }
     val evidence = when {
         driver -> tr("Modellsteuerung verbunden", "Model controls connected")
@@ -129,31 +157,31 @@ internal fun InspectionPanel(address: String, label: String, live: Boolean, repo
         report.all.isNotEmpty() -> tr("Gespeicherte Dienste", "Saved services")
         else -> tr("Noch kein Dienstnachweis", "No service evidence yet")
     }
+    if (running) {
+        if (report.all.isNotEmpty()) Text(tr("Vorläufig", "Preliminary") + " · $profile · $evidence")
+        return
+    }
     TextButton(onClick = { expanded = !expanded }) {
         Text(tr("Profil", "Profile") + " · $profile " + if (expanded) "▴" else "▾")
     }
     if (expanded) {
         Text(tr("Beleg", "Evidence") + " · " + evidence)
-        if (!driver) Text(tr("Gesperrt weil", "Blocked because") + " · " + plan.reasonLabel())
-        Text(tr("Nächster Schritt", "Next step") + " · " + plan.nextStep())
-        if (stale) Text(tr("Frühere Beobachtungen sind veraltet.", "Previous evidence is stale."))
-        if (model.isBlank() && !driver) {
-            Text(
-                tr(
-                    "Audio über Android. Mediensteuerung nur bei eindeutiger Ausgabe.",
-                    "Android handles audio. Media controls require an unambiguous output.",
-                ),
-            )
-            Text(tr("Offen · Multipoint und geräteeigene Einstellungen", "Unknown · Multipoint and device settings"))
+        if (!driver) {
+            Text(plan.reasonLabel())
+            StandardFindings(report, label, live, lab)
+            if (plan.reason != "Basic") Text(tr("Nächster Schritt", "Next step") + " · " + plan.nextStep())
         }
+        if (stale) Text(tr("Frühere Beobachtungen sind veraltet.", "Previous evidence is stale."))
         if (plan.reason == "SourceStatus") SourceFindings(settings)
         if (driver && plan.reason == "Driver" && manager != null) {
-            VerifySpeaker(manager, profile, firmware)
+            VerifySpeaker(manager, profile, firmware, attempted) { attempted = true }
         }
         EvidenceExport(report, plan)
     }
-    if (live && pilotPreferences().experiment(LAB_LEARN)) {
-        PlaybackTrial(address, cache)
+    if (live && lab && ready && plan.reason != "Conflict") {
+        key(manager?.sessionId, profileKey, firmware, stale) {
+            GuidedChecks(address, cache, "dualConnections" in settings)
+        }
     }
 }
 
@@ -184,7 +212,13 @@ private fun SourceFindings(settings: Map<String, Setting>) {
 }
 
 @Composable
-private fun VerifySpeaker(manager: DeviceConnectionManager, profile: String, firmware: String) {
+private fun VerifySpeaker(
+    manager: DeviceConnectionManager,
+    profile: String,
+    firmware: String,
+    attempted: Boolean,
+    onAttempt: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var ask by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
@@ -195,10 +229,13 @@ private fun VerifySpeaker(manager: DeviceConnectionManager, profile: String, fir
         Text(tr("Kein zusätzlicher Test für diese Firmware.", "No additional test for this firmware."))
         return
     }
-    OutlinedButton(enabled = !running, onClick = { ask = true }) {
+    OutlinedButton(enabled = !attempted && !running, onClick = { ask = true }) {
         Text(tr("Status prüfen", "Verify status"))
     }
     result?.let { Text(it) }
+    if (attempted && !running && result == null) {
+        Text(tr("Für diesen Check bereits angefragt.", "Already requested for this check."))
+    }
     if (ask) {
         AlertDialog(
             onDismissRequest = { ask = false },
@@ -213,8 +250,10 @@ private fun VerifySpeaker(manager: DeviceConnectionManager, profile: String, fir
             },
             confirmButton = {
                 TextButton(onClick = {
+                    if (attempted || running) return@TextButton
                     ask = false
                     running = true
+                    onAttempt()
                     scope.launch {
                         result = try {
                             val ok = withTimeoutOrNull(5000) {
