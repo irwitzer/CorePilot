@@ -220,7 +220,9 @@ class DeviceSettingsManager(
         if (categoryId == "dualConnections") deviceManager.trace.mark(Event.PEERS_UPDATED)
     }
 
-    val featuredSettingSlots = featuredSettingSlotDao.allSettingIds(device.model()).map { slots ->
+    private val notificationOwner = slotOwner(model, address)
+
+    val featuredSettingSlots = featuredSettingSlotDao.allSettingIds(notificationOwner).map { slots ->
         // Show a fixed number of slots
         List(2) { slots.getOrNull(it) }
     }
@@ -228,14 +230,14 @@ class DeviceSettingsManager(
     fun setFeaturedSettingSlot(index: Int, settingId: String?) {
         coroutineScope.launch {
             if (settingId != null) {
-                featuredSettingSlotDao.upsert(FeaturedSettingSlot(device.model(), index, settingId))
+                featuredSettingSlotDao.upsert(FeaturedSettingSlot(notificationOwner, index, settingId))
             } else {
-                featuredSettingSlotDao.delete(device.model(), index)
+                featuredSettingSlotDao.delete(notificationOwner, index)
             }
         }
     }
 
-    val quickPresetSlots = quickPresetSlotDao.allNames(device.model()).map { slots ->
+    val quickPresetSlots = quickPresetSlotDao.allNames(notificationOwner).map { slots ->
         // Show a fixed number of slots
         List(2) { slots.getOrNull(it) }
     }
@@ -243,9 +245,9 @@ class DeviceSettingsManager(
     fun setQuickPresetSlot(index: Int, name: String?) {
         coroutineScope.launch {
             if (name != null) {
-                quickPresetSlotDao.upsert(QuickPresetSlot(device.model(), index, name))
+                quickPresetSlotDao.upsert(QuickPresetSlot(notificationOwner, index, name))
             } else {
-                quickPresetSlotDao.delete(device.model(), index)
+                quickPresetSlotDao.delete(notificationOwner, index)
             }
         }
     }

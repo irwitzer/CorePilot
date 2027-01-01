@@ -13,7 +13,7 @@ internal fun JSONArray.keepRows(keep: (Int) -> Boolean) = JSONArray().also { res
 
 // Compare addresses, not labels. Two products of the same model can share the
 // same Bluetooth name. Never initiate pairing or restore persisted URI grants.
-internal fun planRestore(data: String, bonded: Set<String>): RestorePlan {
+internal fun planRestore(data: String, bonded: Set<String>, modelLabel: (String) -> String = { it }): RestorePlan {
     val root = JSONObject(data)
     val native = JSONObject(root.getString("native"))
     val pilot = root.getJSONObject("pilot")
@@ -24,7 +24,15 @@ internal fun planRestore(data: String, bonded: Set<String>): RestorePlan {
     fun include(address: String, model: String): Boolean {
         val id = address.uppercase()
         require(BluetoothAdapter.checkBluetoothAddress(id) && entries.none { it.address == id })
-        val label = pilot.optString("name-$id").ifBlank { pilot.optString("basic-$id").ifBlank { model } }
+        val label = pilot.optString("name-$id").ifBlank {
+            pilot.optString("basic-$id").ifBlank {
+                if (model == "Bluetooth") {
+                    model
+                } else {
+                    modelLabel(model)
+                }
+            }
+        }
         entries.add(ImportDevice(id, label, id in bonded))
         return id in bonded
     }

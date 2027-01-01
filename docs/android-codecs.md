@@ -1,4 +1,4 @@
-# A2DP in OwlSwitch 2.20
+# A2DP in OwlSwitch
 
 ## Anzeige und Bedienung
 

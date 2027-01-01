@@ -31,8 +31,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.oppzippy.openscq30.R
@@ -40,6 +44,7 @@ import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.wrapper.PairedDevice
 import com.oppzippy.openscq30.ui.ActionRow
 import com.oppzippy.openscq30.ui.Block
+import com.oppzippy.openscq30.ui.Glyph
 import com.oppzippy.openscq30.ui.PeerDrag
 import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
 import com.oppzippy.openscq30.ui.deviceselection.AudioRow
@@ -77,8 +82,20 @@ internal fun DeviceListingScreen(
                 },
                 actions = {
                     if (disconnect != null) {
-                        androidx.compose.material3.TextButton(onClick = disconnect) {
-                            Text(tr("Steuerung trennen", "Disconnect controls"), maxLines = 1)
+                        val label = tr("Steuerung trennen", "Disconnect controls")
+                        val density = LocalDensity.current
+                        val width = LocalWindowInfo.current.containerSize.width
+                        if (width < with(density) { 350.dp.roundToPx() } || density.fontScale > 1.15f) {
+                            IconButton(
+                                onClick = disconnect,
+                                modifier = Modifier.semantics { contentDescription = label },
+                            ) {
+                                Glyph("unlink")
+                            }
+                        } else {
+                            androidx.compose.material3.TextButton(onClick = disconnect) {
+                                Text(label, maxLines = 1)
+                            }
                         }
                     }
                     IconButton(onClick = onSettingsClick) {

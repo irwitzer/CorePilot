@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
+import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.room.AppDatabase
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.MessageDigest
@@ -146,9 +147,7 @@ class SettingsArchive @Inject constructor(
                 "set" -> {
                     require(value is JSONArray)
                     val strings = (0 until value.length()).map { value.get(it) as String }
-                    if (key ==
-                        "basic"
-                    ) {
+                    if (key == "basic") {
                         require(
                             strings.all {
                                 android.bluetooth.BluetoothAdapter.checkBluetoothAddress(it.uppercase())
@@ -180,7 +179,8 @@ class SettingsArchive @Inject constructor(
                         Array<Any?>(columns.size) { j ->
                             when {
                                 row.isNull(j) -> null
-                                columns[j] == "slotIndex" || columns[j].startsWith("band") -> row.getInt(j)
+                                columns[j] == "slotIndex" -> row.getInt(j).also { require(it in 0..31) }
+                                columns[j].startsWith("band") -> row.getInt(j)
                                 else -> row.get(j) as String
                             }
                         },
@@ -252,7 +252,7 @@ class SettingsArchive @Inject constructor(
         val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
         check(adapter != null && adapter.isEnabled)
         val bonded = requireNotNull(adapter.bondedDevices).mapTo(mutableSetOf()) { it.address.uppercase() }
-        planRestore(payload, bonded)
+        planRestore(payload, bonded, ::translateDeviceModel)
     }
 
     suspend fun restore(payload: String) = withContext(Dispatchers.IO + NonCancellable) {
@@ -290,9 +290,7 @@ class SettingsArchive @Inject constructor(
     internal suspend fun configure(target: BackupDestination, uri: Uri?, password: CharArray?) =
         withContext(Dispatchers.IO) {
             lock.withLock {
-                if (uri ==
-                    null
-                ) {
+                if (uri == null) {
                     target.disable()
                 } else {
                     target.configure(uri, snapshot(), password, System.currentTimeMillis())

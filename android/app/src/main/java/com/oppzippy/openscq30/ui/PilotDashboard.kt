@@ -911,9 +911,7 @@ internal fun Dashboard(
                                         val ready = !waiting && pending == null
                                         PeerAction(
                                             "pin",
-                                            if (id ==
-                                                pin
-                                            ) {
+                                            if (id == pin) {
                                                 tr("Fixierung lösen", "Unpin $label")
                                             } else {
                                                 tr("$label fixieren", "Pin $label")

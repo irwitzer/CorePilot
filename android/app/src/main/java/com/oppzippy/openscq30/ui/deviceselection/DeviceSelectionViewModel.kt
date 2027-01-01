@@ -18,6 +18,9 @@ import com.oppzippy.openscq30.lib.bindings.OpenScq30Exception
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
 import com.oppzippy.openscq30.lib.wrapper.ConnectionDescriptor
 import com.oppzippy.openscq30.lib.wrapper.PairedDevice
+import com.oppzippy.openscq30.room.AppDatabase
+import com.oppzippy.openscq30.ui.removeSlots
+import com.oppzippy.openscq30.ui.scopeSlots
 import com.oppzippy.openscq30.ui.utils.ToastHandler
 import com.oppzippy.openscq30.widget.SettingWidget
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,6 +39,7 @@ import kotlinx.coroutines.withContext
 class DeviceSelectionViewModel @Inject constructor(
     private val application: Application,
     private val sessionProvider: dagger.Lazy<OpenScq30Session>,
+    private val database: dagger.Lazy<AppDatabase>,
     private val toastHandler: ToastHandler,
 ) : AndroidViewModel(application) {
     companion object {
@@ -137,6 +141,7 @@ class DeviceSelectionViewModel @Inject constructor(
             // associated but not be paired with openscq30_lib rather than the other way around. The other way around would
             // show the user a device available to connect to that we can't actually connect to.
             session().unpair(pairedDevice.macAddress)
+            withContext(Dispatchers.IO) { database.get().removeSlots(pairedDevice) }
             forgetDevice(application, pairedDevice.macAddress)
             reload()
             if (!pairedDevice.isDemo) {
@@ -159,7 +164,11 @@ class DeviceSelectionViewModel @Inject constructor(
 
     // Serialize reads so a slow initial query cannot overwrite a completed pairing.
     private suspend fun reload() = refreshLock.withLock {
-        _pairedDevices.value = session().pairedDevices()
+        val devices = session().pairedDevices()
+        if (_pairedDevices.value == null && devices.any { !it.isDemo }) {
+            withContext(Dispatchers.IO) { database.get().scopeSlots(devices) }
+        }
+        _pairedDevices.value = devices
     }
 
     suspend fun listDevices(model: String, isDemoMode: Boolean): List<ConnectionDescriptor> = if (isDemoMode) {

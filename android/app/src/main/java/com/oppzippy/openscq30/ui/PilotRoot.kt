@@ -122,9 +122,7 @@ internal fun PilotRoot(
             prefs.edit { putString("last", device.macAddress) }
         }
         if (tab != PilotTab.Sound) tab = PilotTab.Home
-        if (device.macAddress !=
-            current?.address
-        ) {
+        if (device.macAddress != current?.address) {
             root.selectDevice(
                 device.macAddress,
                 settings.background || prefs.getBoolean("permanent", false),
@@ -360,9 +358,7 @@ internal fun PilotRoot(
                                             "soundModes",
                                         )
                                     }.distinct().forEach { id ->
-                                        val label = if (id ==
-                                            "deviceInformation"
-                                        ) {
+                                        val label = if (id == "deviceInformation") {
                                             tr("Akku & Gerät", "Battery & device")
                                         } else {
                                             com.oppzippy.openscq30.lib.bindings.translateCategoryId(id)

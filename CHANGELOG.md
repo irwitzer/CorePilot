@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### OwlSwitch 3.0
+
+- Cycle through connected devices, choose media output independently and open controls for call-only connections. Android may require confirmation in the system output panel.
+- Keep dashboard order, quick presets, notification slots and EQ profiles separate for each physical product. Existing model-wide profiles are copied to each saved device.
+- Preview changes before saving a preset, hide or reorder presets, and confirm unsaved edits. Removing a device also removes its local customization.
+- Back up locally or to Google Drive, optionally with a password. Schedule both destinations independently. Review paired devices and create a local recovery point before replacing settings.
+- Keep Multipoint notification targets stable, clear old retry messages, and offer optional startup after reboot. Hide the demo after adding a product.
+- Customize colors and header art, access app settings from More, and browse licenses and acknowledgments. Load product images off the main thread.
+
 ### OwlSwitch 2.20.0
 
 - Customize the dashboard per device. Move the version to More, keep prompt tones last by default and show verified battery readings or device info.

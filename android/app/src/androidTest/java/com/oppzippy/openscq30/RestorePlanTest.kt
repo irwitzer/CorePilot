@@ -1,8 +1,22 @@
 package com.oppzippy.openscq30
 
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import android.net.Uri
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.oppzippy.openscq30.lib.wrapper.PairedDevice
+import com.oppzippy.openscq30.room.AppDatabase
+import com.oppzippy.openscq30.ui.removeSlots
+import com.oppzippy.openscq30.ui.scopeSlots
 import com.oppzippy.openscq30.ui.settings.ArchiveProtection
+import com.oppzippy.openscq30.ui.settings.BackupDestination
 import com.oppzippy.openscq30.ui.settings.PasswordRequired
+import com.oppzippy.openscq30.ui.settings.WEEK_MS
 import com.oppzippy.openscq30.ui.settings.planRestore
+import com.oppzippy.openscq30.ui.slotOwner
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -11,6 +25,39 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RestorePlanTest {
+    @Test
+    fun legacySlotsSplitOnceAndDeletingOneDeviceKeepsTheOther() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val first = PairedDevice("00:00:00:00:00:01", "SoundcoreA3968", false)
+        val second = first.copy(macAddress = "00:00:00:00:00:02")
+        val database = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()
+        try {
+            val db = database.openHelper.writableDatabase
+            db.execSQL("INSERT INTO QuickPresetSlot VALUES ('SoundcoreA3968',0,'Morning')")
+            db.execSQL("INSERT INTO FeaturedSettingSlot VALUES ('SoundcoreA3968',0,'noise')")
+            fun names() = db.query("SELECT name FROM QuickPresetSlot ORDER BY deviceModel").use {
+                buildList { while (it.moveToNext()) add(it.getString(0)) }
+            }
+            database.scopeSlots(listOf(first, second))
+            assertEquals(listOf("Morning", "Morning"), names())
+            db.execSQL(
+                "UPDATE QuickPresetSlot SET name='Evening' WHERE deviceModel=?",
+                arrayOf(slotOwner(first.model, first.macAddress)),
+            )
+            database.scopeSlots(listOf(first, second))
+            assertEquals(listOf("Evening", "Morning"), names())
+            database.removeSlots(first)
+            assertEquals(listOf("Morning"), names())
+            db.query("SELECT deviceModel FROM FeaturedSettingSlot").use {
+                assertEquals(1, it.count)
+                assertTrue(it.moveToFirst())
+                assertEquals(slotOwner(second.model, second.macAddress), it.getString(0))
+            }
+        } finally {
+            database.close()
+        }
+    }
+
     @Test
     fun sixDevicesTwoBondsDoNotShareNamesOrSettings() {
         val devices = (1..6).map { "00:00:00:00:00:0$it" }
@@ -48,6 +95,53 @@ class RestorePlanTest {
         assertFalse(pilot.has("hidden-cards-${devices[0]}"))
         assertEquals(devices[4], pilot.getJSONArray("basic").getString(0))
         assertEquals("${devices[4]},${devices[1]}", pilot.getString("devices-order"))
+    }
+
+    @Test
+    fun independentWeeklyCopiesSkipUnchangedDataAndKeepProtection() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val folder = File(app.cacheDir, "weekly-${System.nanoTime()}")
+        check(folder.mkdir())
+        val isolated = object : ContextWrapper(app) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                app.getSharedPreferences("${folder.name}-$name", mode)
+        }
+        // Exercise the post-grant scheduling path without an account or cloud upload.
+        val local = File(folder, "local.owlswitch")
+        val drive = File(folder, "drive.owlswitch")
+        val now = 2L * WEEK_MS
+        val password = "Sample passphrase".toCharArray()
+        try {
+            isolated.getSharedPreferences("corepilot-backup", 0).edit()
+                .putString("folder", Uri.fromFile(local).toString())
+                .putLong("last", WEEK_MS).commit()
+            isolated.getSharedPreferences("owlswitch-drive", 0).edit()
+                .putString("folder", Uri.fromFile(drive).toString())
+                .putLong("last", now)
+                .putString("secret", ArchiveProtection.protect(password.concatToString().toByteArray(), "drive"))
+                .commit()
+            val one = BackupDestination(isolated, false)
+            val two = BackupDestination(isolated, true)
+            assertTrue(one.due(now))
+            assertFalse(two.due(now))
+            one.weekly("first", now)
+            assertFalse(drive.exists())
+            assertEquals("first", ArchiveProtection.import(local.readBytes(), null))
+            one.weekly("first", now + WEEK_MS)
+            assertEquals(now, one.last)
+            two.weekly("second", now + WEEK_MS)
+            assertEquals("second", ArchiveProtection.import(drive.readBytes(), password))
+            assertTrue(two.protected)
+            one.weekly("changed", now + WEEK_MS)
+            assertEquals("changed", ArchiveProtection.import(local.readBytes(), null))
+            assertEquals("second", ArchiveProtection.import(drive.readBytes(), password))
+        } finally {
+            app.deleteSharedPreferences("${folder.name}-corepilot-backup")
+            app.deleteSharedPreferences("${folder.name}-owlswitch-drive")
+            local.delete()
+            drive.delete()
+            folder.delete()
+        }
     }
 
     @Test

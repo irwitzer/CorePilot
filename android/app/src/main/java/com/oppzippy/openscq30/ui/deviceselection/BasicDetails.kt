@@ -178,9 +178,7 @@ internal fun BasicDetails(
             TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) {
                 Text(tr("Bluetooth-Einstellungen", "Bluetooth settings"))
             }
-            if (remove !=
-                null
-            ) {
+            if (remove != null) {
                 TextButton(onClick = {
                     deleting = true
                 }) { Text(tr("Aus OwlSwitch entfernen", "Remove from OwlSwitch")) }
@@ -241,7 +239,7 @@ internal fun BasicDetails(
 // image area so the title, buttons and swipe target stay in place as it arrives.
 @Composable
 private fun ProductArt(id: Int, modifier: Modifier) {
-    val resources = LocalContext.current.resources
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val art by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, id, resources) {
         value = kotlinx.coroutines.withContext(Dispatchers.IO) {
             android.graphics.BitmapFactory.decodeResource(resources, id)?.asImageBitmap()

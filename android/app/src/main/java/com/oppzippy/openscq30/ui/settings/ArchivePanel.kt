@@ -1,9 +1,14 @@
 package com.oppzippy.openscq30.ui.settings
 
+import android.Manifest
 import android.app.ActivityManager
+import android.bluetooth.BluetoothManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
+import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -86,6 +91,44 @@ internal fun ArchivePanel(archive: SettingsArchive) {
         }
     }
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { preview(it) } }
+    var fromRecovery by remember { mutableStateOf(false) }
+    fun openRestore() {
+        val adapter = activity.getSystemService(BluetoothManager::class.java)?.adapter
+        if (adapter?.isEnabled != true) {
+            note = tr("Bitte Bluetooth für den Geräteabgleich einschalten.", "Turn on Bluetooth to match devices.")
+            val settings = Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+            try {
+                activity.startActivity(settings)
+            } catch (_: android.content.ActivityNotFoundException) {
+                // The inline Bluetooth prompt remains visible on stripped-down Android builds.
+            }
+        } else if (fromRecovery) {
+            runTask { pending = archive.match(archive.recovery()) }
+        } else {
+            load.launch(arrayOf("*/*"))
+        }
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            openRestore()
+        } else {
+            note = tr(
+                "Geräteabgleich erfordert Zugriff auf Geräte in der Nähe.",
+                "Allow Nearby devices to match your paired devices.",
+            )
+        }
+    }
+    fun requestRestore(recovery: Boolean) {
+        if (busy) return
+        fromRecovery = recovery
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            permission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            openRestore()
+        }
+    }
     fun result(uri: Uri?) {
         if (uri == null) return
         if ((uri.authority == DRIVE_AUTHORITY) != target.drive) {
@@ -237,10 +280,10 @@ internal fun ArchivePanel(archive: SettingsArchive) {
                 fontSize = 13.sp,
             )
             HorizontalDivider()
-            ActionRow("reset", tr("Sicherung einspielen", "Restore backup")) { load.launch(arrayOf("*/*")) }
+            ActionRow("reset", tr("Sicherung einspielen", "Restore backup")) { requestRestore(false) }
             if (archive.hasPoint) {
                 ActionRow("clock", tr("Lokaler Wiederherstellungspunkt", "Local recovery point")) {
-                    runTask { pending = archive.match(archive.recovery()) }
+                    requestRestore(true)
                 }
             }
             ActionRow("reset", tr("App-Einstellungen zurücksetzen", "Reset app preferences")) { reset = "settings" }
