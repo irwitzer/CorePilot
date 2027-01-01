@@ -52,8 +52,8 @@ android {
         applicationId = "com.oppzippy.openscq30"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1057
-        versionName = "3.4.15"
+        versionCode = 1058
+        versionName = "3.4.16"
 
         testInstrumentationRunner = "com.oppzippy.openscq30.HiltTestRunner"
         vectorDrawables {

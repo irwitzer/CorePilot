@@ -80,3 +80,9 @@ On Android 17 with two paired Sport X20 sets, match the RFCOMM connection to the
 - In 3.4.15 the initial dial failed cleanly after 12.03 seconds under contention. With a free channel, two new attempts reached the connected state in 0.51 and 0.97 seconds and received peer lists in 0.76 and 1.12 seconds. These are individual observations on one phone. Remote takeover remains unverified.
 - Check **Retry** in the Multipoint tile after a failed connection. The initial socket has a 12-second limit. Switching products and explicit control requests retain two attempts of up to four seconds each, separated by 250 ms. Only opening a socket is retried.
 - For shared sources, load a legacy list with an unnamed entry. Verify the short address suffix, remove the source, then simulate a report with a name on a second headset. The name should be visible under **Add back** without restoring the source automatically.
+
+## Basic Bluetooth devices and UE BOOM 2 (3.4.16)
+
+- **Marshall ACTON BLUETOOTH.** With the saved Android 12 phone connected, a saved Android 14 tablet could not establish media audio. After the phone disconnected, the tablet connected in 3.6 seconds. Disconnecting the tablet and reconnecting from the phone also worked. Neither direction required pressing Pair. This checks sequential reconnection only. There was no serial service in the observed profile list and no usable GATT session on the phone.
+- **Philips TAT1209.** On Android 17, the serial port opened twice with zero unsolicited bytes in each 2.4-second observation. No command was written. Retain the basic profile until a protocol is identified.
+- **[UE BOOM 2](ue-boom-2.md).** Set a time several hours ahead, verify the displayed date across midnight, then disable it. Check the speaker countdown independently. Leave it at zero. Never overwrite an existing user alarm for a test.

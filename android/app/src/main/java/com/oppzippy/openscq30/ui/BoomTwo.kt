@@ -9,6 +9,7 @@ import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothSocket
 import android.content.Context
 import java.io.DataInputStream
 import java.util.UUID
@@ -105,7 +106,7 @@ internal class BoomTwo(context: Context, private val address: String) {
     }
 
     // The serial channel carries a one-byte length followed by a big-endian command and its payload.
-    suspend fun preset(target: Int? = null): Int? = request {
+    private suspend fun <T> serial(block: suspend (BluetoothSocket, DataInputStream) -> T): T? = request {
         val socket = paired().createRfcommSocketToServiceRecord(standard("1101"))
         withContext(Dispatchers.IO) {
             // Closing the socket interrupts blocking RFCOMM connect/read on cancellation.
@@ -118,31 +119,56 @@ internal class BoomTwo(context: Context, private val address: String) {
             }
             try {
                 socket.connect()
-                val input = DataInputStream(socket.inputStream)
-                fun query(): Int {
-                    socket.outputStream.write(byteArrayOf(2, 1, 119))
-                    repeat(10) {
-                        val length = input.readUnsignedByte()
-                        check(length >= 2)
-                        val code = input.readUnsignedShort()
-                        val body = ByteArray(length - 2)
-                        input.readFully(body)
-                        if (code == 376) return body.single().toInt().also { check(it in 0..3) }
-                    }
-                    error("No EQ response")
-                }
-                val current = query()
-                if (target == null || current == target) {
-                    current
-                } else {
-                    require(target in 0..3)
-                    socket.outputStream.write(byteArrayOf(3, 1, 121, target.toByte()))
-                    delay(350)
-                    query().also { check(it == target) }
-                }
+                block(socket, DataInputStream(socket.inputStream))
             } finally {
                 watchdog.cancel()
             }
         }
+    }
+
+    private fun DataInputStream.response(expected: Int, sub: Int? = null): ByteArray {
+        repeat(12) {
+            val length = readUnsignedByte()
+            require(length >= 2)
+            val code = readUnsignedShort()
+            val body = ByteArray(length - 2)
+            readFully(body)
+            if (code == expected && (sub == null || body.firstOrNull()?.toInt() == sub)) return body
+        }
+        error("No matching speaker response")
+    }
+
+    suspend fun preset(target: Int? = null): Int? = serial { socket, input ->
+        fun query(): Int {
+            socket.outputStream.write(byteArrayOf(2, 1, 119))
+            return input.response(376).single().toInt().also { check(it in 0..3) }
+        }
+        val current = query()
+        if (target == null || current == target) {
+            current
+        } else {
+            require(target in 0..3)
+            socket.outputStream.write(byteArrayOf(3, 1, 121, target.toByte()))
+            delay(350)
+            query().also { check(it == target) }
+        }
+    }
+
+    // Return the estimated wall-clock time, zero when off. Never overwrite another controller's change.
+    suspend fun alarm(target: Long? = null, expected: Long? = null): Long? = serial { socket, input ->
+        fun query(): Long {
+            socket.outputStream.write(byteArrayOf(3, 1, 126, 1))
+            val remaining = BoomAlarm.remaining(input.response(383, 1))
+            return if (remaining == 0L) 0L else System.currentTimeMillis() + remaining
+        }
+        val current = query()
+        if (target == null) return@serial current
+        check(expected != null && BoomAlarm.matches(expected, current))
+        socket.outputStream.write(byteArrayOf(3, 1, 126, 7))
+        check(input.response(383, 7).contentEquals(byteArrayOf(7, 0, 0)))
+        val millis = if (target == 0L) 0L else target - System.currentTimeMillis()
+        socket.outputStream.write(BoomAlarm.command(millis.also { check(target == 0L || it > 0) }))
+        check(input.response(0).contentEquals(byteArrayOf(1, -128, 0)))
+        query().also { check(BoomAlarm.matches(target, it)) }
     }
 }
