@@ -145,7 +145,7 @@ private fun DeviceSelectionContent(
     }
     val basics = (basic - saved).map { address ->
         entries.find { it.address == address }
-            ?: AudioEntry(address, "Bluetooth", prefs.getString("basic-$address", null) ?: "Bluetooth", null)
+            ?: (prefs.getString("basic-$address", null) ?: "Bluetooth").let { AudioEntry(address, it, it, null) }
     }
     addedBasic?.let { entry ->
         BasicDetails(
@@ -214,12 +214,15 @@ private fun DeviceSelectionContent(
                     }
                 },
                 removeBasic = {
+                    AudioCache(context, it).clear()
                     saveBasic(basic - it)
                     prefs.edit().remove("basic-$it").apply()
                 },
                 onDeviceClick = { onDeviceSelected(it) },
                 onUnpair = {
                     if (it.macAddress == activeAddress) onActiveRemoved()
+                    AudioCache(context, it.macAddress).clear()
+                    prefs.edit().remove("peers-ready-${it.macAddress}").apply()
                     viewModel.unpair(activity, it)
                 },
                 onAddDeviceClick = { navController.navigate(Screen.AddAudio) },

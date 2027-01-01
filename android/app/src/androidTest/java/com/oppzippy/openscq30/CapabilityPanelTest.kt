@@ -34,6 +34,25 @@ class CapabilityPanelTest {
 
     @After fun cleanup() = cache.clear()
 
+    @Test fun t28_onlyRealReconnectionAndMatchingRevisionCanConfirmObservations() {
+        cache.clear()
+        check(!cache.rememberProfile("A31B1", "4.3.6", 1u))
+        cache.setPlayback("pending")
+        cache.linkChanged(true)
+        check(cache.playback() == "pending")
+        cache.linkChanged(false)
+        cache.linkChanged(true)
+        check(cache.playback() == "reconnected")
+        cache.setObserved(true)
+        check(cache.rememberProfile("A31B1", "4.3.7", 1u))
+        check(!cache.observed() && cache.playback() == null)
+        cache.setObserved(true)
+        check(cache.rememberProfile("A31B1", "4.3.7", 2u))
+        check(!cache.observed())
+        cache.clear()
+        check(cache.profile().isEmpty())
+    }
+
     @Test fun failedControlsKeepTheBasicViewAndRetryAction() {
         var retries = 0
         compose.setContent {

@@ -34,6 +34,29 @@ internal class AudioCache(context: Context, private val address: String) {
             .apply()
     }
 
+    fun profile() = prefs.getString("$address-profile", "").orEmpty()
+    fun rememberProfile(code: String, firmware: String, revision: UInt): Boolean {
+        val key = "$address-revision"
+        val signature = "$revision-$code-$firmware"
+        val old = prefs.getString(key, null)
+        if (old == signature) return false
+        prefs.edit().putString("$address-profile", code).putString(key, signature)
+            .remove("$address-playback").remove("$address-observed").apply()
+        return old != null
+    }
+
+    fun observed() = prefs.getBoolean("$address-observed", false)
+    fun setObserved(value: Boolean) = prefs.edit().putBoolean("$address-observed", value).apply()
+    fun playback() = prefs.getString("$address-playback", null)
+    fun setPlayback(session: String?) = prefs.edit().putString("$address-playback", session).apply()
+
+    fun linkChanged(connected: Boolean) {
+        when (playback()) {
+            "pending" -> if (!connected) setPlayback("disconnected")
+            "disconnected" -> if (connected) setPlayback("reconnected")
+        }
+    }
+
     fun schedule() = prefs.edit().putBoolean(pending, true).apply()
     fun scheduled() = prefs.getBoolean(pending, false)
     fun consume() = prefs.edit().remove(pending).apply()

@@ -4,6 +4,7 @@ mod api;
 pub mod connection;
 mod device;
 pub mod i18n;
+mod inspection;
 pub mod quick_presets;
 pub mod serializable;
 

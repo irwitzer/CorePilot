@@ -120,6 +120,9 @@ private fun FallbackSettingCategoryScreen(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        if (category == "deviceInformation") {
+            com.oppzippy.openscq30.ui.deviceselection.ConnectedInspection()
+        }
         if (category == "buttonConfiguration") {
             Block {
                 Row(

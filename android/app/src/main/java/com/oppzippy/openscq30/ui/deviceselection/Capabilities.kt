@@ -112,6 +112,7 @@ internal data class CapabilityReport(
     val timestamp: Long = 0,
 ) {
     val all get() = services + gatt
+    fun value(field: AudioField) = readings.firstOrNull { it.field == field }?.value.orEmpty()
     val known get() = audioServices.filterKeys { it in services || it in gatt }
     val other get() = all - audioServices.keys
 }
@@ -128,6 +129,7 @@ internal fun audioKind(name: String, loudspeaker: Boolean): AudioKind {
                 "lautsprecher",
                 "boom",
                 "soundbar",
+                "acton bluetooth",
                 "box",
                 "jbl flip",
                 "jbl charge",

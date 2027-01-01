@@ -47,6 +47,7 @@ private fun ScanPhase.label() = when (this) {
 internal fun CapabilityPanel(
     address: String,
     live: Boolean,
+    label: String = "",
     inspect: suspend (Context, String, Boolean, (CapabilityReport) -> Unit) -> CapabilityReport = ::inspectAudio,
 ) {
     val context = LocalContext.current
@@ -104,7 +105,17 @@ internal fun CapabilityPanel(
                 },
             )
         }
-        if (running) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (running) {
+            var seconds by remember { mutableStateOf(0) }
+            LaunchedEffect(address) {
+                while (seconds < 70) {
+                    kotlinx.coroutines.delay(1000)
+                    seconds++
+                }
+            }
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text(tr("Bisher $seconds s · maximal 70 s", "Elapsed $seconds s · up to 70 s"))
+        }
         if (report.all.isNotEmpty()) {
             val sources = buildList {
                 if (report.services.isNotEmpty()) add(if (report.sdp) "SDP" else tr("Cache", "Cache"))
@@ -124,7 +135,9 @@ internal fun CapabilityPanel(
                     tr("Keine bekannten Dienste gemeldet", "No recognized services reported")
                 },
             )
-            report.readings.forEach { Text(tr(it.field.de, it.field.en) + " · " + it.value) }
+            report.readings.filterNot { it.field == AudioField.VOLUME }.forEach {
+                Text(tr(it.field.de, it.field.en) + " · " + it.value)
+            }
             if (report.unread > 0) Text(tr("Nicht lesbare Werte", "Unreadable values") + " · " + report.unread)
             TextButton(onClick = { details = !details }) {
                 Text(
@@ -153,11 +166,12 @@ internal fun CapabilityPanel(
         }
         Text(
             tr(
-                "Bis zu 32 Dienstkennungen und 8 Standardwerte. Multipoint und Lautstärkesynchronisation bleiben ungeprüft.",
-                "Up to 32 service identifiers and 8 standard values. Multipoint and volume sync remain unverified.",
+                "32 bekannte Dienste und bis zu 7 Standardwerte. Keine automatischen Herstellerbefehle.",
+                "32 known services and up to 7 standard values. No automatic vendor commands.",
             ),
             style = MaterialTheme.typography.bodySmall,
         )
+        if (!running) InspectionPanel(address, label, live, report)
         if (requested) {
             OutlinedButton(onClick = {
                 cache.consume()

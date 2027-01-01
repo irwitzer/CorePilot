@@ -4,8 +4,10 @@ import com.oppzippy.openscq30.ui.deviceselection.AudioField
 import com.oppzippy.openscq30.ui.deviceselection.AudioKind
 import com.oppzippy.openscq30.ui.deviceselection.CapabilityReport
 import com.oppzippy.openscq30.ui.deviceselection.ModelIndex
+import com.oppzippy.openscq30.ui.deviceselection.Reading
 import com.oppzippy.openscq30.ui.deviceselection.audioKind
 import com.oppzippy.openscq30.ui.deviceselection.audioServices
+import com.oppzippy.openscq30.ui.deviceselection.exportEvidence
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -13,6 +15,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CapabilityTest {
+    @Test fun t27_publicReportOnlyContainsApprovedFieldNames() {
+        val privateId = UUID.randomUUID()
+        val report = CapabilityReport(
+            services = setOf(privateId),
+            readings = listOf(Reading(AudioField.MODEL, "Sensitive"), Reading(AudioField.VOLUME, "Private")),
+        )
+        val preview = exportEvidence(report, 1u, services = true, fields = true)
+        assertTrue("MODEL" in preview)
+        assertTrue(listOf(privateId.toString(), "Sensitive", "VOLUME", "Private").none { it in preview })
+        assertTrue("MODEL" !in exportEvidence(report, 1u, services = true, fields = false))
+        assertEquals(AudioKind.SPEAKER, audioKind("ACTON BLUETOOTH", false))
+    }
+
     @Test fun ambiguousModelsRequireManualSelection() {
         val models = ModelIndex(mapOf("Alpha" to "Soundcore One", "Beta" to "One", "Gamma" to "One+"))
         assertNull(models.match("Soundcore ONE"))

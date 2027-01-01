@@ -62,18 +62,32 @@ internal fun observeAudioLinks(
     val proxies = mutableMapOf<Int, BluetoothProfile>()
     val bound = mutableSetOf<Int>()
     var disposed = false
+    var previousMedia: Set<String>? = null
     fun refresh() {
-        update(
-            try {
-                if (proxies.isEmpty() || adapter?.isEnabled != true) {
-                    null
-                } else {
-                    proxies.values.flatMap { it.connectedDevices }.mapTo(mutableSetOf()) { it.address.uppercase() }
-                }
-            } catch (_: SecurityException) {
+        val links = try {
+            if (proxies.isEmpty() || adapter?.isEnabled != true) {
                 null
-            },
-        )
+            } else {
+                proxies.values.flatMap { it.connectedDevices }.mapTo(mutableSetOf()) { it.address.uppercase() }
+            }
+        } catch (_: SecurityException) {
+            null
+        }
+        // A screen recreation or lost permissions do not prove a reconnection.
+        if (!includeCalls && BluetoothProfile.A2DP in proxies && links != null) {
+            previousMedia?.let { previous ->
+                (previous - links).forEach {
+                    com.oppzippy.openscq30.ui.deviceselection.AudioCache(context, it).linkChanged(false)
+                }
+                (links - previous).forEach {
+                    com.oppzippy.openscq30.ui.deviceselection.AudioCache(context, it).linkChanged(true)
+                }
+            }
+            previousMedia = links
+        } else {
+            previousMedia = null
+        }
+        update(links)
     }
     val listener = object : BluetoothProfile.ServiceListener {
         override fun onServiceConnected(profile: Int, service: BluetoothProfile) {

@@ -8,6 +8,7 @@ mod api;
 mod connection_backend;
 mod devices;
 pub mod i18n;
+pub mod inspection;
 pub(crate) mod macros;
 pub(crate) mod serialization;
 pub mod storage;

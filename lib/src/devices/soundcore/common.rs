@@ -8,3 +8,6 @@ pub mod settings_manager;
 pub mod state;
 pub mod state_modifier;
 pub mod structures;
+
+#[cfg(test)]
+mod inspection_tests;

@@ -115,7 +115,7 @@ internal fun BasicDetails(
                     }
                     com.oppzippy.openscq30.ui.AudioCodec(address)
                 }
-                CapabilityPanel(address, live)
+                CapabilityPanel(address, live, label = entry.name)
                 HorizontalDivider()
                 Text(
                     if (output) {
