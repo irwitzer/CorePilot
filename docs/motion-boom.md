@@ -68,3 +68,7 @@ Reguläre Änderungen ergaben eine leere Bestätigung unter derselben Nummer. De
 Ausschalten mit `08 ee 00 00 00 01 89 0a 00 8a` führte nach rund 225 ms zur Trennung am Tablet ohne reguläre Bestätigung. Auch der PC verlor die Verbindung. Nach dem Einschalten waren beide Verbindungen wieder da. OwlSwitch las Signature, BassUp und Sprachansagen aktiv, Stufe 21 und Timer 60 Minuten zurück.
 
 Andere Firmwarestände, Laden, vollständige Akkuskala, Stereo mit zweiter Box, Firmwaretransfer und weitere undokumentierte Funktionen sind nicht verifiziert. Diese Befunde beschreiben die gemessene Implementierung.
+
+## Kopplungsmodus
+
+Im Test für 3.4.3 lieferte die Box 38 Bytes Status für `0106`. Auf `0B01` und `0B85` kam keine Antwort. Das Motorola fand die Box schon vor dem Versuch und auch danach. Um einen Wechsel in den Kopplungsmodus nachzuweisen, fehlt ein Vergleich mit der physischen Bluetooth-Taste bei einem freien Quellenplatz.

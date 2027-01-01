@@ -68,8 +68,8 @@ internal fun QuickSettings(background: Boolean, permanent: Boolean, update: (Boo
         }
         Text(
             tr(
-                "Die Kachel „Audioausgabe“ öffnet immer OwlSwitch. Bei Bedarf übernimmt Android die Auswahl.",
-                "The Audio output tile always opens OwlSwitch. Android handles selection when needed.",
+                "OwlSwitch zeigt nur direkt wählbare Ausgaben. Sonst öffnet sich sofort die Android-Auswahl. Das gilt auch für die Kachel.",
+                "If direct switching is unavailable, Android opens immediately. This also applies to the tile.",
             ),
             color = dim,
         )

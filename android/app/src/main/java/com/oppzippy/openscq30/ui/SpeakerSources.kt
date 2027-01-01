@@ -180,7 +180,7 @@ internal fun OtherSource(
                 } else if (online) {
                     tr("Zum PC", "Play on PC")
                 } else {
-                    tr("Freigeben", "Yield")
+                    tr("Wiedergabe freigeben", "Release playback")
                 },
             )
         }

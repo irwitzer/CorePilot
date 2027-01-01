@@ -39,7 +39,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal fun openOutput(context: Context) {
-    if (context.getSharedPreferences("pilot", 0).getBoolean("custom-output", false)) {
+    val custom = context.getSharedPreferences("pilot", 0).getBoolean("custom-output", false)
+    if (custom && Build.VERSION.SDK_INT >= 35) {
         context.startActivity(Intent(context, OutputActivity::class.java))
     } else {
         chooseOutput(context)
@@ -78,6 +79,13 @@ internal fun routeOwner(entries: List<AudioEntry>, name: String): String? =
     entries.singleOrNull { name.isNotBlank() && (it.alias == name || it.name == name) }?.address
 
 private const val LOCAL = "local"
+
+// Only show a choice we can act on. Otherwise delegate before presenting any rows.
+internal fun canPickOutput(ids: List<String>, active: String?, direct: Set<String>): Boolean {
+    if (active == null || active !in ids) return false
+    val alternatives = ids.filterNot { it == active }
+    return alternatives.isNotEmpty() && alternatives.all { it in direct }
+}
 
 @RequiresApi(34)
 private fun MediaRoute2Info.key(entries: List<AudioEntry>): String? = when (type) {
@@ -133,7 +141,8 @@ class OutputActivity : ComponentActivity() {
     @Composable
     private fun Picker() {
         val prefs = pilotPreferences()
-        val links = audioLinks().orEmpty()
+        val media = audioLinks()
+        val links = media.orEmpty()
         val output = rememberOutput(links)
         var entries by remember(links) { mutableStateOf(emptyList<AudioEntry>()) }
         LaunchedEffect(links) {
@@ -237,12 +246,35 @@ class OutputActivity : ComponentActivity() {
         fun androidPicker() {
             if (chooseOutput(this)) finish() else failed = LOCAL
         }
-        OutputPanel(items, active, routes.transfers.keys, pending, failed, ::androidPicker) {
+        var shown by remember { mutableStateOf(false) }
+        val direct = routes.transfers.keys
+        val ready = media != null && entries.size == links.size && canPickOutput(items.map { it.id }, active, direct)
+        LaunchedEffect(Unit) {
+            if (Build.VERSION.SDK_INT >= 35) delay(700)
+            if (!shown) {
+                chooseOutput(this@OutputActivity)
+                finish()
+            }
+        }
+        LaunchedEffect(ready) {
+            if (ready) shown = true
+        }
+        if (!shown) return
+        OutputPanel(
+            items.filter {
+                it.id == active || it.id in direct
+            },
+            active,
+            direct,
+            pending,
+            failed,
+            ::androidPicker,
+        ) {
             val route = routes.transfers[it]
             when {
                 it == active -> finish()
 
-                route == null || router == null || Build.VERSION.SDK_INT < 35 -> androidPicker()
+                route == null || router == null || Build.VERSION.SDK_INT < 35 -> failed = it
 
                 else -> {
                     failed = null

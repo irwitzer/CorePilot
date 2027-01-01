@@ -180,7 +180,7 @@ class SettingTest : OpenSCQ30RootTestBase() {
         awaitText("Start demo")
         composeRule.onNodeWithText("More").performClick()
         composeRule.onNodeWithText("About, licenses & credits").performScrollTo().performClick()
-        val version = "OwlSwitch " + BuildConfig.VERSION_NAME.removeSuffix(".0")
+        val version = "OwlSwitch " + BuildConfig.VERSION_NAME
         awaitText(version)
         val overview = composeRule.onNodeWithTag("about-list")
         for (text in listOf("Report an OwlSwitch bug", "OpenSCQ30 on GitHub", "Sponsor Kyle on GitHub")) {
@@ -214,7 +214,7 @@ class SettingTest : OpenSCQ30RootTestBase() {
 
     @Test
     fun disconnectedActions() {
-        awaitText("OwlSwitch " + BuildConfig.VERSION_NAME.removeSuffix(".0"))
+        awaitText("OwlSwitch " + BuildConfig.VERSION_NAME)
         composeRule.onNodeWithText("Start demo").assertExists()
         composeRule.onNodeWithText("Add device").performClick()
         composeRule.waitUntil(5000) {

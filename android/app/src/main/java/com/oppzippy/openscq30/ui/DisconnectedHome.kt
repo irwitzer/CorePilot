@@ -89,27 +89,30 @@ internal fun DisconnectedHome(
                 }
             }
         }
-        Text(
-            when {
-                hasAudio -> tr("Öffne die Steuerung für dein Gerät.", "Open controls for your device.")
+        if (!hasAudio) {
+            Text(
+                when {
+                    sound -> tr(
+                        "Verbinde dein Gerät, um den Klang anzupassen.",
+                        "Connect your device to adjust its sound.",
+                    )
 
-                sound -> tr("Verbinde dein Gerät, um den Klang anzupassen.", "Connect your device to adjust its sound.")
+                    saved.isEmpty() -> tr(
+                        "Füge deine Kopfhörer oder deinen Lautsprecher hinzu.",
+                        "Add your headphones or speaker.",
+                    )
 
-                saved.isEmpty() -> tr(
-                    "Füge deine Kopfhörer oder deinen Lautsprecher hinzu.",
-                    "Add your headphones or speaker.",
-                )
-
-                else -> tr(
-                    "Mit welchem Gerät möchtest du dich verbinden?",
-                    "Which device would you like to connect to?",
-                )
-            },
-            Modifier.padding(horizontal = 32.dp),
-            textAlign = TextAlign.Center,
-            color = dim,
-            fontSize = 16.sp,
-        )
+                    else -> tr(
+                        "Mit welchem Gerät möchtest du dich verbinden?",
+                        "Which device would you like to connect to?",
+                    )
+                },
+                Modifier.padding(horizontal = 32.dp),
+                textAlign = TextAlign.Center,
+                color = dim,
+                fontSize = 16.sp,
+            )
+        }
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             saved.forEach { device ->
                 val model = translateDeviceModel(device.model).removePrefix("Soundcore ")

@@ -31,6 +31,7 @@ import com.oppzippy.openscq30.ui.deviceselection.screens.AppInfoScreen
 import com.oppzippy.openscq30.ui.deviceselection.screens.DeviceListingScreen
 import com.oppzippy.openscq30.ui.deviceselection.screens.SelectDeviceForPairingScreen
 import com.oppzippy.openscq30.ui.deviceselection.screens.SelectModelForPairingScreen
+import com.oppzippy.openscq30.ui.isBoomTwo
 import com.oppzippy.openscq30.ui.settings.SettingsPage
 import com.oppzippy.openscq30.ui.utils.PermissionCheck
 import kotlinx.serialization.Serializable
@@ -186,8 +187,11 @@ private fun DeviceSelectionContent(
             val activity = LocalActivity.current!!
             LaunchedEffect(Unit) { refresh++ }
             AudioPicker(entries, live, saved, basic, onBasic = { entry ->
-                prefs.edit().putString("basic-${entry.address}", entry.alias).apply()
-                AudioCache(context, entry.address).schedule()
+                prefs.edit().putString(
+                    "basic-${entry.address}",
+                    if (isBoomTwo(entry.name)) entry.name else entry.alias,
+                ).apply()
+                if (!isBoomTwo(entry.name)) AudioCache(context, entry.address).schedule()
                 saveBasic(basic + entry.address)
                 addedBasic = entry
                 navController.popBackStack<Screen.Connect>(false)
@@ -209,7 +213,6 @@ private fun DeviceSelectionContent(
                     !it.isDemo ||
                         prefs.getBoolean("show-demo", saved.isEmpty() && basic.isEmpty())
                 },
-                disconnect = if (activeAddress == null) null else onActiveRemoved,
                 entries = entries,
                 basics = basics,
                 live = live,

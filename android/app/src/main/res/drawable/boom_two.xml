@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="144dp" android:height="144dp"
+    android:viewportWidth="144" android:viewportHeight="144">
+    <group android:rotation="26" android:pivotX="72" android:pivotY="72">
+        <path android:fillColor="#16191E" android:pathData="M46,14 C46,1 98,1 98,14 L98,130 C98,143 46,143 46,130Z"/>
+        <path android:fillColor="#30343D" android:pathData="M46,20 C47,31 97,31 98,20 L98,123 C97,135 47,135 46,123Z"/>
+        <path android:fillColor="#444952" android:pathData="M50,24 L62,27 V131 L50,127Z"/>
+        <path android:fillColor="#23272D" android:pathData="M85,27 L97,22 V125 L85,130Z"/>
+        <path android:strokeColor="#40101218" android:strokeWidth="1.2"
+            android:pathData="M47,25 q25,12 50,0 M47,28 q25,12 50,0 M47,31 q25,12 50,0 M47,34 q25,12 50,0 M47,37 q25,12 50,0 M47,40 q25,12 50,0 M47,43 q25,12 50,0 M47,46 q25,12 50,0 M47,49 q25,12 50,0 M47,52 q25,12 50,0 M47,55 q25,12 50,0 M47,58 q25,12 50,0 M47,61 q25,12 50,0 M47,64 q25,12 50,0 M47,67 q25,12 50,0 M47,70 q25,12 50,0 M47,73 q25,12 50,0 M47,76 q25,12 50,0 M47,79 q25,12 50,0 M47,82 q25,12 50,0 M47,85 q25,12 50,0 M47,88 q25,12 50,0 M47,91 q25,12 50,0 M47,94 q25,12 50,0 M47,97 q25,12 50,0 M47,100 q25,12 50,0 M47,103 q25,12 50,0 M47,106 q25,12 50,0 M47,109 q25,12 50,0 M47,112 q25,12 50,0 M47,115 q25,12 50,0 M47,118 q25,12 50,0 M47,121 q25,12 50,0"/>
+        <path android:fillColor="#22252B" android:pathData="M64,15 H80 V135 H64Z"/>
+        <path android:strokeColor="#08090B" android:strokeWidth="5" android:pathData="M62,54 H82 M72,44 V64 M62,99 H82"/>
+        <path android:strokeColor="#868C96" android:strokeWidth="3.5" android:pathData="M62,53 H82 M72,43 V63 M62,98 H82"/>
+        <path android:fillColor="#50545B" android:pathData="M47,14 C47,3 97,3 97,14 C97,25 47,25 47,14Z"/>
+        <path android:fillColor="#22252B" android:pathData="M51,14 C51,5 93,5 93,14 C93,23 51,23 51,14Z"/>
+        <path android:strokeColor="#80E9E0" android:strokeWidth="1.5" android:pathData="M69,14 H75"/>
+    </group>
+</vector>

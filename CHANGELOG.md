@@ -2,9 +2,22 @@
 
 ## Unreleased
 
-- Locate either Sport X20 earbud with a short, confirmed tone under Battery & device.
-- Disconnect this Android device through the current headset’s Multipoint list when Android cannot do it directly. Offer Bluetooth settings when the local source cannot be identified.
+### OwlSwitch 3.4.3
 
+- Clear stale output state in device details when Bluetooth disconnects. Distinguish releasing local controls from disconnecting a Multipoint source.
+
+### OwlSwitch 3.4.2
+
+- Prefer the BOOM 2 battery reading over Android’s estimate, retry standby reads after a profile change and add speaker artwork.
+- Identify the selected Samsung output when the system reports two distinct named speakers.
+
+### OwlSwitch 3.4.1
+
+- Add BOOM 2 remote power, battery, firmware and four sound profiles.
+- Repeat Sport X20 finder pulses until Stop or leaving the screen. A side tap starts immediately.
+- Release controls from the active device while keeping Bluetooth audio connected. Remove the ambiguous disconnect action above the device list.
+- Open Bluetooth settings directly if neither Android nor the active headset can disconnect the requested device.
+- Skip the custom picker when Android cannot transfer directly and remove the extra startup tagline.
 - Add an optional OwlSwitch media output picker and a separate Quick Settings tile. Keep the system picker as the default.
 - Open the current output in the Multipoint tile and mark it in the device list. Back returns to the list.
 - Match companion device addresses regardless of letter case for Android 17 reconnects. Clear pending state on return from Bluetooth settings.

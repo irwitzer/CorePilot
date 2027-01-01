@@ -12,6 +12,15 @@ import org.junit.Test
 
 class QuickSourcesTest {
     @Test
+    fun avoidAskingForTheOutputTwice() {
+        val ids = listOf("boom", "x20", "local")
+        assertTrue(canPickOutput(ids, "boom", setOf("x20", "local")))
+        assertEquals(false, canPickOutput(ids, "boom", setOf("local")))
+        assertEquals(false, canPickOutput(ids, null, ids.toSet()))
+        assertEquals(false, canPickOutput(listOf("local"), "local", emptySet()))
+    }
+
+    @Test
     fun disconnectRequiresOneActiveOriginalNameEvenIfPinned() {
         val peers = QuickSources(
             listOf("a", "b"),

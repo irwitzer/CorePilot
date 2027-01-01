@@ -74,7 +74,6 @@ internal fun DeviceListingScreen(
     upgradeBasic: ((AudioEntry) -> Unit)? = null,
     removeBasic: (String) -> Unit = {},
     onRefreshClick: () -> Unit = {},
-    disconnect: (() -> Unit)? = null,
     onDeviceClick: (PairedDevice) -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onUnpair: (PairedDevice) -> Unit = {},
@@ -90,21 +89,6 @@ internal fun DeviceListingScreen(
                     Text(tr("Geräte", "Devices"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 },
                 actions = {
-                    if (disconnect != null) {
-                        val label = tr("Steuerung trennen", "Disconnect controls")
-                        if (LocalWindowInfo.current.containerSize.width >=
-                            with(LocalDensity.current) { 480.dp.roundToPx() }
-                        ) {
-                            TextButton(onClick = disconnect) { Text(label) }
-                        } else {
-                            IconButton(
-                                onClick = disconnect,
-                                modifier = Modifier.semantics { contentDescription = label },
-                            ) {
-                                Glyph("unlink")
-                            }
-                        }
-                    }
                     OutputButton()
                     IconButton(onClick = onSettingsClick) {
                         Icon(

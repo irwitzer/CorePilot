@@ -40,12 +40,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.oppzippy.openscq30.ui.BoomTwoPanel
 import com.oppzippy.openscq30.ui.DeviceCarousel
 import com.oppzippy.openscq30.ui.DeviceDots
 import com.oppzippy.openscq30.ui.LinkButton
 import com.oppzippy.openscq30.ui.LocalBluetooth
 import com.oppzippy.openscq30.ui.OutputButton
 import com.oppzippy.openscq30.ui.cycle
+import com.oppzippy.openscq30.ui.isBoomTwo
 import com.oppzippy.openscq30.ui.linkColor
 import com.oppzippy.openscq30.ui.pilotPreferences
 import com.oppzippy.openscq30.ui.rememberAudioConnect
@@ -78,9 +80,9 @@ internal fun BasicDetails(
     var name by remember { mutableStateOf(prefs.getString("name-$address", null)) }
     var editing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    var output by remember { mutableStateOf(false) }
-    var playing by remember { mutableStateOf(false) }
-    androidx.lifecycle.compose.LifecycleStartEffect(live) {
+    var output by remember(address, live) { mutableStateOf(false) }
+    var playing by remember(address, live) { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleStartEffect(address, live) {
         val job = if (audio != null) {
             kotlinx.coroutines.CoroutineScope(Dispatchers.Main.immediate).launch {
                 while (isActive) {
@@ -117,7 +119,17 @@ internal fun BasicDetails(
                     tr("Nicht verbunden", "Disconnected")
                 },
             )
-            Text(tr("Basismodus · Android verwaltet die Kopplung.", "Basic mode · Android manages pairing."))
+            if (isBoomTwo(
+                    entry.name,
+                )
+            ) {
+                BoomTwoPanel(
+                    address,
+                    live,
+                )
+            } else {
+                Text(tr("Basismodus · Android verwaltet die Kopplung.", "Basic mode · Android manages pairing."))
+            }
             if (retry != null) {
                 Text(
                     if (live) {
@@ -135,20 +147,24 @@ internal fun BasicDetails(
                 Button(onClick = upgrade) { Text(tr("Modellsteuerung einrichten", "Enable model controls")) }
             }
             if (live) {
-                com.oppzippy.openscq30.ui.systemBattery(address)?.let {
-                    Text(tr("Akku", "Battery") + " · $it %")
+                if (!isBoomTwo(entry.name)) {
+                    com.oppzippy.openscq30.ui.systemBattery(address)?.let {
+                        Text(tr("Akku", "Battery") + " · $it %")
+                    }
                 }
                 com.oppzippy.openscq30.ui.AudioCodec(address)
             }
-            if (!registered) CapabilityPanel(address, live, label = entry.name)
+            if (!registered && !isBoomTwo(entry.name)) CapabilityPanel(address, live, label = entry.name)
             HorizontalDivider()
-            Text(
-                if (output) {
-                    tr("Android-Medienausgabe aktiv", "Android media output active")
-                } else {
-                    tr("Medienausgabe nicht eindeutig zugeordnet", "Media route not confirmed")
-                },
-            )
+            if (live) {
+                Text(
+                    if (output) {
+                        tr("Android-Medienausgabe aktiv", "Android media output active")
+                    } else {
+                        tr("Medienausgabe nicht eindeutig zugeordnet", "Media route not confirmed")
+                    },
+                )
+            }
             if (output && audio != null) {
                 Text(
                     if (playing) {
@@ -175,7 +191,7 @@ internal fun BasicDetails(
             TextButton(onClick = { editing = true }) { Text(tr("Anzeigename", "Display name")) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LinkButton(address, live, dashboard = carousel != null)
-                OutputButton(address.takeIf { live })
+                if (live) OutputButton(address)
             }
             LocalBluetooth.current.message(address)?.let { Text(it, color = linkColor(address)) }
             TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) {
@@ -242,6 +258,10 @@ internal fun BasicDetails(
 // image area so the title, buttons and swipe target stay in place as it arrives.
 @Composable
 private fun ProductArt(id: Int, modifier: Modifier) {
+    if (id == com.oppzippy.openscq30.R.drawable.boom_two) {
+        Image(painterResource(id), null, modifier)
+        return
+    }
     val resources = androidx.compose.ui.platform.LocalResources.current
     val art by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, id, resources) {
         value = kotlinx.coroutines.withContext(Dispatchers.IO) {

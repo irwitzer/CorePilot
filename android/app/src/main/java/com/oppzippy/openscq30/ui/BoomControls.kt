@@ -196,7 +196,7 @@ internal fun BoomControls(manager: DeviceSettingsManager, categories: List<Strin
                     if (taking) {
                         "…"
                     } else if (local) {
-                        tr("Hier übernehmen", "Play here")
+                        tr("Wiedergabe hier starten", "Play here")
                     } else {
                         tr("Ausgabe wählen", "Select output")
                     },

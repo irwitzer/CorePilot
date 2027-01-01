@@ -43,6 +43,7 @@ import com.oppzippy.openscq30.ui.Glyph
 import com.oppzippy.openscq30.ui.blue
 import com.oppzippy.openscq30.ui.dim
 import com.oppzippy.openscq30.ui.ink
+import com.oppzippy.openscq30.ui.isBoomTwo
 import com.oppzippy.openscq30.ui.isPilotSpeaker
 import com.oppzippy.openscq30.ui.mint
 import com.oppzippy.openscq30.ui.productImage
@@ -55,10 +56,14 @@ internal data class AudioEntry(
     val model: String?,
     val kind: AudioKind = audioKind(name, false),
 ) {
-    fun artwork(): Int = model?.let(::productImage) ?: when (kind) {
-        AudioKind.SPEAKER -> R.drawable.generic_speaker
-        AudioKind.EARBUDS -> R.drawable.generic_earbuds
-        AudioKind.HEADPHONES -> R.drawable.generic_headphones
+    fun artwork(): Int = if (isBoomTwo(name)) {
+        R.drawable.boom_two
+    } else {
+        model?.let(::productImage) ?: when (kind) {
+            AudioKind.SPEAKER -> R.drawable.generic_speaker
+            AudioKind.EARBUDS -> R.drawable.generic_earbuds
+            AudioKind.HEADPHONES -> R.drawable.generic_headphones
+        }
     }
 }
 
@@ -96,7 +101,11 @@ internal fun AudioRow(entry: AudioEntry, live: Boolean, saved: Boolean, click: (
             val model = entry.model?.let { translateDeviceModel(it) } ?: entry.name
             if (entry.alias != model) Text(model, fontSize = 13.sp, color = dim)
             Text(
-                if (saved && live) {
+                if (isBoomTwo(entry.name)) {
+                    tr("Fernstart und Klangprofile", "Remote power and sound profiles")
+                } else if (saved &&
+                    live
+                ) {
                     tr("Basismodus · Audio verbunden", "Basic mode · Audio connected")
                 } else if (saved) {
                     tr("Basismodus · kein Audio", "Basic mode · No audio link")
@@ -161,7 +170,16 @@ internal fun AudioPicker(
                                 color = dim,
                             )
                         }
-                        group.forEach { entry -> AudioRow(entry, active, false) { pending = entry } }
+                        group.forEach { entry ->
+                            AudioRow(entry, active, false) {
+                                if (isBoomTwo(entry.name)) {
+                                    onBasic(entry)
+                                } else {
+                                    pending =
+                                        entry
+                                }
+                            }
+                        }
                     }
                 }
             }

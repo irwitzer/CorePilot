@@ -102,7 +102,10 @@ internal data class MediaSink(val address: String, val name: String)
 internal fun matchesSamsungRoute(sinks: List<MediaSink>, address: String, route: String?, model: String): Boolean {
     if (route.isNullOrBlank() || route == model || sinks.size != 2) return false
     val target = sinks.singleOrNull { it.address.equals(address, true) } ?: return false
-    return target.name == route && sinks.single { it !== target }.name == model
+    // After reconnect both endpoints can have real names. Require an unambiguous
+    // system selection in either case, even if the second name is a placeholder.
+    val other = sinks.single { it !== target }
+    return target.name == route && other.name.isNotBlank() && other.name != route && other.address.isNotBlank()
 }
 
 internal fun AudioManager.isOutput(address: String, context: Context? = null): Boolean = runCatching {

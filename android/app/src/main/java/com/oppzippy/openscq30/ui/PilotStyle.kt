@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oppzippy.openscq30.BuildConfig
 
-internal val owlSwitchLabel = "OwlSwitch " + BuildConfig.VERSION_NAME.removeSuffix(".0")
+internal val owlSwitchLabel = "OwlSwitch " + BuildConfig.VERSION_NAME
 
 // The same 24-unit paths are used in the offline interaction prototype.
 internal val glyphs = mapOf(

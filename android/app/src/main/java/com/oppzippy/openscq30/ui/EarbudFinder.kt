@@ -3,12 +3,9 @@ package com.oppzippy.openscq30.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,7 +15,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -29,18 +28,65 @@ internal fun EarbudFinder(name: String, locate: suspend (Boolean) -> Boolean) {
     val scope = rememberCoroutineScope()
     val left = tr("Links", "Left")
     val right = tr("Rechts", "Right")
+    LifecycleResumeEffect(name) {
+        onPauseOrDispose { side = null }
+    }
     Block {
         Text(tr("Gerät finden", "Find device"), fontWeight = FontWeight.Bold)
         Text(name, color = dim)
+        Text(
+            tr(
+                "Lauter Suchton. Beide Hörer herausnehmen und Abstand halten.",
+                "Loud tone. Remove both earbuds and keep your distance.",
+            ),
+            color = MaterialTheme.colorScheme.error,
+        )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (isRight in listOf(false, true)) {
-                OutlinedButton(onClick = { side = isRight }, enabled = !running, modifier = Modifier.weight(1f)) {
-                    Text(if (isRight) right else left)
+                OutlinedButton(onClick = {
+                    if (running) {
+                        side = null
+                        return@OutlinedButton
+                    }
+                    side = isRight
+                    running = true
+                    result = null
+                    scope.launch {
+                        try {
+                            while (side == isRight) {
+                                if (!locate(isRight)) {
+                                    result = false
+                                    break
+                                }
+                                if (side != null) delay(350)
+                            }
+                            if (result == null) result = true
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            result = false
+                        } finally {
+                            side = null
+                            running = false
+                        }
+                    }
+                }, enabled = !running || side == isRight, modifier = Modifier.weight(1f)) {
+                    Text(
+                        if (side == isRight) {
+                            tr("Stopp", "Stop")
+                        } else if (isRight) {
+                            right
+                        } else {
+                            left
+                        },
+                    )
                 }
             }
         }
         when {
-            running -> Text(tr("Suchton wird geprüft …", "Checking tone …"), color = mint)
+            running && side == null -> Text(tr("Suchton endet …", "Stopping tone …"), color = mint)
+
+            running -> Text(tr("Suchton läuft …", "Playing tone …"), color = mint)
 
             result == true -> Text(tr("Suchton beendet", "Tone stopped"), color = mint)
 
@@ -52,41 +98,5 @@ internal fun EarbudFinder(name: String, locate: suspend (Boolean) -> Boolean) {
                 color = MaterialTheme.colorScheme.error,
             )
         }
-    }
-    side?.let { selected ->
-        AlertDialog(
-            onDismissRequest = { side = null },
-            title = { Text(name + " · " + if (selected) right else left) },
-            text = {
-                Text(
-                    tr(
-                        "Lauter Suchton für eine Sekunde. Beide Hörer aus den Ohren nehmen und Abstand halten.",
-                        "Loud tone for one second. Remove both earbuds and keep your distance.",
-                    ),
-                )
-            },
-            dismissButton = { TextButton(onClick = { side = null }) { Text(tr("Abbrechen", "Cancel")) } },
-            confirmButton = {
-                Button(onClick = {
-                    if (running || side == null) return@Button
-                    running = true
-                    side = null
-                    result = null
-                    scope.launch {
-                        try {
-                            result = locate(selected)
-                        } catch (
-                            e: CancellationException,
-                        ) {
-                            throw e
-                        } catch (_: Exception) {
-                            result = false
-                        } finally {
-                            running = false
-                        }
-                    }
-                }) { Text(tr("Suchton starten", "Play tone")) }
-            },
-        )
     }
 }

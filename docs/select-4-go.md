@@ -64,3 +64,7 @@ Die Box bestätigte Änderungen mit dem jeweiligen Code ohne Nutzdaten. Empfange
 Signature aktiv, ursprüngliche eigene Kurve erhalten, Lautstärke 19, Hinweiston aus, automatische Abschaltung aktiv bei 60 Minuten. Tablet-Ausgabe wieder Select 4 Go. Temporäre Test-App, Hörprobe, Tunnel und lokale Rohmitschnitte entfernt. Die vorher eingerichtete vollständige HCI-Protokollierung auf dem Tablet blieb aktiv.
 
 Nicht verifiziert sind andere Firmwarestände, Akkuskala beim Laden, ein direkter Quellenwechsel anhand einer Gerätekennung, die zweite Kopplung der Select 4 Go, Stereo mit zweiter Box und ein Ausschaltbefehl. Die App bietet für dieses Modell keinen ungetesteten Ausschaltbefehl an.
+
+## Kopplungsmodus
+
+Im Test für 3.4.3 lieferte die Box 64 Bytes Status für `0101`, keine Liste für `0B01` und `00` für `0B85`. Das Motorola fand die Box weder vor noch nach dem Befehl. Damit ist kein Wechsel in den Kopplungsmodus belegt. Für den Vergleich fehlen die physische Bluetooth-Taste bei einem freien Quellenplatz und für den Stereo-Test eine zweite kompatible Box.

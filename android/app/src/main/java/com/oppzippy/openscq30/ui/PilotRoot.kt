@@ -103,7 +103,9 @@ internal fun PilotRoot(
         }
     }
     val failedAddress by DeviceService.lastFailure.collectAsState()
+    var released by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     fun choose(device: PairedDevice) {
+        released = ArrayList(released - device.macAddress)
         retained = null
         fallback = null
         basicScreen = null
@@ -159,7 +161,10 @@ internal fun PilotRoot(
         }
         if (links == null || resumed != androidx.lifecycle.Lifecycle.State.RESUMED) return@LaunchedEffect
         if (attempted !in links) attempted = null
-        val candidates = paired.orEmpty().filter { !it.isDemo && it.macAddress.uppercase() in links }
+        val candidates = paired.orEmpty().filter {
+            !it.isDemo && it.macAddress !in released &&
+                it.macAddress.uppercase() in links
+        }
         val target = candidates.singleOrNull() ?: candidates.find { it.macAddress == prefs.getString("last", null) }
         if (target != null && target.macAddress.uppercase() != attempted &&
             root.connectionStatusFlow.value == ConnectionStatus.Disconnected &&
@@ -172,7 +177,9 @@ internal fun PilotRoot(
     fun select(device: PairedDevice) {
         if (working) return
         retained = null
-        if (!device.isDemo && failedAddress == device.macAddress && device.macAddress.uppercase() in reachable) {
+        if (!device.isDemo && (failedAddress == device.macAddress || device.macAddress in released) &&
+            device.macAddress.uppercase() in reachable
+        ) {
             tab = PilotTab.Home
             fallback = device.macAddress
             return
@@ -191,7 +198,10 @@ internal fun PilotRoot(
         }
     }
     val devices = paired.orEmpty().filter { !it.isDemo && it.macAddress.uppercase() in reachable }
-    val basics = prefs.getStringSet("basic", null).orEmpty().filter { it.uppercase() in reachable }
+    val basics = prefs.getStringSet("basic", null).orEmpty().filter {
+        it.uppercase() in reachable ||
+            isBoomTwo(prefs.getString("basic-$it", null))
+    }
     val available = devices.map { it.macAddress } + basics
     val previews = rememberPreview(
         available,
@@ -217,6 +227,13 @@ internal fun PilotRoot(
         }
     }
     fun disconnect() {
+        if (tab != PilotTab.Devices && current != null &&
+            paired.orEmpty().any { !it.isDemo && it.macAddress == current.address }
+        ) {
+            released = ArrayList(released + current.address)
+            retained = current.address
+            tab = PilotTab.Home
+        }
         attempted = current?.address?.uppercase()
         root.stopDeviceService()
     }
@@ -436,6 +453,7 @@ internal fun PilotRoot(
                                     entry,
                                     carousel(address),
                                     live = address.uppercase() in reachable,
+                                    released = address in released,
                                     retry = saved?.let { { choose(it) } },
                                     opening = address == opening,
                                 ) {

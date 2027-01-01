@@ -687,7 +687,7 @@ internal fun Dashboard(
                                     "Exit demo",
                                 )
                             } else {
-                                tr("Steuerung trennen", "Disconnect controls")
+                                tr("Steuerung freigeben", "Release controls")
                             },
                         )
                     }
@@ -973,7 +973,7 @@ internal fun Dashboard(
                         release = null
                         disconnect(id, true)
                     }) {
-                        Text(tr("Steuerung trennen", "Disconnect controls"))
+                        Text(tr("Quelle trennen", "Disconnect source"))
                     }
                 }
             },

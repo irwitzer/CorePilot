@@ -259,6 +259,7 @@ internal fun LimitedControls(
     live: Boolean,
     retry: (() -> Unit)?,
     opening: Boolean = false,
+    released: Boolean = false,
     back: () -> Unit,
 ) {
     var details by remember { mutableStateOf(false) }
@@ -275,7 +276,9 @@ internal fun LimitedControls(
         title,
         status = when {
             opening -> tr("Steuerung wird verbunden …", "Connecting controls …")
+            isBoomTwo(entry.name) && live -> tr("Bluetooth verbunden", "Bluetooth connected")
             !live -> tr("Getrennt", "Disconnected")
+            released -> tr("Steuerung freigegeben", "Controls released")
             !hasMedia -> tr("Nur für Anrufe verbunden", "Connected for calls only")
             retry != null -> tr("Audio verbunden · Steuerung nicht verfügbar", "Audio connected · Controls unavailable")
             else -> tr("Audio verbunden · Basismodus", "Audio connected · Basic mode")
@@ -289,12 +292,16 @@ internal fun LimitedControls(
         battery = {
             if (opening) {
                 ChargeBadges(LocalPreview.current.readings[address].orEmpty())
-            } else if (live) {
+            } else if (live && !isBoomTwo(entry.name)) {
                 systemBattery(address)?.let { Text("$it %", fontSize = 12.sp) }
             }
         },
     ) {
-        if (live && !opening && retry != null) {
+        if (live && released && retry != null) {
+            Block(Modifier.padding(horizontal = 15.dp)) {
+                Button(onClick = retry) { Text(tr("Steuerung übernehmen", "Take control")) }
+            }
+        } else if (live && !opening && retry != null) {
             Block(Modifier.padding(horizontal = 15.dp)) {
                 Text(
                     tr(
@@ -305,7 +312,9 @@ internal fun LimitedControls(
                 Button(onClick = retry) { Text(tr("Steuerung erneut versuchen", "Retry controls")) }
             }
         }
-        if (live && !opening && retry == null) {
+        if (isBoomTwo(entry.name)) {
+            BoomTwoPanel(address, live)
+        } else if (live && !opening && retry == null) {
             Block(Modifier.padding(horizontal = 15.dp)) {
                 ActionRow("info", tr("Geräteinfo", "Device info")) { details = true }
             }

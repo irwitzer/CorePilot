@@ -15,12 +15,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -122,7 +119,6 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
     var failure by remember { mutableStateOf<LinkRequest?>(null) }
     var returned by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
-    var offerSettings by remember { mutableStateOf(false) }
     var aclDown by remember { mutableStateOf(false) }
     fun finish(ok: Boolean) {
         val request = pending ?: return
@@ -158,44 +154,19 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
             )
             onDispose { context.unregisterReceiver(receiver) }
         }
-        LaunchedEffect(attempt) {
-            if (!requestDisconnect(context, attempt.address) && !disconnectViaHeadset(context, attempt.address)) {
-                // A headset can close the control socket before the media profile reports its loss.
-                delay(700)
-                if (pending === attempt) offerSettings = true
+        fun openBluetoothSettings() {
+            if (pending !== attempt || settings) return
+            settings = true
+            try {
+                picker.launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            } catch (_: RuntimeException) {
+                finish(false)
             }
         }
-        if (offerSettings) {
-            fun cancel() {
-                offerSettings = false
-                pending = null
+        LaunchedEffect(attempt) {
+            if (!requestDisconnect(context, attempt.address) && !disconnectViaHeadset(context, attempt.address)) {
+                openBluetoothSettings()
             }
-            AlertDialog(
-                onDismissRequest = ::cancel,
-                title = { Text(tr("Bluetooth trennen", "Disconnect Bluetooth")) },
-                text = {
-                    Text(
-                        tr(
-                            "Direktes Trennen ist hier nicht bestätigt. Du kannst das Gerät in Android trennen. Die Kopplung bleibt erhalten.",
-                            "Direct disconnection is unconfirmed. Disconnect in Android to keep the pairing.",
-                        ),
-                    )
-                },
-                dismissButton = { TextButton(onClick = ::cancel) { Text(tr("Abbrechen", "Cancel")) } },
-                confirmButton = {
-                    TextButton(onClick = {
-                        offerSettings = false
-                        settings = true
-                        try {
-                            picker.launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-                        } catch (
-                            _: RuntimeException,
-                        ) {
-                            finish(false)
-                        }
-                    }) { Text(tr("Einstellungen", "Settings")) }
-                },
-            )
         }
         val lost = profiles.lost(attempt.address, attempt.initial)
         val disconnected = lost || (aclDown && profiles.connected(attempt.address).isEmpty())
@@ -205,11 +176,11 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
                 if (pending === attempt) finish(true)
             }
         }
-        LaunchedEffect(attempt, settings, returned, offerSettings) {
-            if (offerSettings || (settings && !returned)) return@LaunchedEffect
-            delay(if (returned) 1600 else 10_000)
+        LaunchedEffect(attempt, settings, returned) {
+            if (settings && !returned) return@LaunchedEffect
+            delay(if (returned) 900 else 5_000)
             if (pending === attempt) {
-                if (returned) pending = null else offerSettings = true
+                if (returned) pending = null else openBluetoothSettings()
             }
         }
     }
@@ -230,7 +201,6 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
     }
     return BluetoothActions(pending, failure) { address, disconnect, openControls ->
         if (pending == null) {
-            offerSettings = false
             returned = false
             settings = false
             aclDown = false
