@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
@@ -39,8 +40,27 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.onEmpty
 import kotlinx.coroutines.isActive
 
+private fun CodecIssue.message() = when (this) {
+    CodecIssue.PROFILE -> tr("A2DP-Dienst nicht verfügbar", "A2DP service unavailable")
+
+    CodecIssue.UNLINKED -> tr("Keine A2DP-Verbindung", "No A2DP connection")
+
+    CodecIssue.LE -> tr("LE Audio · A2DP nicht aktiv", "LE Audio · A2DP inactive")
+
+    CodecIssue.PERMISSION -> tr("Berechtigung für Geräte in der Nähe fehlt", "Nearby devices permission required")
+
+    CodecIssue.DENIED -> tr(
+        "Zugriff verweigert. Android-Berechtigungen und Gerätezuordnung prüfen.",
+        "Access denied. Check Android permissions and device association.",
+    )
+
+    CodecIssue.BLOCKED -> tr("Codec-Status nicht zugänglich", "Codec status inaccessible")
+
+    CodecIssue.EMPTY -> tr("Android liefert keinen Codec-Status", "Android returned no codec status")
+}
+
 @Composable
-internal fun AudioCodec(address: String, compact: Boolean = false) {
+internal fun AudioCodec(address: String, compact: Boolean = false, model: String? = null) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val state by lifecycle.currentStateFlow.collectAsState()
@@ -66,13 +86,13 @@ internal fun AudioCodec(address: String, compact: Boolean = false) {
         onDispose { context.unregisterReceiver(receiver) }
     }
     key(address, generation) {
-        CodecPanel(context, address, compact)
+        CodecPanel(context, address, compact, model)
     }
 }
 
 @RequiresApi(33)
 @Composable
-private fun CodecPanel(context: Context, address: String, compact: Boolean) {
+private fun CodecPanel(context: Context, address: String, compact: Boolean, model: String?) {
     var access by remember { mutableStateOf<CodecAccess?>(null) }
     var reading by remember { mutableStateOf(CodecReading()) }
     var details by remember { mutableStateOf(false) }
@@ -81,15 +101,24 @@ private fun CodecPanel(context: Context, address: String, compact: Boolean) {
     var result by remember { mutableStateOf<CodecChange?>(null) }
     val lab = pilotPreferences().experiment(LAB_CODEC)
     LaunchedEffect(address) {
-        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return@LaunchedEffect
+        val permission = android.Manifest.permission.BLUETOOTH_CONNECT
+        if (ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
+            reading = CodecReading(issue = CodecIssue.PERMISSION)
+            return@LaunchedEffect
+        }
+        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+        if (adapter == null) {
+            reading = CodecReading(issue = CodecIssue.PROFILE)
+            return@LaunchedEffect
+        }
         adapter.a2dp(context).catch { emit(null) }.onEmpty { emit(null) }.collectLatest { proxy ->
             access = null
             request = null
             confirm = null
             result = null
-            reading = CodecReading()
+            reading = CodecReading(issue = CodecIssue.PROFILE.takeIf { proxy == null })
             if (proxy == null) return@collectLatest
-            val session = CodecAccess(proxy, address)
+            val session = CodecAccess(proxy, address, context)
             access = session
             while (isActive) {
                 val next = session.read()
@@ -98,6 +127,9 @@ private fun CodecPanel(context: Context, address: String, compact: Boolean) {
                     reading = next
                 }
                 if (next.active != confirm?.first || confirm?.second !in next.alternatives) confirm = null
+                if (next.issue == CodecIssue.BLOCKED || next.issue == CodecIssue.DENIED) {
+                    if (request == null) break
+                }
                 delay(if (details) 1100 else 3000)
             }
         }
@@ -119,7 +151,7 @@ private fun CodecPanel(context: Context, address: String, compact: Boolean) {
     if (compact) {
         if (active != null) TextButton(onClick = { details = true }) { Text(active) }
     } else {
-        ActionRow("music", "A2DP", active ?: reading.issue ?: tr("Unbekannt", "Unknown")) { details = true }
+        ActionRow("music", "A2DP", active ?: reading.issue?.message() ?: tr("Unbekannt", "Unknown")) { details = true }
     }
     if (!details) return
     val selected = confirm?.second
@@ -133,7 +165,7 @@ private fun CodecPanel(context: Context, address: String, compact: Boolean) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr("Aktiv: ", "Active: ") + (active ?: tr("Unbekannt", "Unknown")))
-                reading.issue?.let { Text(it) }
+                reading.issue?.let { Text(it.message()) }
                 Text(
                     tr("Aktuell wählbar: ", "Selectable now: ") +
                         (if (reading.selectable.size == 1) tr("nur ", "only ") else "") +
@@ -141,6 +173,12 @@ private fun CodecPanel(context: Context, address: String, compact: Boolean) {
                             tr("Auswahl nicht verfügbar", "List unavailable")
                         },
                 )
+                documentedCodecs(model)?.let {
+                    Text(tr("Herstellerangabe · ", "Manufacturer specification · ") + it)
+                }
+                if (lab && !reading.writable && reading.active != null && reading.selectable.size > 1) {
+                    Text(tr("Android stellt keinen Wechsel bereit.", "Switching unavailable on this connection."))
+                }
                 if (request != null) {
                     Text(tr("Wechsel wird geprüft …", "Checking new codec …"))
                 } else if (lab && selected != null && selected in reading.alternatives) {

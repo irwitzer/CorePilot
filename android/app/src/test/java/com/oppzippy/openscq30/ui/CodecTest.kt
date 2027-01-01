@@ -16,6 +16,20 @@ class CodecTest {
         assertEquals(setOf(0), CodecReading(1, setOf(0, 1, 1)).alternatives)
     }
 
+    @Test fun noWritesFromDeniedOrPartialStatusOrDocumentation() {
+        assertEquals(CodecIssue.DENIED, codecIssue(SecurityException()))
+        assertEquals(CodecIssue.DENIED, codecIssue(java.lang.reflect.InvocationTargetException(SecurityException())))
+        assertEquals(CodecIssue.BLOCKED, codecIssue(NoSuchMethodException()))
+        assertTrue(CodecReading(0, setOf(0, 1), writable = false).alternatives.isEmpty())
+        CodecIssue.entries.forEach { issue ->
+            assertTrue(CodecReading(0, setOf(0, 1), issue).alternatives.isEmpty())
+        }
+        assertEquals(null, documentedCodecs("SoundcoreA3118"))
+        assertEquals(null, documentedCodecs("Sport X20"))
+        assertEquals("SBC, AAC", documentedCodecs("SoundcoreA3968"))
+        assertEquals(1, CodecReading(1, emptySet()).active)
+    }
+
     private fun simulate(vararg readings: Int?, accept: Boolean = true, requests: Int = 1): CodecChange = runBlocking {
         var count = 0
         var position = 0

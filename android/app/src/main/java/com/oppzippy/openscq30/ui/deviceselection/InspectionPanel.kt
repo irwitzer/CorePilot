@@ -47,7 +47,14 @@ internal fun ConnectedInspection() {
     val live = address.uppercase() in audioLinks().orEmpty()
     key(current.sessionId) {
         Block {
-            if (live) AudioCodec(address)
+            if (live) {
+                AudioCodec(
+                    address,
+                    model = remember(current) {
+                        runCatching { current.device.model() }.getOrNull()
+                    },
+                )
+            }
             CapabilityPanel(address, live, label = androidName(address).orEmpty())
         }
     }

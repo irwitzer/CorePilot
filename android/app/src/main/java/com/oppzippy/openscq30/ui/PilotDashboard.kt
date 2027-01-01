@@ -472,7 +472,7 @@ internal fun Dashboard(
                             }
                         }
                     }
-                    if (!demo && audioLinked == true) AudioCodec(address, compact = true)
+                    if (!demo && audioLinked == true) AudioCodec(address, compact = true, model = model)
                     if (model.isPilotSpeaker()) {
                         androidx.compose.material3.IconButton(onClick = { onOpen("deviceInformation") }) {
                             Glyph("info")
