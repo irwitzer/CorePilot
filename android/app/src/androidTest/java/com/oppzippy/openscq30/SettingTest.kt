@@ -63,6 +63,33 @@ class SettingTest : OpenSCQ30RootTestBase() {
         ),
     )
 
+    @Test
+    fun volumeLimitingIsNotExposed() = verifyVolumeExclusion("SoundcoreA3035")
+
+    @Test
+    fun volumeBalanceIsNotExposed() = verifyVolumeExclusion("SoundcoreA3876")
+
+    private fun verifyVolumeExclusion(model: String) {
+        addAndConnectToDemoDevice(composeRule, translateDeviceModel(model), openCategories = false)
+        awaitText("Quick presets")
+        val device = requireNotNull(
+            com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService.current.value,
+        ).device
+        val excluded = setOf(
+            "volume",
+            "volumeBalance",
+            "limitHighVolume",
+            "limitHighVolumeDbLimit",
+            "limitHighVolumeRefreshRate",
+        )
+        check("limitHighVolume" !in device.categories())
+        val visible = device.categories().flatMap { device.settingsInCategory(it) }
+        check("volumeAdjustments" in visible)
+        check(visible.none { it in excluded })
+        check(device.readSettings(null).none { it.id in excluded })
+        check(excluded.all { device.setting(it) == null })
+    }
+
     private fun verifyPreset(model: String, values: Map<String, com.oppzippy.openscq30.lib.wrapper.Value>) {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel(model), openCategories = false)
         awaitText("Quick presets")

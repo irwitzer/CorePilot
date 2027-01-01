@@ -9,6 +9,23 @@
 - Im Android-17-Emulator mit 332 dp Breite die Multipoint-Zeilen, Profilbearbeitung und Mehr überprüfen. Auf dem Moto G Pro mit Android 12 die Demo nutzen. Die RemoteViews waren im eingeklappten und aufgeklappten Zustand bedienbar. Beim Wechsel zum mittleren Ziel behielten die anderen beiden Symbole ihre Plätze. Normal und ANC ließen sich gezielt wählen. Demo beenden und optionale Schalter zurückstellen.
 - Für reale Folgeprüfungen fehlen zwei oder drei gleichzeitig verbundene Audiogeräte mit vollständiger Quellensteuerung, ein reines LE-Audiogerät und ein passendes Fremdgerät mit bestätigten herstellerspezifischen Frames. Vor jeder Freigabe Firmware und Antwortformat abgleichen. Keine echten Kopplungen für Negativtests löschen.
 
+### Messung der lokalen Geräteansicht
+
+`InspectionTimingTest` startet in einem bereits laufenden Testprozess auf dem Galaxy Tab S6 Lite. In 30 Paaren öffnet der Test die reguläre Basisansicht für zwei abwechselnde Testeinträge, zunächst mit leerem, dann mit gefülltem Dienstspeicher. Die App startet dafür keine SDP- oder GATT-Abfragen. Das Fenster meldet den ersten an Android übergebenen Frame. Die zweite Zeit endet, sobald Compose zur Ruhe kommt. Die Berechnung verwendet den aufgerundeten Rang 29 von 30 für das 95. Perzentil. Der erste Aufruf ist enthalten.
+
+| Zustand | Erster Frame, Median | Erster Frame, P95 | Compose ruhig, P95 | Lokaler Abgleich nach simuliertem SDP, P95 |
+| --- | ---: | ---: | ---: | ---: |
+| Leer | 181 ms | 248 ms | 335 ms | 0,76 ms |
+| Gefüllt | 191 ms | 259,4 ms | 362 ms | 1,21 ms |
+
+Der erste Aufruf dauerte bis zum ersten Frame 969 ms. Der Abgleich prüfte alle 60 Zuordnungen anhand aufgezeichneter Dienstkombinationen. Die Werte erfassen weder die Dauer eines Prozessstarts noch die Wartezeit auf echte Bluetooth-Antworten. Die App bezieht den Verbindungsstatus der Basisansicht aus der aufrufenden Geräteliste. Sie öffnet beim Einblenden keine zusätzlichen Android-Profilverbindungen zur Beobachtung.
+
+Für die Verteilung mit installierter Debug- und zugehöriger Test-APK auf dem Testgerät ausführen. Die Zeilen `OwlTiming` enthalten Durchgang, gefüllten Speicher, Zeit bis zur Ruhe, Abgleich und ersten Frame in Mikrosekunden. Bei fehlender Frame-Rückmeldung bleibt das letzte Feld `null`.
+
+```sh
+adb shell am instrument -w -e class com.oppzippy.openscq30.InspectionTimingTest -e owlRounds 30 com.oppzippy.openscq30.debug.test/com.oppzippy.openscq30.HiltTestRunner
+```
+
 ## OwlSwitch 2.18.0
 
 Die Debug-Ereignisse `AUDIO_REQUEST`, `AUDIO_SETTINGS`, `AUDIO_READY` und `AUDIO_TIMEOUT` messen ab der manuellen Gerätewahl. Zeit in den Systemeinstellungen zählt mit. Der anschließende Steuerungsaufbau verwendet eine eigene Messung von `REQUEST` bis `CONNECTED`. Beide Messungen enthalten weder Gerätenamen noch Adressen.

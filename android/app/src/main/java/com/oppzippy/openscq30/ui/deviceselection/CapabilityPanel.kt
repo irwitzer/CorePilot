@@ -161,7 +161,7 @@ internal fun CapabilityPanel(
                     tr("Keine bekannten Dienste gemeldet", "No recognized services reported")
                 },
             )
-            report.readings.filterNot { it.field == AudioField.VOLUME }.forEach {
+            report.readings.forEach {
                 Text(tr(it.field.de, it.field.en) + " · " + it.value)
             }
             if (report.unread > 0) Text(tr("Nicht lesbare Werte", "Unreadable values") + " · " + report.unread)

@@ -485,6 +485,13 @@ internal fun Dashboard(
             }
             val multipointCard: @Composable () -> Unit = {
                 Block(Modifier.padding(horizontal = 15.dp)) {
+                    // Categories arrive before their settings. An empty first emission
+                    // must not offer to enable a feature that may already be active.
+                    if (multi["dualConnections"] !is Setting.ToggleSetting) {
+                        Text("Multipoint", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(tr("Status wird gelesen …", "Reading status …"), color = dim)
+                        return@Block
+                    }
                     val status = when {
                         !enabled -> tr("Aus", "Off")
                         ids.isEmpty() -> tr("Liste unvollständig", "Incomplete list")

@@ -52,7 +52,6 @@ internal enum class AudioField(service: Int, id: Int, val de: String, val en: St
     SOFTWARE(0x180a, 0x2a28, "Software", "Software"),
     PRODUCT(0x180a, 0x2a50, "Produktkennung", "Product ID"),
     BATTERY(0x180f, 0x2a19, "Akku", "Battery"),
-    VOLUME(0x1844, 0x2b7d, "LE-Lautstärke", "LE volume"),
     ;
 
     val serviceId = sig(service)
@@ -63,12 +62,6 @@ internal enum class AudioField(service: Int, id: Int, val de: String, val en: St
         fun word(i: Int) = byte(i) or (byte(i + 1) shl 8)
         return when (this) {
             BATTERY -> if (bytes.size == 1 && byte(0) <= 100) "${byte(0)} %" else null
-
-            VOLUME -> if (bytes.size == 3 && byte(1) <= 1) {
-                "${byte(0)} / 255" + if (byte(1) == 1) " · Mute" else ""
-            } else {
-                null
-            }
 
             PRODUCT -> if (bytes.size == 7 && byte(0) in 1..2) {
                 val source = if (byte(0) == 1) "SIG" else "USB"

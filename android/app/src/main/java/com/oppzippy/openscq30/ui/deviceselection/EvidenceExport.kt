@@ -1,5 +1,7 @@
 package com.oppzippy.openscq30.ui.deviceselection
 
+import android.content.ContentResolver
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -42,10 +44,23 @@ internal fun exportEvidence(
     if (services) appendLine(report.known.values.joinToString(", "))
     if (fields) {
         appendLine(
-            report.readings.map { it.field }.filterNot { it == AudioField.VOLUME }.distinct()
+            report.readings.map { it.field }.distinct()
                 .joinToString(", ") { it.name },
         )
     }
+}
+
+// Write exactly the approved preview, including its trailing newline. Truncate an
+// existing document so a shorter report cannot leave private old content behind.
+internal fun saveEvidence(resolver: ContentResolver, uri: Uri, preview: String): Boolean = try {
+    resolver.openOutputStream(uri, "wt")?.use { it.write(preview.toByteArray(Charsets.UTF_8)) } != null
+} catch (_: java.io.IOException) {
+    false
+} catch (cancelled: kotlinx.coroutines.CancellationException) {
+    throw cancelled
+} catch (_: RuntimeException) {
+    // Providers may deny the URI or reject truncating writes.
+    false
 }
 
 @Composable
@@ -64,8 +79,7 @@ internal fun EvidenceExport(report: CapabilityReport, plan: InspectionPlan) {
         if (uri != null && text != null) {
             scope.launch {
                 val success = withContext(Dispatchers.IO) {
-                    runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } }
-                        .getOrNull() != null
+                    saveEvidence(context.contentResolver, uri, text)
                 }
                 message = if (success) tr("Gespeichert", "Saved") else tr("Export fehlgeschlagen", "Export failed")
             }

@@ -14,6 +14,8 @@ import com.oppzippy.openscq30.ui.deviceselection.CapabilityPanel
 import com.oppzippy.openscq30.ui.deviceselection.CapabilityReport
 import com.oppzippy.openscq30.ui.deviceselection.Reading
 import com.oppzippy.openscq30.ui.deviceselection.ScanPhase
+import com.oppzippy.openscq30.ui.deviceselection.exportEvidence
+import com.oppzippy.openscq30.ui.deviceselection.saveEvidence
 import com.oppzippy.openscq30.ui.deviceselection.sig
 import com.oppzippy.openscq30.ui.tr
 import java.util.concurrent.atomic.AtomicInteger
@@ -33,6 +35,24 @@ class CapabilityPanelTest {
     private val cache get() = AudioCache(context, address)
 
     @After fun cleanup() = cache.clear()
+
+    @Test fun t27_savedDocumentEqualsPreviewAndTruncatesOldContents() {
+        val file = java.io.File.createTempFile("report", ".txt", context.cacheDir)
+        try {
+            file.writeText("old sensitive record".repeat(12))
+            val report = CapabilityReport(
+                services = setOf(sig(0x110b), java.util.UUID.randomUUID()),
+                readings = listOf(Reading(AudioField.MAKER, "private")),
+            )
+            val preview = exportEvidence(report, 1u, services = true, fields = true, outcome = "Basic")
+            check("private" !in preview && "MAKER" in preview)
+            assertTrue(saveEvidence(context.contentResolver, android.net.Uri.fromFile(file), preview))
+            assertEquals(preview, file.readText())
+            assertFalse(saveEvidence(context.contentResolver, android.net.Uri.fromFile(context.cacheDir), preview))
+        } finally {
+            file.delete()
+        }
+    }
 
     @Test fun t28_onlyRealReconnectionAndMatchingRevisionCanConfirmObservations() {
         cache.clear()

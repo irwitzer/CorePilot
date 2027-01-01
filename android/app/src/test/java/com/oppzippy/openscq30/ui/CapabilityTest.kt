@@ -22,7 +22,7 @@ class CapabilityTest {
         val privateId = UUID.randomUUID()
         val report = CapabilityReport(
             services = setOf(privateId),
-            readings = listOf(Reading(AudioField.MODEL, "Sensitive"), Reading(AudioField.VOLUME, "Private")),
+            readings = listOf(Reading(AudioField.MODEL, "Sensitive"), Reading(AudioField.FIRMWARE, "Private")),
         )
         val preview = exportEvidence(report, 1u, services = true, fields = true)
         assertTrue("MODEL" in preview)
@@ -62,14 +62,14 @@ class CapabilityTest {
         val privateId = UUID.fromString("abcd110b-0000-1000-8000-00805f9b34fb")
         val sink = UUID.fromString("0000110b-0000-1000-8000-00805f9b34fb")
         assertEquals(32, audioServices.size)
-        assertEquals(8, AudioField.entries.size)
+        assertEquals(7, AudioField.entries.size)
         val report = CapabilityReport(services = setOf(sink, privateId), gatt = setOf(sink))
         assertEquals(setOf(sink), report.known.keys)
         assertEquals(setOf(privateId), report.other)
         assertTrue(report.readings.isEmpty())
     }
 
-    @Test fun rejectsBadBatteryAndVolume() {
+    @Test fun rejectsBadBatteryAndNeverRequestsVolume() {
         with(AudioField.BATTERY) {
             assertEquals("0 %", decode(byteArrayOf(0)))
             assertEquals("100 %", decode(byteArrayOf(100)))
@@ -82,11 +82,7 @@ class CapabilityTest {
                 assertNull(decode(bad))
             }
         }
-        with(AudioField.VOLUME) {
-            assertEquals("255 / 255 · Mute", decode(byteArrayOf(-1, 1, 17)))
-            assertNull(decode(byteArrayOf(42, 2, 0)))
-            assertNull(decode(byteArrayOf(42)))
-        }
+        assertTrue(AudioField.entries.none { it.characteristicId.toString().startsWith("00002b7d-") })
     }
 
     @Test fun validatesPnpAndText() {

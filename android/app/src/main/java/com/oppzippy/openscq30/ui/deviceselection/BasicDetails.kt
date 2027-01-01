@@ -39,7 +39,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.oppzippy.openscq30.ui.audioLinks
 import com.oppzippy.openscq30.ui.pilotPreferences
 import com.oppzippy.openscq30.ui.rememberAudioConnect
 import com.oppzippy.openscq30.ui.tr
@@ -63,7 +62,9 @@ internal fun BasicDetails(
     val prefs = pilotPreferences()
     val audio = remember { context.getSystemService(AudioManager::class.java)!! }
     val address = entry.address
-    val connect = rememberAudioConnect(audioLinks()) { }
+    // Every entry point already observes this device. A second set of Bluetooth
+    // profile proxies here costs a bind on every open and may briefly disagree.
+    val connect = rememberAudioConnect(if (live) setOf(address.uppercase()) else emptySet()) { }
     var name by remember { mutableStateOf(prefs.getString("name-$address", null)) }
     var editing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }

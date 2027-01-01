@@ -73,7 +73,7 @@ internal fun BoomControls(manager: DeviceSettingsManager, categories: List<Strin
     val owner = LocalLifecycleOwner.current
     val audio = remember { context.getSystemService(AudioManager::class.java)!! }
     val misc = manager.group("miscellaneous", categories)
-    val playing = (misc["boomPlayback"] as? Setting.ToggleSetting)?.value == true
+    val playing = (misc["boomPlayback"] as? Setting.ToggleSetting)?.value ?: return
     val scope = rememberCoroutineScope()
     var taking by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }

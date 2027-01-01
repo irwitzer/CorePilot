@@ -11,7 +11,16 @@ pub(crate) fn app_setting(id: &openscq30_lib::settings::SettingId) -> bool {
     use openscq30_lib::settings::SettingId::*;
     !matches!(
         id,
-        Volume | Alarm1Volume | Alarm2Volume | Alarm3Volume | Alarm4Volume | Alarm5Volume
+        Volume
+            | VolumeBalance
+            | LimitHighVolume
+            | LimitHighVolumeDbLimit
+            | LimitHighVolumeRefreshRate
+            | Alarm1Volume
+            | Alarm2Volume
+            | Alarm3Volume
+            | Alarm4Volume
+            | Alarm5Volume
     )
 }
 
@@ -102,6 +111,7 @@ impl OpenSCQ30Device {
         self.inner
             .categories()
             .into_iter()
+            .filter(|id| *id != openscq30_lib::settings::CategoryId::LimitHighVolume)
             .map(serializable::CategoryId)
             .collect()
     }
