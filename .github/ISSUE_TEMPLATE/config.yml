@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Soundcore device support and protocol findings
+    url: https://github.com/Oppzippy/OpenSCQ30/issues
+    about: Search OpenSCQ30 for your model before opening a new issue there.

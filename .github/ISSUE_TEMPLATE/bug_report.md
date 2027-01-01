@@ -1,32 +1,21 @@
 ---
-name: Bug report
-about: Create a report to help us improve
-title: ""
+name: OwlSwitch bug
+about: Report a problem with the Android app
 labels: bug
-assignees: ""
 ---
 
-<!-- Feel free to remove any irrelevant sections -->
+**What happened and what did you expect?**
 
-**Operating System**
-Windows/Linux/Android
+**Steps to reproduce**
 
-**Version**
-Version and installation method, for example: vX.X.X from flathub
+1.
+2.
 
-**Soundcore Device**
-Device model name if the bug relates to a specific device
+**Setup**
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+- OwlSwitch version (More)
+- Phone or tablet model and Android version
+- Audio device model and firmware, if relevant
+- Does this affect media playback, calls, device controls or more than one of these?
 
-**To Reproduce**
-Steps to reproduce the behavior:
-
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
-
-**Additional context**
-Add any other context about the problem here.
+Please remove personal names, device addresses and serial numbers from screenshots. Keep backups, raw Bluetooth captures and Android bug reports private.
