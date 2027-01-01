@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Android
+### OwlSwitch 3.4
 
 - Move the device indicator beside the Controls title and compact the device cards. Tap the checked speaker to select an output or the chain to manage Bluetooth.
 - Use the page background behind titles and put the Bluetooth codec value on its own line.
