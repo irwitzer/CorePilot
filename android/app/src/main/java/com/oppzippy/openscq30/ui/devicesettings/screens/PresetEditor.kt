@@ -143,19 +143,29 @@ fun EditQuickPresetPage(
     if (settings.isEmpty()) return
     val available = settings.editablePresets()
     val original = quickPreset.selection()
-    var draft by rememberSaveable(quickPreset.name, stateSaver = draftSaver) {
+    var draft by rememberSaveable(quickPreset.name, original, stateSaver = draftSaver) {
         mutableStateOf(available.presetValues(original))
     }
-    var undo by remember { mutableStateOf<Map<String, Value>?>(null) }
-    var feedback by remember { mutableStateOf<String?>(null) }
+    var undo by remember(quickPreset.name, original) { mutableStateOf<Map<String, Value>?>(null) }
+    var saveFailed by remember(quickPreset.name) { mutableStateOf(false) }
+    var feedback by remember(quickPreset.name) { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val valid = available.presetValues(draft)
 
     fun replace(next: Map<String, Value>, message: String?) {
         undo = draft
+        saveFailed = false
         draft = next
         feedback = message
+    }
+
+    fun edit(next: Map<String, Value>) {
+        // Undo is for the preceding bulk replacement only. Do not lose later manual edits.
+        undo = null
+        feedback = null
+        saveFailed = false
+        draft = next
     }
 
     Column(
@@ -186,9 +196,7 @@ fun EditQuickPresetPage(
         feedback?.let { Text(it) }
         undo?.let { previous ->
             TextButton(onClick = {
-                draft = previous
-                undo = null
-                feedback = null
+                edit(previous)
             }) { Text(tr("Rückgängig", "Undo")) }
         }
         val sound = available.keys.filter { it in soundFields }
@@ -216,14 +224,13 @@ fun EditQuickPresetPage(
                             selection.value
                         }
                     }
-                    draft = available.presetValues(next)
-                    feedback = null
+                    edit(available.presetValues(next))
                 }
                 val curve = valid["volumeAdjustments"] as? Value.I16VecValue
                 val eq = available["volumeAdjustments"] as? Setting.EqualizerSetting
                 if (id in sound && curve != null && eq != null) {
                     Bands(eq.copy(value = curve.value)) { gains ->
-                        draft = valid + ("volumeAdjustments" to Value.I16VecValue(gains))
+                        edit(valid + ("volumeAdjustments" to Value.I16VecValue(gains)))
                     }
                 }
             }
@@ -244,16 +251,17 @@ fun EditQuickPresetPage(
             }
             Button(enabled = valid.isNotEmpty() && valid == draft && !saving, onClick = {
                 saving = true
+                saveFailed = false
                 val preset = valid.asPreset(quickPreset.name)
                 scope.launch {
-                    if (onSave(preset)) {
-                        close()
-                    } else {
-                        feedback = tr("Speichern fehlgeschlagen", "Could not save")
+                    try {
+                        if (onSave(preset)) close() else saveFailed = true
+                    } finally {
+                        saving = false
                     }
-                    saving = false
                 }
             }) { Text(tr("Profil speichern", "Save preset")) }
+            if (saveFailed) Text(tr("Speichern fehlgeschlagen", "Could not save"))
             Text(tr("Speichern ändert das Gerät nicht.", "Saving leaves the device unchanged."), color = dim)
         }
     }

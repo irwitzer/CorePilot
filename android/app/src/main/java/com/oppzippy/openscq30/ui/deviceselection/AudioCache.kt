@@ -51,9 +51,10 @@ internal class AudioCache(context: Context, private val address: String) {
             }
         }.orEmpty()
         if (old == signature) return false
+        val invalidated = observed() || playback() != null || secondSource() > 0
         prefs.edit().putString("$address-profile", code).putString(key, signature)
             .remove("$address-playback").remove("$address-observed").remove("$address-second").apply()
-        return old != null
+        return old != null && invalidated
     }
 
     fun observed() = prefs.getBoolean("$address-observed", false)

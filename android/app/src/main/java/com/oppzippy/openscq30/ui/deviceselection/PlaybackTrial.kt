@@ -1,11 +1,12 @@
 package com.oppzippy.openscq30.ui.deviceselection
 
-import android.media.AudioManager
+import android.bluetooth.BluetoothManager
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -15,8 +16,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.oppzippy.openscq30.lib.bindings.comparePlayback
+import com.oppzippy.openscq30.ui.a2dp
 import com.oppzippy.openscq30.ui.tr
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 
 /** The user changes playback. We only observe Android, which cannot establish device-side control.
  * Leaving the screen or changing route invalidates the run. Only the local outcome is stored.
@@ -25,7 +28,9 @@ import kotlinx.coroutines.delay
 internal fun PlaybackTrial(address: String, cache: AudioCache) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    val audio = remember { context.getSystemService(AudioManager::class.java) }
+    val adapter = remember(context) { context.getSystemService(BluetoothManager::class.java)?.adapter } ?: return
+    val profile by remember(adapter) { adapter.a2dp(context).catch { emit(null) } }.collectAsState(null)
+    val noRoute = tr("Ausgabe gewechselt oder unklar", "Output changed or ambiguous")
     var running by remember(address) { mutableStateOf(false) }
     var samples by remember(address) { mutableStateOf(emptyList<Boolean>()) }
     var note by remember(address) { mutableStateOf<String?>(null) }
@@ -37,14 +42,16 @@ internal fun PlaybackTrial(address: String, cache: AudioCache) {
         samples = emptyList()
         note = text
     }
-    fun valid() = audio.isOutput(address, context)
     if (running) {
-        LaunchedEffect(address, owner) {
+        val evidence = remember(address) { PlaybackEvidence(address.uppercase()) }
+        var state by remember { mutableStateOf(PlaybackSample.SETTLING) }
+        LaunchedEffect(address, owner, profile) {
             owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 try {
                     repeat(140) {
-                        if (!valid()) {
-                            stop(tr("Ausgabe gewechselt oder unklar", "Output changed or ambiguous"))
+                        state = evidence.read(context, profile)
+                        if (state == PlaybackSample.INVALID) {
+                            stop(noRoute)
                             return@repeatOnLifecycle
                         }
                         delay(500)
@@ -64,13 +71,16 @@ internal fun PlaybackTrial(address: String, cache: AudioCache) {
                 else -> tr("Extern pausieren.", "Pause externally.")
             },
         )
-        OutlinedButton(onClick = {
-            if (!valid()) {
-                stop(tr("Ausgabe nicht eindeutig", "Output ambiguous"))
+        val stable = state == PlaybackSample.PLAYING || state == PlaybackSample.PAUSED
+        OutlinedButton(enabled = stable, onClick = {
+            val current = evidence.read(context, profile)
+            if (current == PlaybackSample.INVALID) {
+                stop(noRoute)
+            } else if (current != state || !stable) {
+                note = tr("Status ändert sich, bitte kurz warten.", "Status changing, please wait.")
             } else {
-                // Capture measured values including mismatches. Rejecting contrary samples up front
-                // would make even an unstable route appear to pass the control measurements.
-                val observed = audio.isMusicActive
+                // Capture measured values including mismatches. Quiet samples must also be able to fail.
+                val observed = current == PlaybackSample.PLAYING
                 note =
                     if (observed) {
                         tr(
@@ -98,7 +108,15 @@ internal fun PlaybackTrial(address: String, cache: AudioCache) {
                     }
                 }
             }
-        }) { Text(tr("Zustand erfassen", "Record state")) }
+        }) {
+            Text(
+                when (state) {
+                    PlaybackSample.PLAYING -> tr("Wiedergabe erfassen", "Record playing")
+                    PlaybackSample.PAUSED -> tr("Pause erfassen", "Record paused")
+                    else -> tr("Status wird geprüft …", "Checking state …")
+                },
+            )
+        }
         TextButton(onClick = { stop(null) }) { Text(tr("Abbrechen", "Cancel")) }
     } else {
         Text(
@@ -123,11 +141,12 @@ internal fun PlaybackTrial(address: String, cache: AudioCache) {
                 ),
             )
         }
-        OutlinedButton(enabled = !confirmed && (!pending || cache.playback() == "reconnected"), onClick = {
+        val ready = profile != null && !confirmed && (!pending || cache.playback() == "reconnected")
+        OutlinedButton(enabled = ready, onClick = {
             samples = emptyList()
             note = null
             running = true
-        }) { Text(tr("Wiedergabe untersuchen", "Test playback")) }
+        }) { Text(tr("Messung starten", "Start measurement")) }
         if (confirmed || pending) {
             TextButton(onClick = {
                 cache.setPlayback(null)

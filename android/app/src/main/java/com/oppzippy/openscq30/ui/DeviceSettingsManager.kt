@@ -290,13 +290,19 @@ class DeviceSettingsManager(
 
     fun deleteQuickPreset(name: String) {
         coroutineScope.launch {
-            try {
-                quickPresetHandler.delete(device, name)
-            } catch (ex: OpenScq30Exception) {
-                Log.e(TAG, "error deleting quick preset", ex)
-                toastHandler.add(R.string.error_deleting_quick_preset, Toast.LENGTH_SHORT)
+            editLock.withLock {
+                try {
+                    quickPresetHandler.delete(device, name)
+                    refreshQuickPresets()
+                } catch (ex: OpenScq30Exception) {
+                    Log.e(TAG, "error deleting quick preset", ex)
+                    toastHandler.add(R.string.error_deleting_quick_preset, Toast.LENGTH_SHORT)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: IllegalStateException) {
+                    // This device session closed while waiting for an earlier edit.
+                }
             }
-            refreshQuickPresets()
         }
     }
 
