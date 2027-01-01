@@ -150,12 +150,12 @@ private fun CenteredScrollableBox(content: @Composable () -> Unit) {
 @Composable
 private fun DeviceList(
     devices: List<PairedDevice>,
+    modifier: Modifier = Modifier,
     entries: List<AudioEntry> = emptyList(),
     basics: List<AudioEntry> = emptyList(),
     live: Set<String> = emptySet(),
     upgradeBasic: ((AudioEntry) -> Unit)? = null,
     removeBasic: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
     onDeviceClick: (device: PairedDevice) -> Unit = {},
     onUnpair: (device: PairedDevice) -> Unit = {},
 ) {

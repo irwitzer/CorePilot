@@ -79,7 +79,13 @@ internal fun rememberAudioConnect(
     val onReady by rememberUpdatedState(ready)
     var pending by remember { mutableStateOf<Attempt?>(null) }
     SideEffect { busy(pending != null) }
-    val permission = Manifest.permission.BLUETOOTH_CONNECT
+    val permission = if (Build.VERSION.SDK_INT >=
+        31
+    ) {
+        Manifest.permission.BLUETOOTH_CONNECT
+    } else {
+        Manifest.permission.BLUETOOTH
+    }
     val permissionPrompt = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         pending = pending?.copy(
             stage = when {

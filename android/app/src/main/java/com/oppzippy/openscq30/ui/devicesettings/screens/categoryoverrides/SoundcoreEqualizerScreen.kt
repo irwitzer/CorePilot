@@ -289,7 +289,7 @@ private fun PresetCard(
                     Icon(
                         tint = Color.White,
                         painter = painterResource(R.drawable.check_circle_24px),
-                        contentDescription = stringResource(R.string.selected),
+                        contentDescription = stringResource(R.string.eq_selected),
                     )
                 }
             }

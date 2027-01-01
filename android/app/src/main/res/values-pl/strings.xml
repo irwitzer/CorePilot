@@ -35,4 +35,76 @@
     <string name="migrate_legacy_equalizer_profiles">Migruj przestarzałe profile equalizera</string>
     <string name="migrate">Migruj</string>
     <string name="error_pairing">Błąd parowania</string>
+    <string name="pilot_copied">Skopiowano dziennik</string>
+    <string name="pilot_copy_failed">Nie udało się skopiować</string>
+    <string name="equalizer">Korektor</string>
+    <string name="hz">%1$d Hz</string>
+    <string name="request_permission">Poproś o uprawnienia</string>
+    <string name="location_permission_is_required">W tej wersji Androida Bluetooth wymaga uprawnienia do lokalizacji</string>
+    <string name="none">Brak</string>
+    <string name="add">Dodaj</string>
+    <string name="create">Utwórz</string>
+    <string name="cancel">Anuluj</string>
+    <string name="name">Nazwa</string>
+    <string name="info">Informacje</string>
+    <string name="source_code">&lt;p&gt;Kod źródłowy i zgłoszenia błędów · &lt;a href="https://github.com/Oppzippy/OpenSCQ30"&gt;https://github.com/Oppzippy/OpenSCQ30&lt;/a&gt;.&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;Copyright (C) Kyle Scheuing&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;This program is free software: you can redistribute it and/or modify
+        it under the terms of the GNU General Public License as published by
+        the Free Software Foundation, either version 3 of the License, or
+        (at your option) any later version.&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;This program is distributed in the hope that it will be useful,
+        but WITHOUT ANY WARRANTY; without even the implied warranty of
+        MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+        GNU General Public License for more details.&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;You should have received a copy of the GNU General Public License
+        along with this program.  If not, see &amp;lt;&lt;a href="https://www.gnu.org/licenses/"&gt;https://www.gnu.org/licenses/&lt;/a&gt;&gt;.&lt;/p&gt;</string>
+    <string name="khz">%s kHz</string>
+    <string name="auto_connect">Łącz automatycznie</string>
+    <string name="featured_setting_x">Wyróżnione ustawienie %d</string>
+    <string name="setting_id_with_value">%1$s: %2$s</string>
+    <string name="load_current_settings">Wczytaj bieżące ustawienia</string>
+    <string name="load_current_settings_help">Bieżące wartości zostaną wczytane do wersji roboczej.</string>
+    <string name="error_migrating_legacy_profile">Nie udało się przenieść starego profilu</string>
+    <string name="error_saving_quick_preset">Nie udało się zapisać szybkiego profilu</string>
+    <string name="error_activating_quick_preset">Nie udało się zastosować szybkiego profilu</string>
+    <string name="error_changing_settings">Nie udało się zmienić ustawień</string>
+    <string name="error_connecting">Błąd połączenia</string>
+    <string name="copy_x_to_clipboard">Kopiuj %s do schowka</string>
+    <string name="confirm">Potwierdź</string>
+    <string name="import_">Importuj</string>
+    <string name="search">Szukaj</string>
+    <string name="no_items_found">Brak wyników</string>
+    <string name="version_2_breaking_changes">Od wersji OpenSCQ30 v2 własne profile korektora są przypisane do urządzenia. Po połączeniu przenieś starsze profile na ekranie migracji. Utwórz szybkie profile ponownie i w razie potrzeby wybierz model ręcznie.</string>
+    <string name="delete_quick_preset">Usuń szybki profil</string>
+    <string name="error_deleting_quick_preset">Nie udało się usunąć szybkiego profilu</string>
+    <string name="connected">Połączono</string>
+    <string name="connecting">Łączenie</string>
+    <string name="configure_widget">Skonfiguruj widżet</string>
+    <string name="connect_to_a_device_to_configure_the_widget">Połącz się z urządzeniem, aby skonfigurować widżet</string>
+    <string name="configure_later">Skonfiguruj później</string>
+    <string name="headphones">Słuchawki nauszne</string>
+    <string name="earbuds">Słuchawki douszne</string>
+    <string name="audio_speaker">Głośnik</string>
+    <string name="preset">Ustawienie wstępne</string>
+    <string name="custom">Własne</string>
+    <string name="eq_selected">Wybrano</string>
+    <string name="theme">Motyw</string>
+    <string name="system_theme">Motyw systemowy</string>
+    <string name="light">Jasny</string>
+    <string name="dark">Ciemny</string>
+    <string name="dynamic_color">Kolory dynamiczne</string>
+    <string name="in_effect">W użyciu</string>
+    <string name="copy_logs_to_clipboard_unfiltered">Kopiuj dzienniki do schowka (bez filtrowania)</string>
+    <string name="visible_settings">Widoczne ustawienia</string>
+    <string name="appearance">Wygląd</string>
+    <string name="compact_layout">Układ kompaktowy</string>
 </resources>

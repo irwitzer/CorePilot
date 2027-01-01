@@ -49,4 +49,62 @@
     <string name="error_pairing">ペアリングエラー</string>
     <string name="delete_quick_preset">設定プリセットを削除</string>
     <string name="error_connecting">接続エラー</string>
+    <string name="pilot_copied">ログをコピーしました</string>
+    <string name="pilot_copy_failed">コピーできませんでした</string>
+    <string name="location_permission_is_required">このバージョンの Android で Bluetooth を使うには位置情報の権限が必要です</string>
+    <string name="source_code">&lt;p&gt;ソースコードとバグ報告 · &lt;a href="https://github.com/Oppzippy/OpenSCQ30"&gt;https://github.com/Oppzippy/OpenSCQ30&lt;/a&gt;.&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;Copyright (C) Kyle Scheuing&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;This program is free software: you can redistribute it and/or modify
+        it under the terms of the GNU General Public License as published by
+        the Free Software Foundation, either version 3 of the License, or
+        (at your option) any later version.&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;This program is distributed in the hope that it will be useful,
+        but WITHOUT ANY WARRANTY; without even the implied warranty of
+        MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+        GNU General Public License for more details.&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;You should have received a copy of the GNU General Public License
+        along with this program.  If not, see &amp;lt;&lt;a href="https://www.gnu.org/licenses/"&gt;https://www.gnu.org/licenses/&lt;/a&gt;&gt;.&lt;/p&gt;</string>
+    <string name="unpair_device">デバイスのペア設定を解除</string>
+    <string name="unpairing_from_device_name">%s とのペア設定を解除しています</string>
+    <string name="unpair">ペア設定を解除</string>
+    <string name="quick_preset_slot_x">クイックプリセットのスロット %d</string>
+    <string name="featured_setting_x">お気に入りの設定 %d</string>
+    <string name="load_current_settings">現在の設定を読み込む</string>
+    <string name="load_current_settings_help">現在の値を下書きに取り込みます。</string>
+    <string name="migrate_legacy_equalizer_profiles">以前のイコライザープロファイルを移行</string>
+    <string name="error_migrating_legacy_profile">以前のプロファイルを移行できませんでした</string>
+    <string name="error_saving_quick_preset">クイックプリセットを保存できませんでした</string>
+    <string name="error_activating_quick_preset">クイックプリセットを適用できませんでした</string>
+    <string name="error_changing_settings">設定を変更できませんでした</string>
+    <string name="version_2_breaking_changes">OpenSCQ30 v2 からカスタムイコライザーの設定はデバイスごとに保存されます。接続後に移行画面で以前のプロファイルを移行し、クイックプリセットを作り直してください。必要に応じてモデルを手動で選択してください。</string>
+    <string name="error_deleting_quick_preset">クイックプリセットを削除できませんでした</string>
+    <string name="connected">接続済み</string>
+    <string name="connecting">接続中</string>
+    <string name="configure_widget">ウィジェットを設定</string>
+    <string name="connect_to_a_device_to_configure_the_widget">ウィジェットを設定するにはデバイスに接続してください</string>
+    <string name="configure_later">後で設定</string>
+    <string name="headphones">ヘッドホン</string>
+    <string name="earbuds">イヤホン</string>
+    <string name="audio_speaker">スピーカー</string>
+    <string name="preset">プリセット</string>
+    <string name="custom">カスタム</string>
+    <string name="eq_selected">選択中</string>
+    <string name="theme">テーマ</string>
+    <string name="system_theme">システムのテーマ</string>
+    <string name="light">ライト</string>
+    <string name="dark">ダーク</string>
+    <string name="dynamic_color">ダイナミックカラー</string>
+    <string name="in_effect">適用中</string>
+    <string name="copy_logs_to_clipboard_unfiltered">すべてのログをクリップボードにコピー（フィルターなし）</string>
+    <string name="visible_settings">表示する設定</string>
+    <string name="appearance">外観</string>
+    <string name="compact_layout">コンパクトなレイアウト</string>
 </resources>

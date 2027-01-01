@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">OwlSwitch</string>
     <string name="equalizer">Еквалайзер</string>
     <string name="hz">%1$d Гц</string>
     <string name="loading">Завантаження</string>
@@ -104,11 +103,13 @@
     <string name="copy_logs_to_clipboard_unfiltered">Копіювати записи до буфера обміну (без фільтрації)</string>
     <string name="audio_speaker">Гучномовець</string>
     <string name="custom">Власні</string>
-    <string name="selected">Вибрано</string>
+    <string name="eq_selected">Вибрано</string>
     <string name="preset">Задані</string>
     <string name="appearance">Вигляд</string>
     <string name="compact_layout">Компактний вигляд</string>
     <string name="location_permission_is_required">Потрібен доступ до геоданих для Bluetooth у цій версії Android</string>
     <string name="in_effect">Діє</string>
     <string name="visible_settings">Видимі налаштування</string>
+    <string name="pilot_copied">Журнал скопійовано</string>
+    <string name="pilot_copy_failed">Не вдалося скопіювати</string>
 </resources>

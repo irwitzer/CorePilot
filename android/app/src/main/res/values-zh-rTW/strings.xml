@@ -75,7 +75,7 @@
     <string name="audio_speaker">喇叭</string>
     <string name="preset">預設</string>
     <string name="custom">自訂</string>
-    <string name="selected">已選取</string>
+    <string name="eq_selected">已選取</string>
     <string name="theme">主題</string>
     <string name="system_theme">跟隨系統</string>
     <string name="light">淺色</string>
@@ -86,4 +86,6 @@
     <string name="visible_settings">顯示的設定</string>
     <string name="appearance">外觀</string>
     <string name="compact_layout">精簡版面</string>
+    <string name="pilot_copied">已複製記錄</string>
+    <string name="pilot_copy_failed">複製失敗</string>
 </resources>

@@ -74,7 +74,7 @@
     <string name="audio_speaker">Enceinte</string>
     <string name="preset">Préréglage</string>
     <string name="custom">Personnalisé</string>
-    <string name="selected">Sélectionné</string>
+    <string name="eq_selected">Sélectionné</string>
     <string name="theme">Thème</string>
     <string name="system_theme">Thème du système</string>
     <string name="light">Clair</string>
@@ -85,4 +85,26 @@
     <string name="visible_settings">Paramètres visibles</string>
     <string name="appearance">Apparence</string>
     <string name="compact_layout">Disposition compacte</string>
+    <string name="pilot_copied">Journal copié</string>
+    <string name="pilot_copy_failed">Échec de la copie</string>
+    <string name="source_code">&lt;p&gt;Code source et signalement des anomalies · &lt;a href="https://github.com/Oppzippy/OpenSCQ30"&gt;https://github.com/Oppzippy/OpenSCQ30&lt;/a&gt;.&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;Copyright (C) Kyle Scheuing&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;This program is free software: you can redistribute it and/or modify
+        it under the terms of the GNU General Public License as published by
+        the Free Software Foundation, either version 3 of the License, or
+        (at your option) any later version.&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;This program is distributed in the hope that it will be useful,
+        but WITHOUT ANY WARRANTY; without even the implied warranty of
+        MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+        GNU General Public License for more details.&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;You should have received a copy of the GNU General Public License
+        along with this program.  If not, see &amp;lt;&lt;a href="https://www.gnu.org/licenses/"&gt;https://www.gnu.org/licenses/&lt;/a&gt;&gt;.&lt;/p&gt;</string>
 </resources>

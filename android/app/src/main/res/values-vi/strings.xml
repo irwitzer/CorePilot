@@ -9,4 +9,102 @@
     <string name="none">Trống</string>
     <string name="confirm">Xác nhận</string>
     <string name="settings">Cài đặt</string>
+    <string name="pilot_copied">Đã sao chép nhật ký</string>
+    <string name="pilot_copy_failed">Không sao chép được</string>
+    <string name="equalizer">Bộ cân bằng</string>
+    <string name="hz">%1$d Hz</string>
+    <string name="loading">Đang tải</string>
+    <string name="request_permission">Yêu cầu quyền</string>
+    <string name="bluetooth_permission_is_required">Cần cấp quyền Bluetooth</string>
+    <string name="location_permission_is_required">Phiên bản Android này yêu cầu quyền truy cập vị trí để sử dụng Bluetooth</string>
+    <string name="add">Thêm</string>
+    <string name="cancel">Hủy</string>
+    <string name="delete_confirm">Bạn có chắc muốn xóa “%s” không?</string>
+    <string name="back">Quay lại</string>
+    <string name="info">Thông tin</string>
+    <string name="source_code">&lt;p&gt;Mã nguồn và báo lỗi · &lt;a href="https://github.com/Oppzippy/OpenSCQ30"&gt;https://github.com/Oppzippy/OpenSCQ30&lt;/a&gt;.&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;Copyright (C) Kyle Scheuing&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;This program is free software: you can redistribute it and/or modify
+        it under the terms of the GNU General Public License as published by
+        the Free Software Foundation, either version 3 of the License, or
+        (at your option) any later version.&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;This program is distributed in the hope that it will be useful,
+        but WITHOUT ANY WARRANTY; without even the implied warranty of
+        MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+        GNU General Public License for more details.&lt;/p&gt;
+        &lt;br&gt;
+
+        &lt;p&gt;You should have received a copy of the GNU General Public License
+        along with this program.  If not, see &amp;lt;&lt;a href="https://www.gnu.org/licenses/"&gt;https://www.gnu.org/licenses/&lt;/a&gt;&gt;.&lt;/p&gt;</string>
+    <string name="khz">%s kHz</string>
+    <string name="replace">Thay thế</string>
+    <string name="connected_to">Đã kết nối với %s</string>
+    <string name="connecting_to">Đang kết nối với %s</string>
+    <string name="disconnected">Đã ngắt kết nối</string>
+    <string name="disconnect">Ngắt kết nối</string>
+    <string name="awaiting_connection">Đang chờ kết nối</string>
+    <string name="quick_presets">Cấu hình nhanh</string>
+    <string name="auto_connect">Tự động kết nối</string>
+    <string name="unpair_device">Hủy ghép đôi thiết bị</string>
+    <string name="unpairing_from_device_name">Đang hủy ghép đôi với %s</string>
+    <string name="unpair">Hủy ghép đôi</string>
+    <string name="no_devices_found">Không tìm thấy thiết bị</string>
+    <string name="copy_logs_to_clipboard">Sao chép nhật ký vào bộ nhớ tạm</string>
+    <string name="unknown">Không rõ</string>
+    <string name="demo">Dùng thử</string>
+    <string name="select_device_model">Chọn mẫu thiết bị</string>
+    <string name="select_x">Chọn %s</string>
+    <string name="demo_mode">Chế độ dùng thử</string>
+    <string name="no_quick_presets">Chưa có cấu hình nhanh</string>
+    <string name="create_quick_preset">Tạo cấu hình nhanh</string>
+    <string name="quick_preset_slot_x">Vị trí cấu hình nhanh %d</string>
+    <string name="notification_permission_is_required">Cần quyền gửi thông báo</string>
+    <string name="status_notification">Thông báo trạng thái</string>
+    <string name="featured_setting_x">Cài đặt nổi bật %d</string>
+    <string name="setting_id_with_value">%1$s: %2$s</string>
+    <string name="load_current_settings">Tải cài đặt hiện tại</string>
+    <string name="information">Thông tin</string>
+    <string name="load_current_settings_help">Tải các giá trị hiện tại vào bản nháp.</string>
+    <string name="close">Đóng</string>
+    <string name="migrate_legacy_equalizer_profiles">Chuyển cấu hình bộ cân bằng cũ</string>
+    <string name="error_pairing">Lỗi ghép đôi</string>
+    <string name="error_migrating_legacy_profile">Không chuyển được cấu hình cũ</string>
+    <string name="error_saving_quick_preset">Không lưu được cấu hình nhanh</string>
+    <string name="error_activating_quick_preset">Không áp dụng được cấu hình nhanh</string>
+    <string name="error_changing_settings">Không thay đổi được cài đặt</string>
+    <string name="error_connecting">Lỗi kết nối</string>
+    <string name="copy_x_to_clipboard">Sao chép %s vào bộ nhớ tạm</string>
+    <string name="import_">Nhập</string>
+    <string name="search">Tìm kiếm</string>
+    <string name="no_items_found">Không tìm thấy mục nào</string>
+    <string name="version_2_breaking_changes">Từ OpenSCQ30 v2, cấu hình bộ cân bằng tùy chỉnh gắn với từng thiết bị. Sau khi kết nối, hãy chuyển cấu hình cũ trên màn hình chuyển đổi. Hãy tạo lại cấu hình nhanh và chọn mẫu thiết bị theo cách thủ công nếu cần.</string>
+    <string name="delete_quick_preset">Xóa cấu hình nhanh</string>
+    <string name="error_deleting_quick_preset">Không xóa được cấu hình nhanh</string>
+    <string name="connected">Đã kết nối</string>
+    <string name="connecting">Đang kết nối</string>
+    <string name="configure_widget">Thiết lập tiện ích</string>
+    <string name="connect_to_a_device_to_configure_the_widget">Kết nối với thiết bị để thiết lập tiện ích</string>
+    <string name="configure_later">Thiết lập sau</string>
+    <string name="headphones">Tai nghe chụp tai</string>
+    <string name="earbuds">Tai nghe nhét tai</string>
+    <string name="audio_speaker">Loa</string>
+    <string name="preset">Đặt sẵn</string>
+    <string name="custom">Tùy chỉnh</string>
+    <string name="eq_selected">Đã chọn</string>
+    <string name="theme">Giao diện</string>
+    <string name="system_theme">Giao diện hệ thống</string>
+    <string name="light">Sáng</string>
+    <string name="dark">Tối</string>
+    <string name="dynamic_color">Màu động</string>
+    <string name="in_effect">Đang áp dụng</string>
+    <string name="copy_logs_to_clipboard_unfiltered">Sao chép nhật ký vào bộ nhớ tạm (không lọc)</string>
+    <string name="visible_settings">Cài đặt hiển thị</string>
+    <string name="appearance">Hình thức</string>
+    <string name="compact_layout">Bố cục gọn</string>
 </resources>

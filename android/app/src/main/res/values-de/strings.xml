@@ -73,7 +73,7 @@
     <string name="earbuds">Earbuds</string>
     <string name="audio_speaker">Lautsprecher</string>
     <string name="preset">Voreinstellung</string>
-    <string name="selected">Ausgewählt</string>
+    <string name="eq_selected">Ausgewählt</string>
     <string name="system_theme">System-Designthema</string>
     <string name="theme">Designthema</string>
     <string name="light">Hell</string>

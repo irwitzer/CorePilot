@@ -125,7 +125,7 @@ internal fun BoomControls(manager: DeviceSettingsManager, categories: List<Strin
                 color = blue,
             )
         }
-        val localName = if (context.resources.configuration.smallestScreenWidthDp >= 600) {
+        val localName = if (androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600) {
             tr("Dieses Tablet", "This tablet")
         } else {
             tr("Dieses Handy", "This phone")

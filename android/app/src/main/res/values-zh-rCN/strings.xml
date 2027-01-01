@@ -76,7 +76,7 @@
     <string name="earbuds">真无线耳机</string>
     <string name="audio_speaker">音箱</string>
     <string name="preset">预设</string>
-    <string name="selected">已选择</string>
+    <string name="eq_selected">已选择</string>
     <string name="system_theme">跟随系统</string>
     <string name="light">浅色</string>
     <string name="dark">深色</string>
@@ -86,4 +86,6 @@
     <string name="visible_settings">可见设置</string>
     <string name="appearance">外观</string>
     <string name="compact_layout">紧凑布局</string>
+    <string name="pilot_copied">日志已复制</string>
+    <string name="pilot_copy_failed">复制失败</string>
 </resources>

@@ -2,6 +2,7 @@ package com.oppzippy.openscq30.ui
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import com.oppzippy.openscq30.features.soundcoredevice.service.PlaybackTarget
 import com.oppzippy.openscq30.features.soundcoredevice.service.actionTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -9,6 +10,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QuickSourcesTest {
+    @Test fun playingSinkWinsOverStaleRouteAndSurvivesPauseUntilDisconnect() {
+        val tracker = PlaybackTarget()
+        tracker.links = setOf("X20", "SELECT")
+        fun select(vararg streams: String) = tracker.select("X20", "x20", streams.toSet()) { null }
+        assertEquals("X20", select("X20"))
+        assertEquals("SELECT", tracker.select("X20", "x20", setOf("SELECT")) { error("stale route") })
+        assertEquals("SELECT", select())
+        assertNull(select("X20", "SELECT"))
+        assertNull(select("DROPPED"))
+        tracker.links = setOf("X20")
+        tracker.links = setOf("X20", "SELECT")
+        assertEquals("X20", select())
+        assertEquals("SELECT", tracker.select("X20", null, emptySet()) { "SELECT" })
+        assertEquals("X20", select("X20"))
+    }
+
     @Test fun noGuessForAmbiguousOrLostAudio() {
         val audio = setOf("a", "b")
         assertNull(actionTarget(audio, null, null, null, "a"))

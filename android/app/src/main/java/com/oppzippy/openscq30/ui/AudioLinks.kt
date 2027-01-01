@@ -45,12 +45,13 @@ internal fun audioLinks(includeCalls: Boolean = false): Set<String>? {
     return links
 }
 
-internal class LinkMonitor(val refresh: () -> Unit, val stop: () -> Unit)
+internal class LinkMonitor(val refresh: () -> Unit, val playing: () -> Set<String>, val stop: () -> Unit)
 
 @SuppressLint("MissingPermission")
 internal fun observeAudioLinks(
     context: Context,
     includeCalls: Boolean = false,
+    observePlayback: Boolean = false,
     update: (Set<String>?) -> Unit,
 ): LinkMonitor {
     val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
@@ -132,6 +133,7 @@ internal fun observeAudioLinks(
         receiver,
         IntentFilter().apply {
             addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+            if (observePlayback) addAction(BluetoothA2dp.ACTION_PLAYING_STATE_CHANGED)
             if (includeCalls) addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
             if (Build.VERSION.SDK_INT >= 33) addAction(BluetoothLeAudio.ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
@@ -139,7 +141,13 @@ internal fun observeAudioLinks(
         ContextCompat.RECEIVER_EXPORTED,
     )
     check()
-    return LinkMonitor(::check) {
+    fun playing(): Set<String> {
+        val profile = proxies[BluetoothProfile.A2DP] as? BluetoothA2dp ?: return emptySet()
+        return runCatching {
+            profile.connectedDevices.filter(profile::isA2dpPlaying).mapTo(mutableSetOf()) { it.address.uppercase() }
+        }.getOrDefault(emptySet())
+    }
+    return LinkMonitor(::check, ::playing) {
         disposed = true
         context.unregisterReceiver(receiver)
         proxies.toMap().forEach { (id, proxy) -> adapter?.closeProfileProxy(id, proxy) }

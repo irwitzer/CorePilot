@@ -74,11 +74,18 @@
     <string name="audio_speaker">רמקול</string>
     <string name="preset">הגדרה מראש</string>
     <string name="custom">מותאם אישית</string>
-    <string name="selected">נבחר</string>
+    <string name="eq_selected">נבחר</string>
     <string name="theme">ערכת נושא</string>
     <string name="system_theme">ערכת נושא של המערכת</string>
     <string name="light">בהירה</string>
     <string name="dark">כהה</string>
     <string name="dynamic_color">צבע דינמי</string>
     <string name="copy_logs_to_clipboard_unfiltered">העתק יומני רישום ללוח (ללא סינון)</string>
+    <string name="pilot_copied">היומן הועתק</string>
+    <string name="pilot_copy_failed">ההעתקה נכשלה</string>
+    <string name="location_permission_is_required">בגרסת Android זו נדרשת הרשאת מיקום לשימוש ב־Bluetooth</string>
+    <string name="in_effect">פעיל</string>
+    <string name="visible_settings">הגדרות גלויות</string>
+    <string name="appearance">מראה</string>
+    <string name="compact_layout">פריסה קומפקטית</string>
 </resources>

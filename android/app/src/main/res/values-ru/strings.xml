@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">OwlSwitch</string>
     <string name="equalizer">Эквалайзер</string>
     <string name="hz">%1$d Гц</string>
     <string name="loading">Загрузка</string>
@@ -75,7 +74,7 @@
     <string name="audio_speaker">Колонка</string>
     <string name="preset">Предустановка</string>
     <string name="custom">Пользовательский</string>
-    <string name="selected">Выбрано</string>
+    <string name="eq_selected">Выбрано</string>
     <string name="theme">Тема</string>
     <string name="system_theme">Системная</string>
     <string name="light">Светлая</string>
@@ -86,4 +85,7 @@
     <string name="visible_settings">Видимые настройки</string>
     <string name="appearance">Внешний вид</string>
     <string name="compact_layout">Компактный вид</string>
+    <string name="pilot_copied">Журнал скопирован</string>
+    <string name="pilot_copy_failed">Не удалось скопировать</string>
+    <string name="location_permission_is_required">В этой версии Android для Bluetooth нужен доступ к местоположению</string>
 </resources>

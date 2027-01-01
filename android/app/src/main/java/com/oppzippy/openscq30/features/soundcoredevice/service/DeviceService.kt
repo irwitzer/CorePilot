@@ -300,7 +300,7 @@ class DeviceService : LifecycleService() {
         }
     }
 
-    private val target by lazy { ActionTarget(this) }
+    private val target by lazy { ActionTarget(this) { linkMonitor?.playing?.invoke().orEmpty() } }
     private var linkMonitor: com.oppzippy.openscq30.ui.LinkMonitor? = null
     private var follow: Job? = null
 
@@ -309,8 +309,8 @@ class DeviceService : LifecycleService() {
 
     private fun watchTarget() {
         if (linkMonitor != null) return
-        linkMonitor = observeAudioLinks(this) {
-            target.links = it.orEmpty()
+        linkMonitor = observeAudioLinks(this, observePlayback = true) {
+            target.updateLinks(it.orEmpty())
             sendNotification()
         }
         follow = lifecycleScope.launch {

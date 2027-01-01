@@ -14,7 +14,7 @@
     <string name="delete">Deletar</string>
     <string name="back">Voltar</string>
     <string name="info">Informações</string>
-    <string name="source_code" tools:ignore="TypographyOther">&lt;p&gt;O código fonte e relatórios de Bugs estão disponíveis em &lt;a href=https://github.com/Oppzippy/OpenSCQ30&gt;https://github.com/Oppzippy/OpenSCQ30&lt;/a&gt;.&lt;/p&gt; &lt;br&gt; &lt;p&gt;Copyright (C) Kyle Scheuing&lt;/p&gt; &lt;br&gt; &lt;p&gt;Este programa é um software livre: você pode redistribí-lo e/ou modificá-lo sob os termos da Licença Pública Geral GNU como publicada pela Free Software Foundation, seja pela versão 3 da licença, ou (se desejar) uma versão mais atual.&lt;/p&gt; &lt;br&gt; &lt;p&gt;Este programa é distribuido com a intenção de que seja útil, mas SEM NENHUMA GARANTIA; nem mesmo a garantia implícita de COMERCIABILIDADE ou ADEQUAÇÃO PARA UMA FINALIDADE ESPECÍFICA. Consulte a Licença Pública Geral GNU para mais detalhes.&lt;/p&gt; &lt;br&gt; &lt;p&gt;Você deve receber uma cópia da Licença Pública Geral GNU junto com este programa. Caso não, acesse &amp;lt;&lt;a href=https://www.gnu.org/licenses/&gt;https://www.gnu.org/licenses/&lt;/a&gt;&gt;.&lt;/p&gt;</string>
+    <string name="source_code" tools:ignore="TypographyOther">&lt;p&gt;O código fonte e relatórios de Bugs estão disponíveis em &lt;a href=https://github.com/Oppzippy/OpenSCQ30&gt;https://github.com/Oppzippy/OpenSCQ30&lt;/a&gt;.&lt;/p&gt; &lt;br&gt; &lt;p&gt;Copyright (C) Kyle Scheuing&lt;/p&gt; &lt;br&gt; &lt;p&gt;Este programa é um software livre: você pode redistribuí-lo e/ou modificá-lo sob os termos da Licença Pública Geral GNU como publicada pela Free Software Foundation, seja pela versão 3 da licença, ou (se desejar) uma versão mais atual.&lt;/p&gt; &lt;br&gt; &lt;p&gt;Este programa é distribuído com a intenção de que seja útil, mas SEM NENHUMA GARANTIA; nem mesmo a garantia implícita de COMERCIABILIDADE ou ADEQUAÇÃO PARA UMA FINALIDADE ESPECÍFICA. Consulte a Licença Pública Geral GNU para mais detalhes.&lt;/p&gt; &lt;br&gt; &lt;p&gt;Você deve receber uma cópia da Licença Pública Geral GNU junto com este programa. Caso não, acesse &amp;lt;&lt;a href=https://www.gnu.org/licenses/&gt;https://www.gnu.org/licenses/&lt;/a&gt;&gt;.&lt;/p&gt;</string>
     <string name="khz">%s kHz</string>
     <string name="replace">Substituir</string>
     <string name="connected_to">Conectado a %s</string>
@@ -74,7 +74,7 @@
     <string name="audio_speaker">Alto-falantes</string>
     <string name="preset">Predefinição</string>
     <string name="custom">Personalizado</string>
-    <string name="selected">Selecionado</string>
+    <string name="eq_selected">Selecionado</string>
     <string name="theme">Tema</string>
     <string name="system_theme">Tema do Sistema</string>
     <string name="light">Claro</string>
@@ -86,4 +86,6 @@
     <string name="appearance">Aparência</string>
     <string name="compact_layout">Layout compacto</string>
     <string name="location_permission_is_required">Esta versão do Android requer permissão de localização para usar o Bluetooth</string>
+    <string name="pilot_copied">Registro copiado</string>
+    <string name="pilot_copy_failed">Falha ao copiar</string>
 </resources>

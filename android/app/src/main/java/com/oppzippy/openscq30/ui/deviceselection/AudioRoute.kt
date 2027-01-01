@@ -78,7 +78,11 @@ internal fun AndroidAliasButton(address: String, name: String, success: () -> Un
     if (!associated) return
     TextButton(enabled = name.isNotBlank(), onClick = {
         if (runCatching {
-                remote(context, address)?.let { it.setAlias(name.trim()) == 0 && it.alias == name.trim() } ==
+                remote(context, address)?.let {
+                    it.setAlias(name.trim()) ==
+                        android.bluetooth.BluetoothStatusCodes.SUCCESS &&
+                        it.alias == name.trim()
+                } ==
                     true
             }.getOrDefault(false)
         ) {
@@ -87,7 +91,7 @@ internal fun AndroidAliasButton(address: String, name: String, success: () -> Un
             android.widget.Toast.makeText(
                 context,
                 tr("Android hat den Namen abgelehnt", "Android rejected this name"),
-                0,
+                android.widget.Toast.LENGTH_SHORT,
             ).show()
         }
     }) { Text(tr("Android-Namen ändern", "Rename in Android")) }
@@ -105,7 +109,10 @@ internal fun AudioManager.isOutput(address: String, context: Context? = null): B
     if (Build.VERSION.SDK_INT < 33 || mode != AudioManager.MODE_NORMAL) return false
     val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
     val devices = getAudioDevicesForAttributes(media)
-    if (devices.size > 1 && context != null && Build.MANUFACTURER.equals("samsung", true) &&
+    if (Build.VERSION.SDK_INT >= 34 && devices.size > 1 && context != null && Build.MANUFACTURER.equals(
+            "samsung",
+            true,
+        ) &&
         devices.all { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
     ) {
         // On SM-P619 the second A2DP endpoint stays listed with the tablet's model

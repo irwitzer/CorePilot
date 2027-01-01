@@ -66,6 +66,8 @@ class CorePilotTile : TileService() {
         }
     }
 
+    // PendingIntent support was added in API 34. API 26–33 require the legacy overload.
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
     @Suppress("DEPRECATION")
     override fun onClick() {
         super.onClick()

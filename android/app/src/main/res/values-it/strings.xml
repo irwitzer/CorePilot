@@ -73,7 +73,7 @@
     <string name="audio_speaker">Altoparlante</string>
     <string name="preset">Preset</string>
     <string name="custom">Personalizzato</string>
-    <string name="selected">Selezionato</string>
+    <string name="eq_selected">Selezionato</string>
     <string name="theme">Tema</string>
     <string name="system_theme">Tema di sistema</string>
     <string name="light">Chiaro</string>
@@ -84,4 +84,8 @@
     <string name="appearance">Aspetto</string>
     <string name="compact_layout">Layout compatto</string>
     <string name="in_effect">In uso</string>
+    <string name="pilot_copied">Registro copiato</string>
+    <string name="pilot_copy_failed">Copia non riuscita</string>
+    <string name="location_permission_is_required">Questa versione di Android richiede il permesso di accesso alla posizione per il Bluetooth</string>
+    <string name="version_2_breaking_changes">Con OpenSCQ30 v2 i profili personalizzati sono specifici per dispositivo. Dopo la connessione, trasferisci i vecchi profili dalla schermata di migrazione. Ricrea i profili rapidi e, se necessario, scegli manualmente il modello.</string>
 </resources>

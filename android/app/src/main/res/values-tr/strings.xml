@@ -76,7 +76,7 @@
     <string name="dynamic_color">Dinamik Renk</string>
     <string name="preset">Ön Ayar</string>
     <string name="custom">Özel</string>
-    <string name="selected">Seçilmiş</string>
+    <string name="eq_selected">Seçilmiş</string>
     <string name="in_effect">Geçerli</string>
     <string name="copy_logs_to_clipboard_unfiltered">Hata Kayıtlarını Panoya Kopyala (Filtrelemeden)</string>
     <string name="configure_widget">Ekran Bileşenini Ayarla</string>
@@ -86,4 +86,6 @@
     <string name="compact_layout">Kompakt Düzen</string>
     <string name="visible_settings">Görünebilir Ayarlar</string>
     <string name="location_permission_is_required">Bu Android sürümünde Bluetooth için Konum İzni Gereklidir</string>
+    <string name="pilot_copied">Günlük kopyalandı</string>
+    <string name="pilot_copy_failed">Kopyalanamadı</string>
 </resources>
