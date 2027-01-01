@@ -71,11 +71,42 @@ class ControlsHeaderTest : EmptyActivityTestBase() {
         val controls = composeRule.onNodeWithTag("control-link")
         val bluetooth = composeRule.onNodeWithTag("bluetooth-link")
         val bounds = bluetooth.getUnclippedBoundsInRoot()
+        assertTrue(controls.getUnclippedBoundsInRoot().right <= bounds.left)
         controls.performClick()
         assertEquals(bounds, bluetooth.getUnclippedBoundsInRoot())
         controls.performClick()
         bluetooth.performClick()
         assertEquals(listOf("controls-true", "controls-false", "bt-true"), taps)
+    }
+
+    @Test
+    fun cardUsesLinkUntilConnectedThenOnlyOpensControls() {
+        val id = "11:22:33:44:55:66"
+        val taps = mutableListOf<String>()
+        var live by mutableStateOf(emptySet<String>())
+        composeRule.setContent {
+            PilotColors(true, Accent.Petrol) {
+                CompositionLocalProvider(
+                    LocalBluetooth provides BluetoothActions { _, disconnect, open ->
+                        taps.add("bt-$disconnect-$open")
+                    },
+                ) {
+                    com.oppzippy.openscq30.ui.deviceselection.screens.DeviceListingScreen(
+                        devices = listOf(
+                            com.oppzippy.openscq30.lib.wrapper.PairedDevice(id, "SoundcoreA3968", false),
+                        ),
+                        live = live,
+                        onDeviceClick = { taps.add("open") },
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("55:66").performClick()
+        composeRule.onNodeWithTag("bluetooth-link").performClick()
+        composeRule.runOnIdle { live = setOf(id) }
+        composeRule.onNodeWithText("55:66").performClick()
+        composeRule.onNodeWithTag("bluetooth-link").performClick()
+        assertEquals(listOf("bt-false-false", "bt-false-false", "open", "bt-true-false"), taps)
     }
 
     @Test

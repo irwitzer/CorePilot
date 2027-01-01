@@ -39,6 +39,7 @@ import kotlinx.serialization.Serializable
 @Composable
 fun DeviceSelectionScreen(
     onDeviceSelected: (device: PairedDevice) -> Unit,
+    onBasicSelected: (String) -> Unit,
     viewModel: DeviceSelectionViewModel = hiltViewModel(),
     activeAddress: String? = null,
     onActiveRemoved: () -> Unit = {},
@@ -68,6 +69,7 @@ fun DeviceSelectionScreen(
                     navController,
                     viewModel,
                     onDeviceSelected,
+                    onBasicSelected,
                     activeAddress,
                     onActiveRemoved,
                     openAdd,
@@ -79,6 +81,7 @@ fun DeviceSelectionScreen(
                 navController,
                 viewModel,
                 onDeviceSelected,
+                onBasicSelected,
                 activeAddress,
                 onActiveRemoved,
                 openAdd,
@@ -93,6 +96,7 @@ private fun DeviceSelectionContent(
     navController: NavHostController,
     viewModel: DeviceSelectionViewModel,
     onDeviceSelected: (device: PairedDevice) -> Unit,
+    onBasicSelected: (String) -> Unit,
     activeAddress: String?,
     onActiveRemoved: () -> Unit,
     openAdd: Boolean,
@@ -231,6 +235,7 @@ private fun DeviceSelectionContent(
                     forgetDevice(context, it)
                 },
                 onDeviceClick = { onDeviceSelected(it) },
+                onBasicSelected = onBasicSelected,
                 onUnpair = {
                     if (it.macAddress == activeAddress) onActiveRemoved()
                     AudioCache(context, it.macAddress).clear()

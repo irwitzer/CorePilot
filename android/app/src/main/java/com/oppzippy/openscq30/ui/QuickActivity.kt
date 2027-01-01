@@ -37,6 +37,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,16 +61,38 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class CorePilotTile : TileService() {
+    private var monitor: LinkMonitor? = null
+
     override fun onStartListening() {
         super.onStartListening()
-        qsTile?.apply {
-            label = "OwlSwitch"
-            val capable = runCatching {
-                DeviceService.current.value?.sources(getSharedPreferences("pilot", MODE_PRIVATE)) != null
-            }.getOrDefault(false)
-            state = if (capable) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            updateTile()
+        monitor?.stop()
+        val prefs = getSharedPreferences("pilot", MODE_PRIVATE)
+        monitor = observeAudioLinks(this) { links ->
+            val manager = DeviceService.current.value
+            val ready = runCatching { manager?.sources(prefs) != null }.getOrDefault(false)
+            val capable = (ready && manager?.address?.uppercase() in links.orEmpty()) ||
+                prefs.getStringSet("multipoint-candidates", null).orEmpty().any { id ->
+                    !id.equals(manager?.address, true) && id.uppercase() in links.orEmpty() &&
+                        prefs.getBoolean("peers-ready-$id", true)
+                }
+            qsTile?.apply {
+                label = "OwlSwitch"
+                state = if (capable) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+                updateTile()
+            }
         }
+    }
+
+    override fun onDestroy() {
+        monitor?.stop()
+        monitor = null
+        super.onDestroy()
+    }
+
+    override fun onStopListening() {
+        monitor?.stop()
+        monitor = null
+        super.onStopListening()
     }
 
     // PendingIntent support was added in API 34. API 26–33 require the legacy overload.
@@ -180,6 +204,33 @@ class QuickActivity : ComponentActivity() {
         val current = sources?.takeIf {
             address != null && address == manager?.address && matching && (ask == null || ask in it.targets)
         }
+        var release by remember(manager, current?.active, current?.pin) { mutableStateOf<String?>(null) }
+        fun disconnect(id: String, confirmed: Boolean = false) {
+            if (fromAction || manager == null || current == null || busy || !current.mayDisconnect(id)) return
+            if (manager !== DeviceService.current.value ||
+                getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
+            ) {
+                return
+            }
+            if (!confirmed && current.active.size == 1 && prefs.getBoolean("warn-last", true)) {
+                release = id
+                return
+            }
+            release = null
+            busy = true
+            message = null
+            lifecycleScope.launch {
+                val ok = try {
+                    manager.disconnectPeer(prefs, id, current.active, confirmed)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    false
+                }
+                busy = false
+                if (ok) finish() else message = tr("Trennung nicht bestätigt", "Disconnect unconfirmed")
+            }
+        }
         fun switch(id: String, keep: String?) {
             if (manager == null || current == null || busy || !canConfirm(DeviceService.actionSession.value)) return
             if (getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) return
@@ -239,7 +290,14 @@ class QuickActivity : ComponentActivity() {
 
                         current != null && manager != null -> {
                             val target = ask
-                            if (target != null) {
+                            val last = release
+                            if (last != null) {
+                                Text(tr("Letzte Verbindung trennen?", "Disconnect the last source?"))
+                                Choice(current.names.getValue(last), tr("Trennen", "Disconnect")) {
+                                    disconnect(last, true)
+                                }
+                                TextButton(onClick = { release = null }) { Text(tr("Abbrechen", "Cancel")) }
+                            } else if (target != null) {
                                 Text(tr("Welche Quelle soll verbunden bleiben?", "Which source should stay connected?"))
                                 current.active.filter { current.pin == null || it == current.pin }.forEach { id ->
                                     Choice(current.names.getValue(id), tr("Behalten", "Keep")) { switch(target, id) }
@@ -254,9 +312,12 @@ class QuickActivity : ComponentActivity() {
                                             id !in current.order -> tr("Nicht gekoppelt", "Not paired")
                                             else -> tr("Verbinden", "Connect")
                                         },
-                                        enabled = id in current.targets,
+                                        enabled = id in current.targets || current.mayDisconnect(id),
+                                        connected = active,
                                         pinned = id == current.pin,
-                                    ) { switch(id, current.keep) }
+                                    ) {
+                                        if (active) disconnect(id) else switch(id, current.keep)
+                                    }
                                 }
                                 if (current.targets.isEmpty()) {
                                     Text(
@@ -324,12 +385,16 @@ class QuickActivity : ComponentActivity() {
         name: String,
         status: String,
         enabled: Boolean = true,
+        connected: Boolean = false,
         pinned: Boolean = false,
         output: Boolean = false,
         action: () -> Unit,
     ) {
+        val description = if (connected && enabled) tr("Verbunden, trennen", "Connected, disconnect") else status
         Row(
-            Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = action).heightIn(min = 54.dp),
+            Modifier.fillMaxWidth().then(
+                if (connected) Modifier else Modifier.clickable(enabled = enabled, onClick = action),
+            ).heightIn(min = 54.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -342,12 +407,24 @@ class QuickActivity : ComponentActivity() {
                 overflow = TextOverflow.Ellipsis,
             )
             if (output) Glyph("output", mint, 16)
-            Text(
-                status,
-                style = MaterialTheme.typography.labelLarge,
-                color =
-                    if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (connected) {
+                androidx.compose.material3.IconButton(
+                    onClick = action,
+                    enabled = enabled,
+                    modifier = Modifier.semantics { contentDescription = description },
+                ) { Glyph("chain", mint, 23) }
+            } else {
+                Text(
+                    status,
+                    style = MaterialTheme.typography.labelLarge,
+                    color =
+                        if (enabled) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                )
+            }
         }
     }
 }

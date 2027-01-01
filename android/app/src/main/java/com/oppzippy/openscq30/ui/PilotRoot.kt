@@ -49,6 +49,7 @@ import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
 import com.oppzippy.openscq30.ui.deviceselection.DeviceSelectionScreen
 import com.oppzippy.openscq30.ui.deviceselection.DeviceSelectionViewModel
 import com.oppzippy.openscq30.ui.deviceselection.androidName
+import com.oppzippy.openscq30.ui.deviceselection.isOutput
 import com.oppzippy.openscq30.ui.devicesettings.DeviceSettingsScreen
 import com.oppzippy.openscq30.ui.devicesettings.Screen
 import com.oppzippy.openscq30.ui.settings.Settings
@@ -70,6 +71,8 @@ internal fun PilotRoot(
     var start by remember { mutableStateOf(startTab(prefs.getString("start", null))) }
     // Restore active navigation on rotation. Changing the default must not jump out of Settings.
     var tab by rememberSaveable { mutableStateOf(start) }
+    val taps = remember { ControlTaps() }
+    val doubleTapMs = androidx.compose.ui.platform.LocalViewConfiguration.current.doubleTapTimeoutMillis
     var adding by rememberSaveable { mutableStateOf(false) }
     var accent by remember { mutableStateOf(prefs.accent()) }
     val dark = prefersDarkTheme()
@@ -195,6 +198,10 @@ internal fun PilotRoot(
         }
     }
     LaunchedEffect(paired) {
+        paired?.let { saved ->
+            val candidates = saved.filter { !it.isDemo && it.model in sourceModels }.map { it.macAddress }.toSet()
+            prefs.edit { putStringSet("multipoint-candidates", candidates) }
+        }
         if (!prefs.contains("show-demo") &&
             (paired.orEmpty().any { !it.isDemo } || !prefs.getStringSet("basic", null).isNullOrEmpty())
         ) {
@@ -217,6 +224,13 @@ internal fun PilotRoot(
 
     // Use the service's address as the only pending destination. A fast failure
     // can skip an intermediate Connecting emission altogether.
+    fun showBasic(address: String) {
+        if (working) return
+        retained = null
+        fallback = null
+        basicScreen = address
+        tab = PilotTab.Home
+    }
     fun carousel(address: String): DeviceCarousel {
         val order = orderedDevices(available + address, prefs.getString("devices-order", null))
         return DeviceCarousel(order, address) { target ->
@@ -318,6 +332,7 @@ internal fun PilotRoot(
 
                         tab == PilotTab.Devices -> DeviceSelectionScreen(
                             onDeviceSelected = ::select,
+                            onBasicSelected = ::showBasic,
                             openAdd = adding,
                             onAddOpened = { adding = false },
                             viewModel = selection,
@@ -525,6 +540,12 @@ internal fun PilotRoot(
                     }
                 }
                 TabBar(tab) { next ->
+                    val jump = next == PilotTab.Home && taps.press(
+                        android.os.SystemClock.uptimeMillis(),
+                        tab != PilotTab.Home,
+                        doubleTapMs,
+                    )
+                    if (next != PilotTab.Home) taps.reset()
                     val leave: () -> Unit = {
                         if (next != PilotTab.Home) {
                             retained = null
@@ -534,6 +555,16 @@ internal fun PilotRoot(
                         adding = false
                         detail = null
                         tab = next
+                        if (jump && !working) {
+                            val audio = activity.getSystemService(android.media.AudioManager::class.java)
+                            val target = available.distinct().singleOrNull {
+                                it.uppercase() in links.orEmpty() && audio?.isOutput(it, activity) == true
+                            }
+                            if (target != null) {
+                                val device = devices.find { it.macAddress == target }
+                                if (device != null) select(device) else showBasic(target)
+                            }
+                        }
                     }
                     guard.intercept?.invoke(leave) ?: leave()
                 }
@@ -599,3 +630,18 @@ internal class ExitGuard {
 }
 
 internal val LocalExitGuard = androidx.compose.runtime.staticCompositionLocalOf<ExitGuard?> { null }
+
+internal class ControlTaps {
+    private var deadline = -1L
+    fun reset() {
+        deadline = -1L
+    }
+    fun press(now: Long, entering: Boolean, doubleTapMs: Long): Boolean {
+        if (!entering && now <= deadline) {
+            reset()
+            return true
+        }
+        deadline = now + if (entering) 1000L else doubleTapMs
+        return false
+    }
+}

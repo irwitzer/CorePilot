@@ -57,6 +57,7 @@ internal data class QuickSources(
     val rawNames: Map<String, String> = emptyMap(),
     val displayOrder: List<String> = order,
 ) {
+    fun mayDisconnect(id: String) = id in active && id != pin
     val targets get() = order.filterNot(active::contains)
     val keep get() = pin ?: active.singleOrNull()
     val ambiguous get() = active.size == 2 && keep == null
@@ -159,6 +160,27 @@ internal suspend fun DeviceConnectionManager.quickSwitch(
             trace::mark,
             send = ::send,
         )
+    } finally {
+        switchLock.unlock()
+    }
+}
+
+internal suspend fun DeviceConnectionManager.disconnectPeer(
+    prefs: SharedPreferences,
+    id: String,
+    expected: List<String>,
+    confirmed: Boolean,
+): Boolean {
+    if (!switchLock.tryLock()) return false
+    try {
+        val now = sources(prefs) ?: return false
+        if (!now.mayDisconnect(id) || now.active.toSet() != expected.toSet()) return false
+        if (now.active.size == 1 && prefs.getBoolean("warn-last", true) && !confirmed) return false
+        val remaining = now.active - id
+        device.setSettingValues(listOf(SettingIdValuePair("dualConnectionsDevices", remaining.toValue())))
+        return withTimeoutOrNull(6000) {
+            watchForChangeNotification.first { sources(prefs)?.active?.toSet() == remaining.toSet() }
+        } != null
     } finally {
         switchLock.unlock()
     }

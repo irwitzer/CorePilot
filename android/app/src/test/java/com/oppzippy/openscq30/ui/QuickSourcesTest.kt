@@ -12,6 +12,27 @@ import org.junit.Test
 
 class QuickSourcesTest {
     @Test
+    fun firstHomeTapAfterSwitchAllowsOneSecondThenUsesPlatformTiming() {
+        val taps = ControlTaps()
+        assertTrue(!taps.press(0, true, 300))
+        assertTrue(taps.press(1000, false, 300))
+        assertTrue(!taps.press(1100, false, 300))
+        assertTrue(!taps.press(1500, false, 300))
+        assertTrue(taps.press(1750, false, 300))
+        assertTrue(!taps.press(1800, true, 300))
+        taps.reset()
+        assertTrue(!taps.press(1900, false, 300))
+    }
+
+    @Test
+    fun quickDisconnectExcludesPinnedAndOfflinePeers() {
+        val peers = QuickSources(listOf("A", "B", "C"), listOf("A", "B"), emptyMap(), "A")
+        assertTrue(!peers.mayDisconnect("A"))
+        assertTrue(peers.mayDisconnect("B"))
+        assertTrue(!peers.mayDisconnect("C"))
+    }
+
+    @Test
     fun avoidAskingForTheOutputTwice() {
         val ids = listOf("boom", "x20", "local")
         assertTrue(canPickOutput(ids, "boom", setOf("x20", "local")))

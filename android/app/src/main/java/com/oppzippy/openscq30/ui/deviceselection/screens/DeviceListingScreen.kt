@@ -73,6 +73,7 @@ internal fun DeviceListingScreen(
     media: Set<String>? = null,
     upgradeBasic: ((AudioEntry) -> Unit)? = null,
     removeBasic: (String) -> Unit = {},
+    onBasicSelected: (String) -> Unit = {},
     onRefreshClick: () -> Unit = {},
     onDeviceClick: (PairedDevice) -> Unit = {},
     onSettingsClick: () -> Unit = {},
@@ -142,6 +143,7 @@ internal fun DeviceListingScreen(
                         removeBasic = removeBasic, upgradeBasic = upgradeBasic,
                         modifier = Modifier.fillMaxSize(),
                         onDeviceClick = onDeviceClick,
+                        onBasicSelected = onBasicSelected,
                         onUnpair = onUnpair,
                     )
                 }
@@ -172,6 +174,7 @@ private fun DeviceList(
     media: Set<String>? = null,
     upgradeBasic: ((AudioEntry) -> Unit)? = null,
     removeBasic: (String) -> Unit = {},
+    onBasicSelected: (String) -> Unit = {},
     onDeviceClick: (device: PairedDevice) -> Unit = {},
     onUnpair: (device: PairedDevice) -> Unit = {},
 ) {
@@ -211,6 +214,7 @@ private fun DeviceList(
     if (details != null) return
     val prefs = com.oppzippy.openscq30.ui.pilotPreferences()
     val scroll = rememberScrollState()
+    val bluetooth = LocalBluetooth.current
     val drag = remember { PeerDrag() }
     val addresses = devices.map { it.macAddress } + basics.map { it.address }
     var order by remember(addresses) {
@@ -232,7 +236,13 @@ private fun DeviceList(
                     if (device != null) {
                         val label = translateDeviceModel(device.model)
                         ConnectToDeviceCard(
-                            modifier = Modifier.clickable { onDeviceClick(device) },
+                            modifier = Modifier.clickable {
+                                if (device.isDemo || id in live) {
+                                    onDeviceClick(device)
+                                } else {
+                                    bluetooth.toggle(id, false, false)
+                                }
+                            },
                             model = device.model,
                             name = entries.find { it.address == id }?.alias ?: label,
                             macAddress = id,
@@ -243,7 +253,9 @@ private fun DeviceList(
                         )
                     } else if (entry != null) {
                         ConnectToDeviceCard(
-                            modifier = Modifier.clickable { details = entry },
+                            modifier = Modifier.clickable {
+                                if (id in live) onBasicSelected(id) else bluetooth.toggle(id, false, false)
+                            },
                             name = entry.alias,
                             model = entry.model.orEmpty(),
                             macAddress = id,

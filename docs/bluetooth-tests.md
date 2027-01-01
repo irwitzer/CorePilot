@@ -39,3 +39,10 @@ For a debug build, run `python -I -B tools/android_trace.py --serial SERIAL ../t
 For protocol analysis, use the [capture notes](capture-bluetooth-logs.md) and [Lua dissector](../tools/wireshark/plugins/soundcore.lua). In Wireshark, filter on `soundcore`. Use `soundcore.command == 0x0b01` for source queries on compatible models. The speaker-specific decoders are opt-in. Keep captures and identifying fields private.
 
 To check the installed dissector without hardware, run `python -I -B tools/wireshark/check.py /path/to/tshark`. This uses 39 synthetic packets and checks both checksum modes.
+
+## Device cards and source shortcuts in 3.4.7
+
+- Tap the body of a disconnected card and compare it with tapping the chain. Both start the same connection attempt with inline progress. Once connected, tapping the card opens controls. Only the chain can disconnect the Bluetooth link.
+- Enter Controls and tap the same tab again within one second. While already in Controls, use the system double-tap interval. On Android 13 and later, verify that a uniquely identified Bluetooth media output opens its controls without changing playback. Local and ambiguous routes must leave the selected device unchanged.
+- With a multipoint headset linked, select phone audio or control a different speaker. Reopen Quick Settings. Check that the OwlSwitch tile still indicates availability. The current session supplies live capability information. Other connected models use their last known capability until opened.
+- Test the source list with a pinned host and another connected source. Only the second chain should disconnect. Change the pin before confirming a last-source warning and check that stale actions cannot disconnect the new host. Verify that disconnected sources can still be connected.

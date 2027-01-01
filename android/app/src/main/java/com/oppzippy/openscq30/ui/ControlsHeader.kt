@@ -233,7 +233,7 @@ internal fun ControlsLayout(
                     }
                     if (!demo) {
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            LinkButton(address, linked, dashboard = true, opening = opening)
+                            if (linked) AudioCodec(address, compact = true) else Text("–", color = dim)
                         }
                         if (toggleControls != null || opening) {
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -264,7 +264,7 @@ internal fun ControlsLayout(
                             }
                         }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            if (linked) AudioCodec(address, compact = true) else Text("–", color = dim)
+                            LinkButton(address, linked, dashboard = true, opening = opening)
                         }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             OutputButton(address.takeIf { linked })
