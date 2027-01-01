@@ -34,6 +34,7 @@ class OpenSCQ30RootViewModel @Inject constructor(
 ) : AndroidViewModel(application) {
     private val deviceServiceConnection = DeviceServiceConnection()
     private var bound = false
+    internal val takeoverTicket = androidx.compose.runtime.mutableLongStateOf(0L)
     val connectionStatusFlow = deviceServiceConnection.connectionStatusFlow.asStateFlow()
 
     var deviceSettingsManager = MutableStateFlow<DeviceSettingsManager?>(null)
@@ -73,17 +74,12 @@ class OpenSCQ30RootViewModel @Inject constructor(
         }
     }
 
-    fun selectDevice(
-        macAddress: String,
-        persistent: Boolean = false,
-        demo: Boolean = false,
-        takeover: Boolean = false,
-    ) {
+    fun selectDevice(macAddress: String, persistent: Boolean = false, demo: Boolean = false, takeover: Long = 0L) {
         val intent = intentFactory(application, DeviceService::class.java)
         intent.putExtra(DeviceService.INTENT_EXTRA_MAC_ADDRESS, macAddress)
         intent.putExtra(DeviceService.PERSISTENT, persistent)
         intent.putExtra("demo", demo)
-        if (takeover && !demo) intent.putExtra(DeviceService.TAKE_CONTROL, true)
+        if (takeover != 0L && !demo) intent.putExtra(DeviceService.TAKE_CONTROL, takeover)
         if (persistent) application.startForegroundService(intent) else application.startService(intent)
         bindDeviceService()
     }

@@ -119,6 +119,10 @@ class DeviceService : LifecycleService() {
 
         private val failure = MutableStateFlow<String?>(null)
         val lastFailure = failure.asStateFlow()
+
+        // The same address can fail twice before a bound client sees Connecting.
+        private val rejected = MutableStateFlow(0L)
+        internal val rejectedTakeover = rejected.asStateFlow()
         private val _isRunning = MutableStateFlow(false)
         val isRunning = _isRunning.asStateFlow()
     }
@@ -381,15 +385,19 @@ class DeviceService : LifecycleService() {
                     ignoreCase = true,
                 )
             ) {
-                val explicit = flags and (START_FLAG_REDELIVERY or START_FLAG_RETRY) == 0 &&
-                    intent.getBooleanExtra(TAKE_CONTROL, false)
-                connect(address, intent.getBooleanExtra("demo", false), explicit)
+                val ticket = if (flags and (START_FLAG_REDELIVERY or START_FLAG_RETRY) == 0) {
+                    intent.getLongExtra(TAKE_CONTROL, 0L)
+                } else {
+                    0L
+                }
+                connect(address, intent.getBooleanExtra("demo", false), ticket)
             }
         }
         return if (persistent) START_REDELIVER_INTENT else START_NOT_STICKY
     }
 
-    private fun connect(address: String, demo: Boolean, explicit: Boolean) {
+    private fun connect(address: String, demo: Boolean, ticket: Long) {
+        val explicit = ticket != 0L
         val switching = requestedAddress != null && !demo
         val previous = request
         previous?.cancel()
@@ -419,12 +427,17 @@ class DeviceService : LifecycleService() {
                 }
             } catch (cancelled: CancellationException) {
                 trace.mark(Event.CANCELLED)
+                if (explicit) rejected.value = ticket
                 throw cancelled
             } catch (_: OpenScq30Exception) {
                 ensureActive()
                 trace.mark(Event.FAILED)
                 failure.value = address
-                Toast.makeText(applicationContext, R.string.error_connecting, Toast.LENGTH_SHORT).show()
+                if (explicit) {
+                    rejected.value = ticket
+                } else {
+                    Toast.makeText(applicationContext, R.string.error_connecting, Toast.LENGTH_SHORT).show()
+                }
                 requestedAddress = null
                 connectionStatusFlow.value = ConnectionStatus.Disconnected
             }

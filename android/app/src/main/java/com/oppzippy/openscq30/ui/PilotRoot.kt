@@ -107,9 +107,16 @@ internal fun PilotRoot(
     }
     val failedAddress by DeviceService.lastFailure.collectAsState()
     val released by DeviceService.releasedControls.collectAsState()
+    var ticket by root.takeoverTicket
+    val rejected by DeviceService.rejectedTakeover.collectAsState()
+    val retrying = ticket != 0L && ticket != rejected
+    var lost by rememberSaveable { mutableStateOf<String?>(null) }
     fun choose(device: PairedDevice, takeover: Boolean = false) {
-        DeviceService.takeControls(device.macAddress)
-        retained = null
+        if (takeover && ticket != 0L && ticket != rejected) return
+        ticket = if (takeover) System.nanoTime() else 0L
+        if (!takeover) DeviceService.takeControls(device.macAddress)
+        retained = device.macAddress.takeIf { takeover }
+        lost = null
         fallback = null
         basicScreen = null
         if (!device.isDemo) {
@@ -122,7 +129,7 @@ internal fun PilotRoot(
                 device.macAddress,
                 settings.background || prefs.getBoolean("permanent", false),
                 device.isDemo,
-                takeover = takeover,
+                takeover = ticket,
             )
         }
     }
@@ -160,7 +167,37 @@ internal fun PilotRoot(
             if (address.uppercase() in released) retained = it.macAddress else choose(it)
         }
     }
-    val working = manual || actions.pending != null
+    val working = manual || actions.pending != null || retrying
+    LaunchedEffect(ticket) {
+        if (ticket != 0L) {
+            val started = ticket
+            kotlinx.coroutines.delay(20_000)
+            if (ticket == started && current?.address != retained) {
+                val connecting = root.connectionStatusFlow.value as? ConnectionStatus.Connecting
+                if (connecting != null && connecting.macAddress == retained) root.stopDeviceService()
+                lost = retained
+                ticket = 0L
+            }
+        }
+    }
+    LaunchedEffect(ticket, current, rejected) {
+        val target = retained ?: return@LaunchedEffect
+        if (ticket == 0L) return@LaunchedEffect
+        if (current?.address == target) {
+            DeviceService.takeControls(target)
+            ticket = 0L
+            retained = null
+        } else if (ticket == rejected) {
+            lost = target
+            ticket = 0L
+        }
+    }
+    LaunchedEffect(lost) {
+        if (lost != null) {
+            kotlinx.coroutines.delay(1800)
+            lost = null
+        }
+    }
     LaunchedEffect(links, paired, automatic, resumed, working, retained) {
         if (working || retained != null || tab == PilotTab.Devices) return@LaunchedEffect
         if (!automatic) {
@@ -257,10 +294,18 @@ internal fun PilotRoot(
         root.stopDeviceService()
     }
     LaunchedEffect(Unit) { selection.refreshPairedDevices() }
+    var previousControls by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(status) {
-        if (connected != null) hadConnection = true
+        if (connected != null) {
+            hadConnection = true
+            previousControls = connected.deviceManager.address
+        }
         if (status == ConnectionStatus.Disconnected && hadConnection) {
-            if (tab != PilotTab.Devices) tab = PilotTab.Home
+            if (tab == PilotTab.Home && retained == null && fallback == null && basicScreen == null) {
+                retained = (failedAddress ?: previousControls)?.takeIf { id ->
+                    id.uppercase() in reachable && paired.orEmpty().any { !it.isDemo && it.macAddress == id }
+                }
+            }
             hadConnection = false
         }
     }
@@ -271,9 +316,9 @@ internal fun PilotRoot(
             session.clearSwitch(done)
         }
     }
-    LaunchedEffect(tab) {
+    LaunchedEffect(tab, retrying) {
         if (tab != PilotTab.Devices) adding = false
-        if (tab != PilotTab.Home) retained = null
+        if (tab != PilotTab.Home && !retrying) retained = null
     }
     BackHandler(enabled = detail != null || tab != PilotTab.Home) {
         if (detail != null) detail = null else tab = PilotTab.Home
@@ -286,7 +331,11 @@ internal fun PilotRoot(
     }
     val opening = (status as? ConnectionStatus.Connecting)?.macAddress
         ?: connected?.deviceManager?.address?.takeIf { current == null }
+    val lostSession = previousControls?.takeIf { id ->
+        hadConnection && status == ConnectionStatus.Disconnected && id.uppercase() in reachable
+    }
     val limited = retained ?: basicScreen ?: fallback ?: opening?.takeIf { it.uppercase() in reachable }
+        ?: lostSession
     val monitorOutput = tab == PilotTab.Home || tab == PilotTab.Devices
     val output = rememberOutput(if (monitorOutput) links.orEmpty() else emptySet())
     PilotColors(dark, accent) {
@@ -460,7 +509,7 @@ internal fun PilotRoot(
                             val saved = paired.orEmpty().find { it.macAddress == address }
                             val label = saved?.model?.let { translateDeviceModel(it) }
                                 ?: prefs.getString("basic-$address", null) ?: "Bluetooth"
-                            val cached = previews.titles[address].takeIf { address == opening }
+                            val cached = previews.titles[address].takeIf { address == opening && !retrying }
                             val alias = cached ?: androidName(address) ?: label
                             val entry = AudioEntry(
                                 address,
@@ -475,11 +524,13 @@ internal fun PilotRoot(
                                     live = address.uppercase() in reachable,
                                     released = address.uppercase() in released,
                                     retry = saved?.let { { choose(it, takeover = true) } },
-                                    opening = address == opening,
+                                    opening = address == opening && retained == null,
+                                    retrying = retrying && retained == address,
+                                    retryFailed = lost == address,
                                 ) {
                                     basicScreen = null
                                     fallback = null
-                                    retained = null
+                                    if (!retrying) retained = null
                                     tab = PilotTab.Devices
                                 }
                             }
@@ -549,7 +600,7 @@ internal fun PilotRoot(
                     if (next != PilotTab.Home) taps.reset()
                     val leave: () -> Unit = {
                         if (next != PilotTab.Home) {
-                            retained = null
+                            if (!retrying) retained = null
                             fallback = null
                             basicScreen = null
                         }

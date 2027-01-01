@@ -47,6 +47,47 @@ import org.junit.Test
 @HiltAndroidTest
 class ControlsHeaderTest : EmptyActivityTestBase() {
     @Test
+    fun retryKeepsTheDevicePageAndItsButtonsInPlace() {
+        val id = "11:22:33:44:55:66"
+        var busy by mutableStateOf(false)
+        var failed by mutableStateOf(false)
+        val carousel = DeviceCarousel(listOf(id, "other"), id) {}
+        val scroll = ControlsScroll()
+        composeRule.setContent {
+            PilotColors(true, Accent.Petrol) {
+                CompositionLocalProvider(LocalControlsScroll provides scroll) {
+                    com.oppzippy.openscq30.ui.LimitedControls(
+                        com.oppzippy.openscq30.ui.deviceselection.AudioEntry(id, "X20", "X20 Neu", "SoundcoreA3968"),
+                        carousel,
+                        live = true,
+                        retry = { busy = true },
+                        released = true,
+                        retrying = busy,
+                        retryFailed = failed,
+                    ) {}
+                }
+            }
+        }
+        val controls = composeRule.onNodeWithTag("control-link")
+        val bluetooth = composeRule.onNodeWithTag("bluetooth-link")
+        val title = composeRule.onNodeWithTag("device-title")
+        val before = listOf(controls, bluetooth, title).map { it.getUnclippedBoundsInRoot() }
+        controls.performClick()
+        controls.assertIsNotEnabled()
+        bluetooth.assertIsNotEnabled()
+        composeRule.onNodeWithTag("control-progress", useUnmergedTree = true).assertExists()
+        assertEquals(before, listOf(controls, bluetooth, title).map { it.getUnclippedBoundsInRoot() })
+        composeRule.runOnIdle {
+            failed = true
+            busy = false
+        }
+        composeRule.onNodeWithTag("control-progress", useUnmergedTree = true).assertDoesNotExist()
+        assertEquals(before, listOf(controls, bluetooth, title).map { it.getUnclippedBoundsInRoot() })
+        controls.performClick()
+        controls.assertIsNotEnabled()
+    }
+
+    @Test
     fun controlsAndBluetoothHaveIndependentButtons() {
         val taps = mutableListOf<String>()
         var ready by mutableStateOf(true)

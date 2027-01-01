@@ -139,6 +139,8 @@ internal fun ControlsLayout(
     inactive: Boolean = false,
     opening: Boolean = false,
     modelReady: Boolean = false,
+    retrying: Boolean = false,
+    retryFailed: Boolean = false,
     toggleControls: (() -> Unit)? = null,
     battery: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
@@ -238,23 +240,30 @@ internal fun ControlsLayout(
                         if (toggleControls != null || opening) {
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                 val action = when {
-                                    opening -> tr("Steuerung wird verbunden", "Connecting controls")
+                                    retryFailed -> tr("Steuerung nicht verfügbar", "Controls unavailable")
+                                    opening || retrying -> tr("Steuerung wird verbunden", "Connecting controls")
                                     modelReady -> tr("Steuerung freigeben", "Release controls")
                                     else -> tr("Steuerung übernehmen", "Take control")
                                 }
                                 IconButton(
                                     onClick = { toggleControls?.invoke() },
                                     enabled =
-                                        !opening && (modelReady || linked) && LocalBluetooth.current.pending == null,
+                                        !opening && !retrying && (modelReady || linked) &&
+                                            LocalBluetooth.current.pending == null,
                                     modifier = Modifier.testTag("control-link").semantics {
                                         contentDescription = action
                                     },
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Glyph("tune", if (modelReady) mint else dim, 23)
-                                        if (opening) {
+                                        val tint = when {
+                                            retryFailed -> androidx.compose.material3.MaterialTheme.colorScheme.error
+                                            modelReady -> mint
+                                            else -> dim
+                                        }
+                                        Glyph("tune", tint, 23)
+                                        if (opening || retrying) {
                                             androidx.compose.material3.CircularProgressIndicator(
-                                                Modifier.size(35.dp),
+                                                Modifier.size(35.dp).testTag("control-progress"),
                                                 color = mint,
                                                 strokeWidth = 2.dp,
                                             )
@@ -264,7 +273,7 @@ internal fun ControlsLayout(
                             }
                         }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            LinkButton(address, linked, dashboard = true, opening = opening)
+                            LinkButton(address, linked, dashboard = true, opening = opening || retrying)
                         }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             OutputButton(address.takeIf { linked })
@@ -290,6 +299,8 @@ internal fun LimitedControls(
     retry: (() -> Unit)?,
     opening: Boolean = false,
     released: Boolean = false,
+    retrying: Boolean = false,
+    retryFailed: Boolean = false,
     back: () -> Unit,
 ) {
     var details by remember { mutableStateOf(false) }
@@ -320,6 +331,8 @@ internal fun LimitedControls(
         inactive = !live && !opening,
         opening = opening,
         toggleControls = retry,
+        retrying = retrying,
+        retryFailed = retryFailed,
         battery = {
             if (opening) {
                 ChargeBadges(LocalPreview.current.readings[address].orEmpty())
@@ -330,7 +343,9 @@ internal fun LimitedControls(
     ) {
         if (live && released && retry != null) {
             Block(Modifier.padding(horizontal = 15.dp)) {
-                Button(onClick = retry) { Text(tr("Steuerung übernehmen", "Take control")) }
+                Button(enabled = !retrying && LocalBluetooth.current.pending == null, onClick = retry) {
+                    Text(tr("Steuerung übernehmen", "Take control"))
+                }
             }
         } else if (live && !opening && retry != null) {
             Block(Modifier.padding(horizontal = 15.dp)) {
@@ -340,7 +355,9 @@ internal fun LimitedControls(
                         "If another device controls this product, disconnect its controls first.",
                     ),
                 )
-                Button(onClick = retry) { Text(tr("Steuerung erneut versuchen", "Retry controls")) }
+                Button(enabled = !retrying && LocalBluetooth.current.pending == null, onClick = retry) {
+                    Text(tr("Steuerung erneut versuchen", "Retry controls"))
+                }
             }
         }
         if (isBoomTwo(entry.name)) {
