@@ -11,11 +11,13 @@ import com.oppzippy.openscq30.features.preferences.Preferences
 import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class BluetoothConnectionReceiver(
     private val preferences: Preferences,
-    private val session: OpenScq30Session,
+    private val session: dagger.Lazy<OpenScq30Session>,
     private val coroutineScope: CoroutineScope,
 ) : BroadcastReceiver() {
     companion object {
@@ -42,9 +44,9 @@ class BluetoothConnectionReceiver(
             )
             if (device != null) {
                 coroutineScope.launch {
-                    if (isPaired(context, device.address) && !DeviceService.isRunning.value &&
-                        preferences.backgroundAutoConnect
-                    ) {
+                    if (DeviceService.isRunning.value || !isPaired(context, device.address)) return@launch
+                    // A manual connection may have started while reading the saved devices.
+                    if (!DeviceService.isRunning.value && preferences.backgroundAutoConnect) {
                         Log.d(TAG, "automatic connection requested")
                         val serviceIntent = Intent(context, DeviceService::class.java)
                         serviceIntent.putExtra(DeviceService.INTENT_EXTRA_MAC_ADDRESS, device.address)
@@ -62,8 +64,16 @@ class BluetoothConnectionReceiver(
     }
 
     private suspend fun isPaired(context: Context, macAddress: String): Boolean {
-        val deviceManager = context.getSystemService(CompanionDeviceManager::class.java)
-        return deviceManager.associations.any { it.equals(macAddress, ignoreCase = true) } &&
-            session.pairedDevices().any { it.macAddress.equals(macAddress, ignoreCase = true) }
+        // Avoid opening SQLite or loading Rust at boot and for unrelated Bluetooth links.
+        return withContext(Dispatchers.IO) {
+            val manager = context.getSystemService(CompanionDeviceManager::class.java)
+                ?: return@withContext false
+            val associated = try {
+                manager.associations.any { it.equals(macAddress, ignoreCase = true) }
+            } catch (_: SecurityException) {
+                false
+            }
+            associated && session.get().pairedDevices().any { it.macAddress.equals(macAddress, ignoreCase = true) }
+        }
     }
 }

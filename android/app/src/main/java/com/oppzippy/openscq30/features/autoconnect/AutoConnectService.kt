@@ -16,7 +16,7 @@ class AutoConnectService : LifecycleService() {
     lateinit var preferences: Preferences
 
     @Inject
-    lateinit var session: OpenScq30Session
+    lateinit var session: dagger.Lazy<OpenScq30Session>
 
     private lateinit var receiver: BluetoothConnectionReceiver
 

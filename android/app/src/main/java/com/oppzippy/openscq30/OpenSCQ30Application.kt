@@ -1,19 +1,11 @@
 package com.oppzippy.openscq30
 
 import android.app.Application
-import android.content.Intent
-import com.oppzippy.openscq30.features.autoconnect.AutoConnectService
-import com.oppzippy.openscq30.features.preferences.Preferences
 import com.oppzippy.openscq30.lib.bindings.LanguageIdentifier
 import dagger.hilt.android.HiltAndroidApp
-import javax.inject.Inject
 
 @HiltAndroidApp
 class OpenSCQ30Application : Application() {
-
-    init {
-        Native.initialize()
-    }
 
     override fun onCreate() {
         super.onCreate()
@@ -23,15 +15,22 @@ class OpenSCQ30Application : Application() {
                 androidx.core.os.LocaleListCompat.forLanguageTags(language),
             )
         }
-        initializeI18n(resources.configuration.locales)
     }
 }
 
+// Android may start this process only to refresh a tile or deliver a boot broadcast.
+// Load the native library on the first screen, widget or actual device session.
 private var installedLocales: android.os.LocaleList? = null
+
+@Synchronized
+internal fun ensureNative(context: android.content.Context) {
+    if (installedLocales == null) initializeI18n(context.resources.configuration.locales)
+}
 
 @Synchronized
 internal fun initializeI18n(locales: android.os.LocaleList) {
     if (locales == installedLocales) return
+    Native.initialize()
     val languageIdentifiers = (0..<locales.size()).map { i ->
         val locale = locales[i]
         LanguageIdentifier(

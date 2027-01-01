@@ -1,6 +1,7 @@
 package com.oppzippy.openscq30.lib.hilt
 
 import android.content.Context
+import com.oppzippy.openscq30.ensureNative
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
 import com.oppzippy.openscq30.lib.bindings.newSession
 import dagger.Module
@@ -19,6 +20,7 @@ object OpenSCQ30SessionModule {
     @Provides
     @Singleton
     fun provideOpenSCQ30Session(@ApplicationContext context: Context): OpenScq30Session {
+        ensureNative(context)
         val dataDir = Path(context.applicationInfo.dataDir)
         return runBlocking { newSession(dataDir.resolve("openscq30_lib.sqlite").pathString) }
     }

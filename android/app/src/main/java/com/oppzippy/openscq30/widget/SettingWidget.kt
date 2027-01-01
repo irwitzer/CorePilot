@@ -60,6 +60,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import com.oppzippy.openscq30.R
+import com.oppzippy.openscq30.ensureNative
 import com.oppzippy.openscq30.features.soundcoredevice.service.ConnectionStatus
 import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
@@ -115,6 +116,7 @@ class SettingWidget : GlanceAppWidget() {
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        ensureNative(context)
         // see: [Feature Request] Support for Hilt in GlanceAppWidget https://issuetracker.google.com/issues/218520083
         val hiltEntryPoint =
             EntryPointAccessors.fromApplication<SettingWidgetHiltEntryPoint>(context.applicationContext)
