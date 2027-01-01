@@ -114,9 +114,12 @@ class PeerSwitchTest {
     }
 
     @Test fun lateSuccessWinsDuringRecovery() = runTest {
-        assertEquals(SwitchResult.CONNECTED, switch {
-            state.value = initial.copy(active = if ("old" in it) listOf("phone", "new") else listOf("phone"))
-        })
+        assertEquals(
+            SwitchResult.CONNECTED,
+            switch {
+                state.value = initial.copy(active = if ("old" in it) listOf("phone", "new") else listOf("phone"))
+            },
+        )
         assertEquals(3, writes.size)
     }
 

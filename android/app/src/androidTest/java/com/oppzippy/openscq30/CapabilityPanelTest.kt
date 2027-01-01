@@ -6,13 +6,23 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
-import com.oppzippy.openscq30.ui.deviceselection.*
+import com.oppzippy.openscq30.ui.deviceselection.AudioCache
+import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
+import com.oppzippy.openscq30.ui.deviceselection.AudioField
+import com.oppzippy.openscq30.ui.deviceselection.BasicDetails
+import com.oppzippy.openscq30.ui.deviceselection.CapabilityPanel
+import com.oppzippy.openscq30.ui.deviceselection.CapabilityReport
+import com.oppzippy.openscq30.ui.deviceselection.Reading
+import com.oppzippy.openscq30.ui.deviceselection.ScanPhase
+import com.oppzippy.openscq30.ui.deviceselection.sig
 import com.oppzippy.openscq30.ui.tr
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import org.junit.After
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -27,8 +37,12 @@ class CapabilityPanelTest {
     @Test fun failedControlsKeepTheBasicViewAndRetryAction() {
         var retries = 0
         compose.setContent {
-            BasicDetails(AudioEntry(address, "Select 4 Go", "Select 4 Go", "SoundcoreA31B1"),
-                live = true, close = {}, retry = { retries++ })
+            BasicDetails(
+                AudioEntry(address, "Select 4 Go", "Select 4 Go", "SoundcoreA31B1"),
+                live = true,
+                close = {},
+                retry = { retries++ },
+            )
         }
         compose.onNodeWithText(tr("Audio verbunden", "Audio connected")).assertExists()
         compose.onNodeWithText(tr("Steuerung erneut versuchen", "Retry controls")).performClick()
@@ -42,8 +56,9 @@ class CapabilityPanelTest {
         cache.schedule()
         compose.setContent {
             CapabilityPanel(address, live.value) { _, _, online, _ ->
-                if (!online) CapabilityReport(phase = ScanPhase.OFFLINE)
-                else {
+                if (!online) {
+                    CapabilityReport(phase = ScanPhase.OFFLINE)
+                } else {
                     count.incrementAndGet()
                     reply.await()
                 }
@@ -55,12 +70,14 @@ class CapabilityPanelTest {
             live.value = true
         }
         compose.waitUntil(5000) { count.get() == 1 }
-        reply.complete(CapabilityReport(
-            phase = ScanPhase.DONE,
-            services = setOf(sig(0x110b)), // Stale Android cache, no SDP response.
-            gatt = setOf(sig(0x180f)),
-            readings = listOf(Reading(AudioField.BATTERY, "45 %")),
-        ))
+        reply.complete(
+            CapabilityReport(
+                phase = ScanPhase.DONE,
+                services = setOf(sig(0x110b)), // Stale Android cache, no SDP response.
+                gatt = setOf(sig(0x180f)),
+                readings = listOf(Reading(AudioField.BATTERY, "45 %")),
+            ),
+        )
         compose.waitUntil(5000) { cache.load().all.isNotEmpty() }
         compose.runOnIdle {
             assertEquals(1, count.get())

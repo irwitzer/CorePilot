@@ -12,13 +12,29 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.oppzippy.openscq30.R
-import com.oppzippy.openscq30.features.soundcoredevice.service.*
-import com.oppzippy.openscq30.ui.*
+import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
+import com.oppzippy.openscq30.features.soundcoredevice.service.NOISE
+import com.oppzippy.openscq30.features.soundcoredevice.service.PEERS
+import com.oppzippy.openscq30.features.soundcoredevice.service.createQuickChannels
+import com.oppzippy.openscq30.ui.ActionRow
+import com.oppzippy.openscq30.ui.Block
+import com.oppzippy.openscq30.ui.CorePilotTile
+import com.oppzippy.openscq30.ui.PilotToggle
+import com.oppzippy.openscq30.ui.dim
+import com.oppzippy.openscq30.ui.pilotPreferences
+import com.oppzippy.openscq30.ui.tr
 
 @Composable
 internal fun QuickSettings(background: Boolean, permanent: Boolean, update: (Boolean) -> Unit) {
@@ -27,7 +43,11 @@ internal fun QuickSettings(background: Boolean, permanent: Boolean, update: (Boo
     val system = context.getSystemService(NotificationManager::class.java)
     var refresh by remember { mutableIntStateOf(0) }
     LaunchedEffect(refresh) {
-        if (refresh > 0) context.sendBroadcast(Intent(DeviceService.ACTION_SEND_NOTIFICATION).setPackage(context.packageName))
+        if (refresh >
+            0
+        ) {
+            context.sendBroadcast(Intent(DeviceService.ACTION_SEND_NOTIFICATION).setPackage(context.packageName))
+        }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
     LifecycleResumeEffect(Unit) {
@@ -41,20 +61,32 @@ internal fun QuickSettings(background: Boolean, permanent: Boolean, update: (Boo
         if (Build.VERSION.SDK_INT >= 33) {
             ActionRow("plus", tr("OwlSwitch-Kachel hinzufügen", "Add OwlSwitch tile")) {
                 context.getSystemService(StatusBarManager::class.java).requestAddTileService(
-                    ComponentName(context, CorePilotTile::class.java), "OwlSwitch",
-                    Icon.createWithResource(context, R.drawable.pilot_owl_small), context.mainExecutor,
+                    ComponentName(context, CorePilotTile::class.java),
+                    "OwlSwitch",
+                    Icon.createWithResource(context, R.drawable.pilot_owl_small),
+                    context.mainExecutor,
                 ) { result ->
                     val text = when (result) {
                         StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> tr("Kachel hinzugefügt", "Tile added")
-                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> tr("Kachel bereits vorhanden", "Tile already added")
+
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> tr(
+                            "Kachel bereits vorhanden",
+                            "Tile already added",
+                        )
+
                         else -> tr("Über die Schnelleinstellungen hinzufügen", "Add via Quick Settings")
                     }
                     Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
                 }
             }
         }
-        Text(tr("Über „Bearbeiten“ in den Android-Schnelleinstellungen kannst du OwlSwitch jederzeit platzieren.",
-            "Use Edit in Android Quick Settings to place OwlSwitch at any time."), color = dim)
+        Text(
+            tr(
+                "Über „Bearbeiten“ in den Android-Schnelleinstellungen kannst du OwlSwitch jederzeit platzieren.",
+                "Use Edit in Android Quick Settings to place OwlSwitch at any time.",
+            ),
+            color = dim,
+        )
     }
     Block {
         Text(tr("Benachrichtigungen", "Notifications"), fontWeight = FontWeight.Bold)
@@ -66,27 +98,46 @@ internal fun QuickSettings(background: Boolean, permanent: Boolean, update: (Boo
             var enabled by remember(key, permanent) { mutableStateOf(prefs.getBoolean(key, false)) }
             val channel = if (key == "permanent") DeviceService.NOTIFICATION_CHANNEL_ID else key
             val allowed = remember(refresh, channel) {
-                system.areNotificationsEnabled() && system.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
+                system.areNotificationsEnabled() &&
+                    system.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
             }
             if (background && key == "permanent") {
                 Text(title, fontWeight = FontWeight.Bold)
-                Text(tr("Für den Hintergrunddienst erforderlich. Über Android ausblendbar.",
-                    "Required for the background service. Hide it in Android."), color = dim)
-            } else PilotToggle(title, enabled) {
-                enabled = it
-                prefs.edit().putBoolean(key, it).apply()
-                if (key == "permanent") update(it)
-                if (it && Build.VERSION.SDK_INT >= 33 && !system.areNotificationsEnabled())
-                    permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                Text(
+                    tr(
+                        "Für den Hintergrunddienst erforderlich. Über Android ausblendbar.",
+                        "Required for the background service. Hide it in Android.",
+                    ),
+                    color = dim,
+                )
+            } else {
+                PilotToggle(title, enabled) {
+                    enabled = it
+                    prefs.edit().putBoolean(key, it).apply()
+                    if (key == "permanent") update(it)
+                    if (it && Build.VERSION.SDK_INT >= 33 && !system.areNotificationsEnabled()) {
+                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
             }
-            ActionRow("bell", tr("Android-Kategorie", "Android category"),
-                if (allowed) tr("Erlaubt", "Allowed") else tr("Blockiert", "Blocked")) {
-                context.startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    .putExtra(Settings.EXTRA_CHANNEL_ID, channel))
+            ActionRow(
+                "bell",
+                tr("Android-Kategorie", "Android category"),
+                if (allowed) tr("Erlaubt", "Allowed") else tr("Blockiert", "Blocked"),
+            ) {
+                context.startActivity(
+                    Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, channel),
+                )
             }
         }
-        Text(tr("Schnellaktionen erscheinen nur bei aktiver Steuerung und passenden Gerätefunktionen.",
-            "Quick actions require active controls and supported device features."), color = dim)
+        Text(
+            tr(
+                "Schnellaktionen erscheinen nur bei aktiver Steuerung und passenden Gerätefunktionen.",
+                "Quick actions require active controls and supported device features.",
+            ),
+            color = dim,
+        )
     }
 }

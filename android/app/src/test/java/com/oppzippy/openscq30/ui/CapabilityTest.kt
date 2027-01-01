@@ -1,8 +1,15 @@
 package com.oppzippy.openscq30.ui
 
-import com.oppzippy.openscq30.ui.deviceselection.*
+import com.oppzippy.openscq30.ui.deviceselection.AudioField
+import com.oppzippy.openscq30.ui.deviceselection.AudioKind
+import com.oppzippy.openscq30.ui.deviceselection.CapabilityReport
+import com.oppzippy.openscq30.ui.deviceselection.ModelIndex
+import com.oppzippy.openscq30.ui.deviceselection.audioKind
+import com.oppzippy.openscq30.ui.deviceselection.audioServices
 import java.util.UUID
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CapabilityTest {
@@ -29,7 +36,14 @@ class CapabilityTest {
         with(AudioField.BATTERY) {
             assertEquals("0 %", decode(byteArrayOf(0)))
             assertEquals("100 %", decode(byteArrayOf(100)))
-            for (bad in listOf(byteArrayOf(), byteArrayOf(101), byteArrayOf(-1), byteArrayOf(1, 0))) assertNull(decode(bad))
+            for (bad in listOf(
+                byteArrayOf(),
+                byteArrayOf(101),
+                byteArrayOf(-1),
+                byteArrayOf(1, 0),
+            )) {
+                assertNull(decode(bad))
+            }
         }
         with(AudioField.VOLUME) {
             assertEquals("255 / 255 · Mute", decode(byteArrayOf(-1, 1, 17)))

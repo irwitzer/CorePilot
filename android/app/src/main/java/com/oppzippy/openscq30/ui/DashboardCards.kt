@@ -3,12 +3,21 @@ package com.oppzippy.openscq30.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,11 +34,24 @@ internal fun PowerOffCard(manager: DeviceSettingsManager, categories: List<Strin
         Block(Modifier.padding(horizontal = 15.dp)) {
             Heading(tr("Automatisch ausschalten", "Power off timer")) { open() }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val columns = if (maxWidth >= 450.dp) 5 else if (timer.setting.options.size == 4) 2 else 3
+                val columns = if (maxWidth >= 450.dp) {
+                    5
+                } else if (timer.setting.options.size == 4) {
+                    2
+                } else {
+                    3
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     timer.setting.options.indices.chunked(columns).forEach { group ->
-                        Strip(group.map { timerLabel(timer.setting.localizedOptions[it]) }, group.indexOf(timer.setting.options.indexOf(timer.value))) {
-                            manager.setSettingValues(listOf("autoPowerOff" to timer.setting.options[group[it]].toValue()))
+                        Strip(
+                            group.map {
+                                timerLabel(timer.setting.localizedOptions[it])
+                            },
+                            group.indexOf(timer.setting.options.indexOf(timer.value)),
+                        ) {
+                            manager.setSettingValues(
+                                listOf("autoPowerOff" to timer.setting.options[group[it]].toValue()),
+                            )
                         }
                     }
                 }

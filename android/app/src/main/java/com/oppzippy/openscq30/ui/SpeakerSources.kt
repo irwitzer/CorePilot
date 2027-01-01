@@ -8,9 +8,23 @@ import android.media.MediaRouter2
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -27,7 +41,10 @@ internal fun String.isPilotSpeaker() = this == "SoundcoreA3118" || this == "Soun
 internal fun chooseOutput(context: Context): Boolean {
     if (Build.VERSION.SDK_INT >= 34 && runCatching {
             MediaRouter2.getInstance(context).showSystemOutputSwitcher()
-        }.getOrDefault(false)) return true
+        }.getOrDefault(false)
+    ) {
+        return true
+    }
     return runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }.isSuccess
 }
 
@@ -59,12 +76,19 @@ private class Desktop(val model: String, val lifecycle: Lifecycle) : BroadcastRe
             sent = request
             request = 0L
             resultData = "play-$sent"
-        } else resultData = "ready"
+        } else {
+            resultData = "ready"
+        }
     }
 }
 
 @Composable
-internal fun OtherSource(manager: DeviceSettingsManager, taking: Boolean, setTaking: (Boolean) -> Unit, report: (String) -> Unit) {
+internal fun OtherSource(
+    manager: DeviceSettingsManager,
+    taking: Boolean,
+    setTaking: (Boolean) -> Unit,
+    report: (String) -> Unit,
+) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val prefs = pilotPreferences()
@@ -76,8 +100,13 @@ internal fun OtherSource(manager: DeviceSettingsManager, taking: Boolean, setTak
     var online by remember(pc) { mutableStateOf(false) }
     if (BuildConfig.DEBUG && Build.VERSION.SDK_INT >= 33) {
         DisposableEffect(pc, context) {
-            context.registerReceiver(pc, IntentFilter(context.packageName + ".SPEAKER_POLL"),
-                "android.permission.DUMP", null, Context.RECEIVER_EXPORTED)
+            context.registerReceiver(
+                pc,
+                IntentFilter(context.packageName + ".SPEAKER_POLL"),
+                "android.permission.DUMP",
+                null,
+                Context.RECEIVER_EXPORTED,
+            )
             onDispose { context.unregisterReceiver(pc) }
         }
         LaunchedEffect(pc) {
@@ -92,8 +121,19 @@ internal fun OtherSource(manager: DeviceSettingsManager, taking: Boolean, setTak
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(name, maxLines = 1)
-            Text(if (online && pc.playing) tr("PC spielt", "Playing on PC") else if (online) tr("PC-Helfer verfügbar", "PC helper available") else
-                tr("Manueller Wechsel", "Manual handoff"), color = dim, fontSize = 12.sp)
+            Text(
+                if (online &&
+                    pc.playing
+                ) {
+                    tr("PC spielt", "Playing on PC")
+                } else if (online) {
+                    tr("PC-Helfer verfügbar", "PC helper available")
+                } else {
+                    tr("Manueller Wechsel", "Manual handoff")
+                },
+                color = dim,
+                fontSize = 12.sp,
+            )
         }
         if (!online) TextButton(onClick = { editing = true }) { Text(tr("Name", "Name")) }
         OutlinedButton(enabled = !taking && !(online && pc.playing), onClick = {
@@ -118,27 +158,56 @@ internal fun OtherSource(manager: DeviceSettingsManager, taking: Boolean, setTak
                         delay(200)
                         if (pc.result != null || !pc.visible()) break
                     }
-                    report(if (pc.result == true && manager.boomState() == true)
-                        tr("Wiedergabe am PC bestätigt", "PC playback confirmed") else start)
+                    report(
+                        if (pc.result == true && manager.boomState() == true) {
+                            tr("Wiedergabe am PC bestätigt", "PC playback confirmed")
+                        } else {
+                            start
+                        },
+                    )
                 } finally {
                     pc.request = 0L
                     pc.sent = 0L
                     setTaking(false)
                 }
             }
-        }) { Text(if (online && pc.playing) tr("Am PC", "On PC") else if (online) tr("Zum PC", "Play on PC") else tr("Freigeben", "Yield")) }
+        }) {
+            Text(
+                if (online &&
+                    pc.playing
+                ) {
+                    tr("Am PC", "On PC")
+                } else if (online) {
+                    tr("Zum PC", "Play on PC")
+                } else {
+                    tr("Freigeben", "Yield")
+                },
+            )
+        }
     }
     if (editing) {
         var draft by remember { mutableStateOf(alias) }
-        AlertDialog(onDismissRequest = { editing = false },
+        AlertDialog(
+            onDismissRequest = { editing = false },
             title = { Text(tr("Andere Quelle benennen", "Name other source")) },
-            text = { OutlinedTextField(draft, { draft = it.take(32) }, singleLine = true,
-                supportingText = { Text(tr("Nur als Merkhilfe. Keine Kopplung.", "Label only. Does not pair devices.")) }) },
+            text = {
+                OutlinedTextField(
+                    draft,
+                    { draft = it.take(32) },
+                    singleLine = true,
+                    supportingText = {
+                        Text(tr("Nur als Merkhilfe. Keine Kopplung.", "Label only. Does not pair devices."))
+                    },
+                )
+            },
             dismissButton = { TextButton(onClick = { editing = false }) { Text(tr("Abbrechen", "Cancel")) } },
-            confirmButton = { TextButton(onClick = {
-                alias = draft.trim()
-                prefs.edit().putString(key, alias).apply()
-                editing = false
-            }) { Text(tr("Speichern", "Save")) } })
+            confirmButton = {
+                TextButton(onClick = {
+                    alias = draft.trim()
+                    prefs.edit().putString(key, alias).apply()
+                    editing = false
+                }) { Text(tr("Speichern", "Save")) }
+            },
+        )
     }
 }

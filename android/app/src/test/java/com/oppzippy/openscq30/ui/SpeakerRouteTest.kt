@@ -2,7 +2,8 @@ package com.oppzippy.openscq30.ui
 
 import com.oppzippy.openscq30.ui.deviceselection.MediaSink
 import com.oppzippy.openscq30.ui.deviceselection.matchesSamsungRoute
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpeakerRouteTest {

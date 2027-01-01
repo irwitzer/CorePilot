@@ -1,6 +1,10 @@
 package com.oppzippy.openscq30.features.soundcoredevice.service
 
-import android.app.*
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -9,7 +13,17 @@ import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.bindings.SettingIdValuePair
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.wrapper.toValue
-import com.oppzippy.openscq30.ui.*
+import com.oppzippy.openscq30.ui.QuickActivity
+import com.oppzippy.openscq30.ui.QuickSources
+import com.oppzippy.openscq30.ui.SwitchResult
+import com.oppzippy.openscq30.ui.base
+import com.oppzippy.openscq30.ui.noise
+import com.oppzippy.openscq30.ui.noiseChoices
+import com.oppzippy.openscq30.ui.noiseLabel
+import com.oppzippy.openscq30.ui.quickSlots
+import com.oppzippy.openscq30.ui.quickSwitch
+import com.oppzippy.openscq30.ui.sources
+import com.oppzippy.openscq30.ui.tr
 import dagger.hilt.android.scopes.ServiceScoped
 import javax.inject.Inject
 
@@ -25,11 +39,13 @@ internal fun createQuickChannels(context: Context) {
         PEERS to tr("Multipoint-Schnellwechsel", "Multipoint switching"),
         NOISE to tr("Geräuschsteuerung", "Noise control"),
     )) {
-        manager.createNotificationChannel(NotificationChannel(id, title, NotificationManager.IMPORTANCE_LOW).apply {
-            setSound(null, null)
-            enableVibration(false)
-            setShowBadge(false)
-        })
+        manager.createNotificationChannel(
+            NotificationChannel(id, title, NotificationManager.IMPORTANCE_LOW).apply {
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+            },
+        )
     }
 }
 
@@ -48,8 +64,10 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
         .setVisibility(Notification.VISIBILITY_PRIVATE)
         .setContentIntent(PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java), flags))
 
-    fun minimal(): Notification = base(DeviceService.NOTIFICATION_CHANNEL_ID,
-        tr("OwlSwitch läuft im Hintergrund", "OwlSwitch is running in the background")).build()
+    fun minimal(): Notification = base(
+        DeviceService.NOTIFICATION_CHANNEL_ID,
+        tr("OwlSwitch läuft im Hintergrund", "OwlSwitch is running in the background"),
+    ).build()
 
     fun clear() {
         system.cancel(PEER_ID)
@@ -58,17 +76,29 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
         previous = emptyList()
     }
 
-    private fun action(manager: DeviceConnectionManager, channel: String, id: String, label: String,
-                       state: QuickSources? = null): Notification.Action {
+    private fun action(
+        manager: DeviceConnectionManager,
+        channel: String,
+        id: String,
+        label: String,
+        state: QuickSources? = null,
+    ): Notification.Action {
         val ask = state?.ambiguous == true
-        val intent = if (ask) Intent(context, QuickActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else Intent(QUICK_ACTION).setPackage(context.packageName)
+        val intent = if (ask) {
+            Intent(context, QuickActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } else {
+            Intent(QUICK_ACTION).setPackage(context.packageName)
+        }
         intent.putExtra("session", manager.sessionId).putExtra("kind", channel).putExtra("target", id)
             .putExtra("expected", state?.active?.toTypedArray()).putExtra("keep", state?.keep)
         // Each rendered action has its own identity so a stale tap cannot be redirected.
         val key = listOf(manager.sessionId, channel, id, state?.active, state?.keep).hashCode()
-        val pending = if (ask) PendingIntent.getActivity(context, key, intent, flags)
-            else PendingIntent.getBroadcast(context, key, intent, flags)
+        val pending = if (ask) {
+            PendingIntent.getActivity(context, key, intent, flags)
+        } else {
+            PendingIntent.getBroadcast(context, key, intent, flags)
+        }
         return Notification.Action.Builder(null, label, pending).apply {
             if (Build.VERSION.SDK_INT >= 31) setAuthenticationRequired(true)
         }.build()
@@ -91,12 +121,17 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
             previous = (state.active + released.filterNot(slots::contains)).distinct()
             val connected = state.active.filter(state.order::contains).mapNotNull(state.names::get)
             val note = base(PEERS, "$name · Multipoint").setContentText(
-                connected.joinToString(" · ").ifBlank { tr("Quelle wählen", "Choose source") })
+                connected.joinToString(" · ").ifBlank {
+                    tr("Quelle wählen", "Choose source")
+                },
+            )
             for (id in slots) note.addAction(action(manager, PEERS, id, state.names.getValue(id), state))
             system.notify(PEER_ID, note.build())
         }
         val mode = if (prefs.getBoolean(NOISE, false)) manager.noise() else null
-        if (mode == null) system.cancel(NOISE_ID) else {
+        if (mode == null) {
+            system.cancel(NOISE_ID)
+        } else {
             val note = base(NOISE, "$name · " + noiseLabel(mode))
             noiseChoices.forEach { note.addAction(action(manager, NOISE, it, noiseLabel(it))) }
             system.notify(NOISE_ID, note.build())
@@ -114,8 +149,15 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
                 manager.device.setSettingValues(listOf(SettingIdValuePair("ambientSoundMode", id.toValue())))
                 true
             }
-            PEERS -> manager.quickSwitch(prefs, id, intent.getStringArrayExtra("expected")?.toList()
-                ?: return false, intent.getStringExtra("keep")) == SwitchResult.CONNECTED
+
+            PEERS -> manager.quickSwitch(
+                prefs,
+                id,
+                intent.getStringArrayExtra("expected")?.toList()
+                    ?: return false,
+                intent.getStringExtra("keep"),
+            ) == SwitchResult.CONNECTED
+
             else -> false
         }
     }

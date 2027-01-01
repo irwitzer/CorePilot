@@ -228,7 +228,7 @@ fn list_settings_json() {
                 "TrebleReducer"
               ],
               "localizedOptions": [
-                "Soundcore Signature",
+                "Neutral",
                 "Acoustic",
                 "Bass Booster",
                 "Bass Reducer",
@@ -406,7 +406,7 @@ fn list_settings_json_no_categories() {
             "TrebleReducer"
           ],
           "localizedOptions": [
-            "Soundcore Signature",
+            "Neutral",
             "Acoustic",
             "Bass Booster",
             "Bass Reducer",

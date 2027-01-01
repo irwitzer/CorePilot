@@ -45,8 +45,11 @@ internal fun audioLinks(includeCalls: Boolean = false): Set<String>? {
         var disposed = false
         fun refresh() {
             links = try {
-                if (proxies.isEmpty() || adapter?.isEnabled != true) null
-                else proxies.values.flatMap { it.connectedDevices }.mapTo(mutableSetOf()) { it.address.uppercase() }
+                if (proxies.isEmpty() || adapter?.isEnabled != true) {
+                    null
+                } else {
+                    proxies.values.flatMap { it.connectedDevices }.mapTo(mutableSetOf()) { it.address.uppercase() }
+                }
             } catch (_: SecurityException) {
                 null
             }

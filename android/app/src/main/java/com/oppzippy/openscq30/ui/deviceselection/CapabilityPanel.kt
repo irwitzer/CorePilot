@@ -1,9 +1,23 @@
 package com.oppzippy.openscq30.ui.deviceselection
 
 import android.content.Context
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -45,29 +59,34 @@ internal fun CapabilityPanel(
 
     // One effect owns both pending and active checks. A second effect changing
     // its own key during initial composition can cancel the first SDP request.
-    if (requested) LaunchedEffect(address, live, owner) {
-        if (!live) {
-            if (report.all.isEmpty()) {
-                report = inspect(context, address, false) {}.copy(timestamp = 0)
-            }
-            return@LaunchedEffect
-        }
-        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            if (!requested) return@repeatOnLifecycle
-            val previous = cache.load()
-            cache.consume()
-            try {
-                val result = inspect(context, address, true) { report = it }
-                if (requested) {
-                    cache.save(result)
-                    report = if (result.all.isEmpty() && previous.all.isNotEmpty())
-                        previous.copy(phase = result.phase) else result
+    if (requested) {
+        LaunchedEffect(address, live, owner) {
+            if (!live) {
+                if (report.all.isEmpty()) {
+                    report = inspect(context, address, false) {}.copy(timestamp = 0)
                 }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                report = report.copy(phase = ScanPhase.CANCELLED)
-                throw cancelled
-            } finally {
-                requested = false
+                return@LaunchedEffect
+            }
+            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                if (!requested) return@repeatOnLifecycle
+                val previous = cache.load()
+                cache.consume()
+                try {
+                    val result = inspect(context, address, true) { report = it }
+                    if (requested) {
+                        cache.save(result)
+                        report = if (result.all.isEmpty() && previous.all.isNotEmpty()) {
+                            previous.copy(phase = result.phase)
+                        } else {
+                            result
+                        }
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    report = report.copy(phase = ScanPhase.CANCELLED)
+                    throw cancelled
+                } finally {
+                    requested = false
+                }
             }
         }
     }
@@ -77,8 +96,13 @@ internal fun CapabilityPanel(
         if (requested && !live) {
             Text(tr("Start beim Öffnen mit aktiver Audioverbindung.", "Starts when opened with an active audio link."))
         } else {
-            Text(if (running && report.phase == ScanPhase.IDLE) tr("Prüfung startet …", "Starting check …")
-                else report.phase.label())
+            Text(
+                if (running && report.phase == ScanPhase.IDLE) {
+                    tr("Prüfung startet …", "Starting check …")
+                } else {
+                    report.phase.label()
+                },
+            )
         }
         if (running) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (report.all.isNotEmpty()) {
@@ -86,27 +110,54 @@ internal fun CapabilityPanel(
                 if (report.services.isNotEmpty()) add(if (report.sdp) "SDP" else tr("Cache", "Cache"))
                 if (report.gatt.isNotEmpty()) add("GATT")
             }
-            val time = if (report.timestamp == 0L) "" else " · " + DateFormat.getDateTimeInstance(
-                DateFormat.SHORT, DateFormat.SHORT
-            ).format(Date(report.timestamp))
+            val time = if (report.timestamp == 0L) {
+                ""
+            } else {
+                " · " + DateFormat.getDateTimeInstance(
+                    DateFormat.SHORT,
+                    DateFormat.SHORT,
+                ).format(Date(report.timestamp))
+            }
             Text(sources.joinToString(" + ") + time, style = MaterialTheme.typography.bodySmall)
-            Text(report.known.values.joinToString(" · ").ifBlank { tr("Keine bekannten Dienste gemeldet", "No recognized services reported") })
+            Text(
+                report.known.values.joinToString(" · ").ifBlank {
+                    tr("Keine bekannten Dienste gemeldet", "No recognized services reported")
+                },
+            )
             report.readings.forEach { Text(tr(it.field.de, it.field.en) + " · " + it.value) }
             if (report.unread > 0) Text(tr("Nicht lesbare Werte", "Unreadable values") + " · " + report.unread)
             TextButton(onClick = { details = !details }) {
-                Text(if (details) tr("Details ausblenden", "Hide details")
-                    else tr("Dienste anzeigen", "Show services") + " (${report.all.size})")
+                Text(
+                    if (details) {
+                        tr("Details ausblenden", "Hide details")
+                    } else {
+                        tr("Dienste anzeigen", "Show services") + " (${report.all.size})"
+                    },
+                )
             }
             if (details) {
                 for (id in report.all.sorted()) {
-                    val source = if (id in report.gatt) "GATT" else if (report.sdp) "SDP" else "Cache"
-                    Text("$source · " + (audioServices[id] ?: id.toString()), style = MaterialTheme.typography.bodySmall)
+                    val source = if (id in report.gatt) {
+                        "GATT"
+                    } else if (report.sdp) {
+                        "SDP"
+                    } else {
+                        "Cache"
+                    }
+                    Text(
+                        "$source · " + (audioServices[id] ?: id.toString()),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
         }
-        Text(tr("Bis zu 32 Dienstkennungen und 8 Standardwerte. Multipoint und Lautstärkesynchronisation bleiben ungeprüft.",
-            "Up to 32 service identifiers and 8 standard values. Multipoint and volume sync remain unverified."),
-            style = MaterialTheme.typography.bodySmall)
+        Text(
+            tr(
+                "Bis zu 32 Dienstkennungen und 8 Standardwerte. Multipoint und Lautstärkesynchronisation bleiben ungeprüft.",
+                "Up to 32 service identifiers and 8 standard values. Multipoint and volume sync remain unverified.",
+            ),
+            style = MaterialTheme.typography.bodySmall,
+        )
         if (requested) {
             OutlinedButton(onClick = {
                 cache.consume()

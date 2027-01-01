@@ -1,17 +1,37 @@
 @file:Suppress("DEPRECATION")
 @file:android.annotation.SuppressLint("MissingPermission")
+
 package com.oppzippy.openscq30.ui.deviceselection
 
-import android.content.*
-import android.media.*
+import android.content.Intent
+import android.media.AudioManager
 import android.provider.Settings
 import android.view.KeyEvent
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -19,8 +39,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.oppzippy.openscq30.ui.*
-import kotlinx.coroutines.*
+import com.oppzippy.openscq30.ui.audioLinks
+import com.oppzippy.openscq30.ui.pilotPreferences
+import com.oppzippy.openscq30.ui.rememberAudioConnect
+import com.oppzippy.openscq30.ui.tr
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun BasicDetails(
@@ -53,18 +81,29 @@ internal fun BasicDetails(
     }
     Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(onClick = close, modifier = Modifier.align(Alignment.Start)) { Text(tr("‹ Zurück", "‹ Back")) }
+            Column(
+                Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TextButton(onClick = close, modifier = Modifier.align(Alignment.Start)) {
+                    Text(tr("‹ Zurück", "‹ Back"))
+                }
                 Image(painterResource(entry.artwork()), null, Modifier.fillMaxWidth().height(126.dp))
                 Text(name ?: entry.alias, style = MaterialTheme.typography.headlineSmall)
                 Text(if (live) tr("Audio verbunden", "Audio connected") else tr("Nicht verbunden", "Disconnected"))
                 Text(tr("Basismodus · Android verwaltet die Kopplung.", "Basic mode · Android manages pairing."))
                 if (retry != null) {
-                    Text(if (live) tr(
-                        "Die Modellsteuerung antwortet nicht. Falls eine andere App oder ein zweites Gerät die Steuerung nutzt, beende sie dort. Bluetooth kann verbunden bleiben.",
-                        "Model controls are unavailable. If another app or device is controlling this product, close its controls. Bluetooth can stay connected.",
-                    ) else tr("Die Steuerung ist nicht erreichbar.", "Controls unavailable."))
+                    Text(
+                        if (live) {
+                            tr(
+                                "Die Modellsteuerung antwortet nicht. Falls eine andere App oder ein zweites Gerät die Steuerung nutzt, beende sie dort. Bluetooth kann verbunden bleiben.",
+                                "Model controls are unavailable. If another app or device is controlling this product, close its controls. Bluetooth can stay connected.",
+                            )
+                        } else {
+                            tr("Die Steuerung ist nicht erreichbar.", "Controls unavailable.")
+                        },
+                    )
                     Button(onClick = retry) { Text(tr("Steuerung erneut versuchen", "Retry controls")) }
                 }
                 if (upgrade != null) {
@@ -72,34 +111,65 @@ internal fun BasicDetails(
                 }
                 CapabilityPanel(address, live)
                 HorizontalDivider()
-                Text(if (output) tr("Android-Medienausgabe aktiv", "Android media output active")
-                    else tr("Medienausgabe nicht eindeutig zugeordnet", "Media route not confirmed"))
+                Text(
+                    if (output) {
+                        tr("Android-Medienausgabe aktiv", "Android media output active")
+                    } else {
+                        tr("Medienausgabe nicht eindeutig zugeordnet", "Media route not confirmed")
+                    },
+                )
                 if (output) {
-                    Text(if (playing) tr("Wiedergabe aktiv", "Playing") else tr("Keine aktive Musik", "No music playing"))
+                    Text(
+                        if (playing) {
+                            tr(
+                                "Wiedergabe aktiv",
+                                "Playing",
+                            )
+                        } else {
+                            tr("Keine aktive Musik", "No music playing")
+                        },
+                    )
                     Row {
                         fun volume(direction: Int) {
-                            if (live && audio.isOutput(address, context) && !audio.isVolumeFixed) runCatching {
-                                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+                            if (live && audio.isOutput(address, context) && !audio.isVolumeFixed) {
+                                runCatching {
+                                    audio.adjustStreamVolume(
+                                        AudioManager.STREAM_MUSIC,
+                                        direction,
+                                        AudioManager.FLAG_SHOW_UI,
+                                    )
+                                }
                             }
                         }
                         TextButton(enabled = !audio.isVolumeFixed, onClick = { volume(-1) }) { Text("−") }
                         OutlinedButton(onClick = {
-                            if (live && audio.isOutput(address, context)) runCatching {
-                                for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP))
-                                    audio.dispatchMediaKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+                            if (live && audio.isOutput(address, context)) {
+                                runCatching {
+                                    for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                                        audio.dispatchMediaKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+                                    }
+                                }
                             }
                         }) { Text("Play / Pause") }
                         TextButton(enabled = !audio.isVolumeFixed, onClick = { volume(1) }) { Text("+") }
                     }
                 }
                 TextButton(onClick = { editing = true }) { Text(tr("Anzeigename", "Display name")) }
-                if (!live) Button(onClick = { connect(address) }) {
-                    Text(tr("Verbinden", "Connect"))
+                if (!live) {
+                    Button(onClick = { connect(address) }) {
+                        Text(tr("Verbinden", "Connect"))
+                    }
                 }
                 TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) {
                     Text(tr("Bluetooth-Einstellungen", "Bluetooth settings"))
                 }
-                if (remove != null) TextButton(onClick = { deleting = true }) { Text(tr("Aus OwlSwitch entfernen", "Remove from OwlSwitch")) }
+                if (remove !=
+                    null
+                ) {
+                    TextButton(onClick = {
+                        deleting = true
+                    }) { Text(tr("Aus OwlSwitch entfernen", "Remove from OwlSwitch")) }
+                }
             }
         }
     }
@@ -110,19 +180,45 @@ internal fun BasicDetails(
             name = value
             editing = false
         }
-        AlertDialog(onDismissRequest = { editing = false }, text = { Column {
-            OutlinedTextField(input, { input = it.take(36) }, singleLine = true)
-            TextButton(onClick = { save(null) }) { Text(tr("Android-Namen verwenden", "Use Android name")) }
-            AndroidAliasButton(address, input) { save(null) }
-        } }, confirmButton = { TextButton(enabled = input.isNotBlank(), onClick = { save(input.trim()) }) { Text(tr("Speichern", "Save")) } },
-            dismissButton = { TextButton(onClick = { editing = false }) { Text(tr("Abbrechen", "Cancel")) } })
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            text = {
+                Column {
+                    OutlinedTextField(input, { input = it.take(36) }, singleLine = true)
+                    TextButton(onClick = { save(null) }) { Text(tr("Android-Namen verwenden", "Use Android name")) }
+                    AndroidAliasButton(address, input) { save(null) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = input.isNotBlank(), onClick = {
+                    save(input.trim())
+                }) { Text(tr("Speichern", "Save")) }
+            },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text(tr("Abbrechen", "Cancel")) } },
+        )
     }
-    if (deleting && remove != null) AlertDialog(onDismissRequest = { deleting = false }, title = { Text(name ?: entry.alias) },
-        text = { Text(tr("Aus OwlSwitch entfernen? Die Kopplung bleibt erhalten.", "Remove from OwlSwitch? Android pairing is preserved.")) },
-        confirmButton = { TextButton(onClick = {
-            AudioCache(context, address).clear()
-            prefs.edit().remove("name-$address").apply()
-            remove()
-        }) { Text(tr("Entfernen", "Remove")) } },
-        dismissButton = { TextButton(onClick = { deleting = false }) { Text(tr("Abbrechen", "Cancel")) } })
+    if (deleting &&
+        remove != null
+    ) {
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(name ?: entry.alias) },
+            text = {
+                Text(
+                    tr(
+                        "Aus OwlSwitch entfernen? Die Kopplung bleibt erhalten.",
+                        "Remove from OwlSwitch? Android pairing is preserved.",
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    AudioCache(context, address).clear()
+                    prefs.edit().remove("name-$address").apply()
+                    remove()
+                }) { Text(tr("Entfernen", "Remove")) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text(tr("Abbrechen", "Cancel")) } },
+        )
+    }
 }

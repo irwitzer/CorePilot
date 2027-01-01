@@ -15,7 +15,9 @@ internal fun eligibleFields(preset: QuickPreset): Set<String> {
     return fields.keys.filterTo(mutableSetOf()) { id ->
         if (id in equalizer && activeEq.any { it != id }) return@filterTo false
         when (id) {
-            "dualConnections", "dualConnectionsDevices", "autoPowerOff", "powerOff", "boomPlayback", "boomRefresh" -> false
+            "dualConnections", "dualConnectionsDevices", "autoPowerOff", "powerOff",
+            "boomPlayback", "boomRefresh",
+            -> false
 
             "transparencyMode" -> mode == "Transparency"
 

@@ -1,11 +1,19 @@
 @file:android.annotation.SuppressLint("MissingPermission")
 @file:Suppress("DEPRECATION")
+
 package com.oppzippy.openscq30.ui
 
 import android.Manifest
-import android.bluetooth.*
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothStatusCodes
 import android.companion.CompanionDeviceManager
-import android.content.*
+import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -14,8 +22,20 @@ import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -48,7 +68,11 @@ private data class Attempt(
 
 /** Only explicit taps enter this flow. Never scan, pair or open Settings during auto-connect. */
 @Composable
-internal fun rememberAudioConnect(links: Set<String>?, busy: (Boolean) -> Unit = {}, ready: (String) -> Unit): (String) -> Unit {
+internal fun rememberAudioConnect(
+    links: Set<String>?,
+    busy: (Boolean) -> Unit = {},
+    ready: (String) -> Unit,
+): (String) -> Unit {
     val activity = LocalActivity.current!!
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val resumed by lifecycle.currentStateFlow.collectAsState()
@@ -57,25 +81,37 @@ internal fun rememberAudioConnect(links: Set<String>?, busy: (Boolean) -> Unit =
     SideEffect { busy(pending != null) }
     val permission = Manifest.permission.BLUETOOTH_CONNECT
     val permissionPrompt = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        pending = pending?.copy(stage = when {
-            ok -> Stage.CHECK
-            ActivityCompat.shouldShowRequestPermissionRationale(activity, permission) -> Stage.DENIED
-            else -> Stage.BLOCKED
-        })
+        pending = pending?.copy(
+            stage = when {
+                ok -> Stage.CHECK
+                ActivityCompat.shouldShowRequestPermissionRationale(activity, permission) -> Stage.DENIED
+                else -> Stage.BLOCKED
+            },
+        )
     }
     val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         pending = pending?.copy(stage = Stage.CHECK, returned = true)
     }
     fun system(app: Boolean = false) {
-        val intent = if (app) Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.parse("package:" + activity.packageName)) else Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+        val intent = if (app) {
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + activity.packageName),
+            )
+        } else {
+            Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+        }
         pending?.trace?.mark(Event.AUDIO_SETTINGS)
         pending = pending?.copy(stage = Stage.SYSTEM)
         try {
             settings.launch(intent)
         } catch (_: ActivityNotFoundException) {
             pending = null
-            Toast.makeText(activity, tr("Einstellungen nicht verfügbar", "Settings unavailable"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                activity,
+                tr("Einstellungen nicht verfügbar", "Settings unavailable"),
+                Toast.LENGTH_SHORT,
+            ).show()
         }
     }
 
@@ -88,13 +124,20 @@ internal fun rememberAudioConnect(links: Set<String>?, busy: (Boolean) -> Unit =
                 override fun onReceive(context: Context, intent: Intent) {
                     if (intent.action == BluetoothAdapter.ACTION_STATE_CHANGED ||
                         intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)?.address == address
-                    ) revision++
+                    ) {
+                        revision++
+                    }
                 }
             }
-            ContextCompat.registerReceiver(activity, receiver, IntentFilter().apply {
-                addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
-                addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
-            }, ContextCompat.RECEIVER_EXPORTED)
+            ContextCompat.registerReceiver(
+                activity,
+                receiver,
+                IntentFilter().apply {
+                    addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+                    addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+                },
+                ContextCompat.RECEIVER_EXPORTED,
+            )
             onDispose { activity.unregisterReceiver(receiver) }
         }
         // Timeout is a ceiling. Successful broadcasts advance immediately.
@@ -109,9 +152,14 @@ internal fun rememberAudioConnect(links: Set<String>?, busy: (Boolean) -> Unit =
         }
         LaunchedEffect(request, linked, revision, resumed) {
             if (pending != request || resumed != Lifecycle.State.RESUMED ||
-                request.stage !in setOf(Stage.CHECK, Stage.POWER, Stage.PAIR, Stage.AUDIO)) return@LaunchedEffect
+                request.stage !in setOf(Stage.CHECK, Stage.POWER, Stage.PAIR, Stage.AUDIO)
+            ) {
+                return@LaunchedEffect
+            }
             fun fallback(afterDirect: Boolean = false) {
-                if (request.returned) pending = null else {
+                if (request.returned) {
+                    pending = null
+                } else {
                     if (afterDirect) pending = request.copy(directRequested = true)
                     system()
                 }
@@ -126,35 +174,58 @@ internal fun rememberAudioConnect(links: Set<String>?, busy: (Boolean) -> Unit =
                     ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED
                 val device = adapter.getRemoteDevice(address)
                 val state = adapter.state
-                val bond = if (granted && state == BluetoothAdapter.STATE_ON) device.bondState else BluetoothDevice.ERROR
+                val bond = if (granted &&
+                    state == BluetoothAdapter.STATE_ON
+                ) {
+                    device.bondState
+                } else {
+                    BluetoothDevice.ERROR
+                }
                 if (request.stage == Stage.PAIR && bond == BluetoothDevice.BOND_NONE) {
                     // A rejected bond must never relaunch the system pairing dialog.
                     if (state == BluetoothAdapter.STATE_ON) {
                         pending = null
-                        Toast.makeText(activity, tr("Kopplung abgebrochen", "Pairing cancelled"), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            activity,
+                            tr("Kopplung abgebrochen", "Pairing cancelled"),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                         return@LaunchedEffect
                     }
                 }
                 when (audioStep(granted, state, bond, linked, Build.VERSION.SDK_INT >= 37)) {
                     AudioStep.PERMISSION -> {
-                        if (request.returned) pending = null else {
+                        if (request.returned) {
+                            pending = null
+                        } else {
                             pending = request.copy(stage = Stage.PERMISSION)
                             permissionPrompt.launch(permission)
                         }
                     }
+
                     AudioStep.OPEN -> {
                         request.trace.mark(Event.AUDIO_READY)
                         pending = null
                         onReady(address)
                     }
+
                     AudioStep.SETTINGS -> fallback()
-                    AudioStep.WAIT -> pending = request.copy(stage =
-                        if (state == BluetoothAdapter.STATE_TURNING_ON) Stage.POWER else Stage.PAIR)
+
+                    AudioStep.WAIT -> pending = request.copy(
+                        stage =
+                            if (state == BluetoothAdapter.STATE_TURNING_ON) Stage.POWER else Stage.PAIR,
+                    )
+
                     AudioStep.PAIR -> {
-                        if (request.returned) pending = null
-                        else if (device.createBond()) pending = request.copy(stage = Stage.PAIR)
-                        else fallback()
+                        if (request.returned) {
+                            pending = null
+                        } else if (device.createBond()) {
+                            pending = request.copy(stage = Stage.PAIR)
+                        } else {
+                            fallback()
+                        }
                     }
+
                     AudioStep.DIRECT -> {
                         if (request.stage == Stage.AUDIO) return@LaunchedEffect
                         if (request.directRequested) {
@@ -166,17 +237,29 @@ internal fun rememberAudioConnect(links: Set<String>?, busy: (Boolean) -> Unit =
                                 ?.any { it.deviceMacAddress?.toString() == address } == true
                         if (!associated || Build.VERSION.SDK_INT < 37) {
                             fallback()
-                        } else when (device.connect()) {
-                            BluetoothStatusCodes.SUCCESS -> pending = request.copy(stage = Stage.AUDIO, directRequested = true)
-                            BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED -> pending = request.copy(stage = Stage.DENIED)
-                            BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION ->
-                                pending = request.copy(stage = Stage.BLOCKED)
-                            BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED -> {
-                                if (device.bondState == BluetoothDevice.BOND_NONE && device.createBond())
-                                    pending = request.copy(stage = Stage.PAIR)
-                                else fallback()
+                        } else {
+                            when (device.connect()) {
+                                BluetoothStatusCodes.SUCCESS ->
+                                    pending =
+                                        request.copy(stage = Stage.AUDIO, directRequested = true)
+
+                                BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED ->
+                                    pending =
+                                        request.copy(stage = Stage.DENIED)
+
+                                BluetoothStatusCodes.ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION ->
+                                    pending = request.copy(stage = Stage.BLOCKED)
+
+                                BluetoothStatusCodes.ERROR_DEVICE_NOT_BONDED -> {
+                                    if (device.bondState == BluetoothDevice.BOND_NONE && device.createBond()) {
+                                        pending = request.copy(stage = Stage.PAIR)
+                                    } else {
+                                        fallback()
+                                    }
+                                }
+
+                                else -> fallback(afterDirect = true)
                             }
-                            else -> fallback(afterDirect = true)
                         }
                     }
                 }
@@ -188,25 +271,39 @@ internal fun rememberAudioConnect(links: Set<String>?, busy: (Boolean) -> Unit =
         }
         val blocked = request.stage == Stage.BLOCKED
         val prompt = when (request.stage) {
-            Stage.BLOCKED -> tr("Bitte „Geräte in der Nähe“ in den App-Berechtigungen erlauben.", "Allow Nearby devices in app permissions.")
-            Stage.DENIED -> tr("Bluetooth-Zugriff nicht erlaubt. Bitte Berechtigungen und Systemvorgaben prüfen.", "Bluetooth access denied. Check permissions and system restrictions.")
+            Stage.BLOCKED -> tr(
+                "Bitte „Geräte in der Nähe“ in den App-Berechtigungen erlauben.",
+                "Allow Nearby devices in app permissions.",
+            )
+
+            Stage.DENIED -> tr(
+                "Bluetooth-Zugriff nicht erlaubt. Bitte Berechtigungen und Systemvorgaben prüfen.",
+                "Bluetooth access denied. Check permissions and system restrictions.",
+            )
+
             Stage.TIMEOUT -> tr("Keine Audioverbindung bestätigt.", "Audio connection not confirmed.")
+
             Stage.AUDIO -> tr("Audio wird verbunden …", "Connecting audio …")
+
             Stage.PAIR -> tr("Kopplung bestätigen …", "Confirm pairing …")
+
             Stage.POWER -> tr("Bluetooth startet …", "Starting Bluetooth …")
+
             else -> null
         }
-        if (prompt != null) AlertDialog(
-            onDismissRequest = { pending = null },
-            title = { Text("Bluetooth") },
-            text = { Text(prompt) },
-            confirmButton = {
-                TextButton(onClick = { system(blocked || request.stage == Stage.DENIED) }) {
-                    Text(tr("Einstellungen", "Settings"))
-                }
-            },
-            dismissButton = { TextButton(onClick = { pending = null }) { Text(tr("Schließen", "Close")) } },
-        )
+        if (prompt != null) {
+            AlertDialog(
+                onDismissRequest = { pending = null },
+                title = { Text("Bluetooth") },
+                text = { Text(prompt) },
+                confirmButton = {
+                    TextButton(onClick = { system(blocked || request.stage == Stage.DENIED) }) {
+                        Text(tr("Einstellungen", "Settings"))
+                    }
+                },
+                dismissButton = { TextButton(onClick = { pending = null }) { Text(tr("Schließen", "Close")) } },
+            )
+        }
     }
     return { address -> if (pending == null) pending = Attempt(address.uppercase()) }
 }

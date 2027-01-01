@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +29,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -111,10 +111,18 @@ internal fun PilotSound(manager: DeviceSettingsManager, onOpen: (String) -> Unit
                 if (boom != null) {
                     BoomProfiles(manager, boom)
                     if (boom.value != "Custom") {
-                        Text(tr("Die Regler zeigen deine gespeicherte eigene Kurve. Eine Änderung aktiviert sie.",
-                            "The sliders show your stored custom curve. Editing activates it."), color = dim, fontSize = 13.sp)
+                        Text(
+                            tr(
+                                "Die Regler zeigen deine gespeicherte eigene Kurve. Eine Änderung aktiviert sie.",
+                                "The sliders show your stored custom curve. Editing activates it.",
+                            ),
+                            color = dim,
+                            fontSize = 13.sp,
+                        )
                     }
-                } else Heading("Equalizer", tr("Profile", "Profiles")) { onOpen("equalizer") }
+                } else {
+                    Heading("Equalizer", tr("Profile", "Profiles")) { onOpen("equalizer") }
+                }
                 if (eq != null && eq.value.size >= 2 && eq.value.size == eq.setting.bandHz.size &&
                     eq.setting.max > eq.setting.min
                 ) {
@@ -125,7 +133,9 @@ internal fun PilotSound(manager: DeviceSettingsManager, onOpen: (String) -> Unit
                     if (boom != null && custom != null && custom.setting.options.isNotEmpty()) {
                         Row(Modifier.horizontalScroll(rememberScrollState())) {
                             custom.setting.options.forEach { profile ->
-                                TextButton(onClick = { manager.setSettingValues(listOf("customEqualizerProfile" to profile.toValue())) }) {
+                                TextButton(onClick = {
+                                    manager.setSettingValues(listOf("customEqualizerProfile" to profile.toValue()))
+                                }) {
                                     Text(profile)
                                 }
                             }

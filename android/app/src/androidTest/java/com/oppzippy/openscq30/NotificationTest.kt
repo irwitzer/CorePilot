@@ -8,23 +8,37 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.oppzippy.openscq30.actions.addAndConnectToDemoDevice
-import com.oppzippy.openscq30.features.soundcoredevice.service.*
+import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
+import com.oppzippy.openscq30.features.soundcoredevice.service.NOISE
+import com.oppzippy.openscq30.features.soundcoredevice.service.NOISE_ID
+import com.oppzippy.openscq30.features.soundcoredevice.service.PEERS
+import com.oppzippy.openscq30.features.soundcoredevice.service.PEER_ID
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
 import com.oppzippy.openscq30.lib.bindings.newSessionWithInMemoryDb
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.hilt.OpenSCQ30SessionModule
-import com.oppzippy.openscq30.ui.*
+import com.oppzippy.openscq30.ui.noise
+import com.oppzippy.openscq30.ui.noiseChoices
+import com.oppzippy.openscq30.ui.noiseLabel
+import com.oppzippy.openscq30.ui.sources
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
 import kotlinx.coroutines.runBlocking
-import org.junit.*
-import org.junit.Assert.*
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
 
 @UninstallModules(OpenSCQ30SessionModule::class)
 @HiltAndroidTest
 class NotificationTest : OpenSCQ30RootTestBase() {
     @BindValue val session: OpenScq30Session = runBlocking { newSessionWithInMemoryDb() }
+
     @get:Rule(order = 0)
     val notificationPermissionRule: GrantPermissionRule =
         GrantPermissionRule.grant(android.Manifest.permission.POST_NOTIFICATIONS)

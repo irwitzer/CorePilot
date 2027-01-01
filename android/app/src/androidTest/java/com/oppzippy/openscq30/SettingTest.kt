@@ -5,18 +5,18 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -24,8 +24,8 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
-import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import com.oppzippy.openscq30.actions.addAndConnectToDemoDevice
 import com.oppzippy.openscq30.extensions.assertRangeValueApproxEquals
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
@@ -49,11 +49,23 @@ class SettingTest : OpenSCQ30RootTestBase() {
 
     @Test
     fun backupRoundTrip() = runBlocking {
-        val ctx = object : android.content.ContextWrapper(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext) {
-            override fun getSharedPreferences(name: String, mode: Int) = baseContext.getSharedPreferences("isolated-$name", mode)
+        val ctx = object : android.content.ContextWrapper(
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext,
+        ) {
+            override fun getSharedPreferences(name: String, mode: Int) =
+                baseContext.getSharedPreferences("isolated-$name", mode)
         }
-        val db = androidx.room.Room.inMemoryDatabaseBuilder(ctx, com.oppzippy.openscq30.room.AppDatabase::class.java).build()
-        val archive = com.oppzippy.openscq30.ui.settings.SettingsArchive(ctx, dagger.Lazy { session }, dagger.Lazy { db })
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(
+            ctx,
+            com.oppzippy.openscq30.room.AppDatabase::class.java,
+        ).build()
+        val archive = com.oppzippy.openscq30.ui.settings.SettingsArchive(
+            ctx,
+            dagger.Lazy {
+                session
+            },
+            dagger.Lazy { db },
+        )
         val file = java.io.File.createTempFile("test", ".corepilot", ctx.cacheDir)
         val uri = android.net.Uri.fromFile(file)
         val prefs = ctx.getSharedPreferences("pilot", 0)
@@ -84,7 +96,9 @@ class SettingTest : OpenSCQ30RootTestBase() {
         awaitText("Not connected")
         composeRule.onNodeWithText("Start demo").assertExists()
         composeRule.onNodeWithText("Add device").performClick()
-        composeRule.waitUntil(5000) { composeRule.onAllNodes(hasText("Choose model manually")).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodes(hasText("Choose model manually")).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Choose model manually").performClick()
         composeRule.waitUntil(5000) { composeRule.onAllNodesWithTag("modelList").fetchSemanticsNodes().isNotEmpty() }
     }
@@ -113,7 +127,8 @@ class SettingTest : OpenSCQ30RootTestBase() {
         awaitText("Multipoint")
         val strip = composeRule.onNodeWithTag("peer-strip")
         fun atEnd(): Boolean {
-            val axis = strip.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange]
+            val semantics = strip.fetchSemanticsNode().config
+            val axis = semantics[androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange]
             return axis.value() == axis.maxValue()
         }
         strip.performTouchInput { swipeLeft() }

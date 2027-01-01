@@ -1,5 +1,6 @@
 @file:android.annotation.SuppressLint("MissingPermission")
 @file:Suppress("DEPRECATION")
+
 package com.oppzippy.openscq30.ui.deviceselection
 
 import android.bluetooth.BluetoothDevice
@@ -12,13 +13,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.UUID
 
 private const val DEADLINE_MS = 70_000L
 
@@ -47,15 +48,25 @@ internal suspend fun inspectAudio(
             if (classic) {
                 update(report.copy(phase = ScanPhase.SDP))
                 val refreshed = refreshServices(context, device)
-                if (refreshed != null) update(report.copy(services = refreshed, sdp = true))
-                else complete = false
+                if (refreshed != null) {
+                    update(report.copy(services = refreshed, sdp = true))
+                } else {
+                    complete = false
+                }
             }
             if (le && device.bondState == BluetoothDevice.BOND_BONDED) {
                 update(report.copy(phase = ScanPhase.GATT))
                 val discovered = withContext(Dispatchers.IO) {
                     inspectGatt(context, device) { services, readings, unread ->
                         withContext(Dispatchers.Main.immediate) {
-                            update(report.copy(phase = ScanPhase.READING, gatt = services, readings = readings, unread = unread))
+                            update(
+                                report.copy(
+                                    phase = ScanPhase.READING,
+                                    gatt = services,
+                                    readings = readings,
+                                    unread = unread,
+                                ),
+                            )
                         }
                     }
                 }
@@ -79,13 +90,23 @@ private suspend fun refreshServices(context: Context, device: BluetoothDevice): 
         override fun onReceive(c: Context, intent: Intent) {
             if (intent.action == BluetoothDevice.ACTION_UUID &&
                 intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE) == device
-            ) reply.complete(!intent.getParcelableArrayExtra(BluetoothDevice.EXTRA_UUID).isNullOrEmpty())
+            ) {
+                reply.complete(!intent.getParcelableArrayExtra(BluetoothDevice.EXTRA_UUID).isNullOrEmpty())
+            }
         }
     }
-    ContextCompat.registerReceiver(context, receiver, IntentFilter(BluetoothDevice.ACTION_UUID), ContextCompat.RECEIVER_EXPORTED)
+    ContextCompat.registerReceiver(
+        context,
+        receiver,
+        IntentFilter(BluetoothDevice.ACTION_UUID),
+        ContextCompat.RECEIVER_EXPORTED,
+    )
     return try {
-        if (!device.fetchUuidsWithSdp() || withTimeoutOrNull(18_000) { reply.await() } != true) null
-        else device.uuids.orEmpty().map { it.uuid }.toSet().takeIf { it.isNotEmpty() }
+        if (!device.fetchUuidsWithSdp() || withTimeoutOrNull(18_000) { reply.await() } != true) {
+            null
+        } else {
+            device.uuids.orEmpty().map { it.uuid }.toSet().takeIf { it.isNotEmpty() }
+        }
     } finally {
         context.unregisterReceiver(receiver)
     }
@@ -117,7 +138,12 @@ private class ReadSession : BluetoothGattCallback() {
         replies.trySend(Reply(characteristic, characteristic.value?.copyOf(), status))
     }
 
-    override fun onCharacteristicRead(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
+    override fun onCharacteristicRead(
+        gatt: BluetoothGatt,
+        characteristic: BluetoothGattCharacteristic,
+        value: ByteArray,
+        status: Int,
+    ) {
         replies.trySend(Reply(characteristic, value.copyOf(), status))
     }
 }
@@ -130,7 +156,8 @@ private suspend fun inspectGatt(
     publish: suspend (Set<UUID>, List<Reading>, Int) -> Unit,
 ): Boolean {
     val session = ReadSession()
-    val gatt = device.connectGatt(context.applicationContext, false, session, BluetoothDevice.TRANSPORT_LE) ?: return false
+    val gatt =
+        device.connectGatt(context.applicationContext, false, session, BluetoothDevice.TRANSPORT_LE) ?: return false
     try {
         if (withTimeoutOrNull(12_000) { session.connected.await() } != true) return false
         if (!gatt.discoverServices() || withTimeoutOrNull(10_000) { session.discovered.await() } != true) return false
@@ -157,7 +184,9 @@ private suspend fun inspectGatt(
                 if (reply.characteristic !== characteristic) return false
                 if (reply.status == BluetoothGatt.GATT_INSUFFICIENT_AUTHENTICATION ||
                     reply.status == BluetoothGatt.GATT_INSUFFICIENT_ENCRYPTION
-                ) return false
+                ) {
+                    return false
+                }
                 val value = reply.value?.takeIf { reply.status == BluetoothGatt.GATT_SUCCESS }?.let(field::decode)
                 if (value == null) unread++ else values += Reading(field, value)
                 emit()

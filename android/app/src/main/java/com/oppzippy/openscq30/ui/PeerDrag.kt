@@ -1,18 +1,36 @@
 package com.oppzippy.openscq30.ui
 
-import androidx.compose.animation.core.*
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.gestures.*
-import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.runtime.*
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.*
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 
@@ -35,7 +53,9 @@ internal class PeerDrag {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val first = if (quick) {
                             awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
-                        } else awaitLongPressOrCancellation(down.id)
+                        } else {
+                            awaitLongPressOrCancellation(down.id)
+                        }
                         if (first == null) return@awaitEachGesture
                         val node = layout?.takeIf { it.isAttached } ?: return@awaitEachGesture
                         start = node.localToRoot(first.position)
@@ -58,8 +78,13 @@ internal class PeerDrag {
             }
         }
 
-    fun item(id: String, scroll: ScrollState, horizontal: Boolean, shake: Boolean = false,
-             order: List<String> = emptyList()) = Modifier.composed {
+    fun item(
+        id: String,
+        scroll: ScrollState,
+        horizontal: Boolean,
+        shake: Boolean = false,
+        order: List<String> = emptyList(),
+    ) = Modifier.composed {
         val from = held?.let { order.indexOf(it) } ?: -1
         val to = if (from >= 0) order.indexOfFirst { areas[it]?.contains(finger) == true } else -1
         val index = order.indexOf(id)
@@ -72,9 +97,14 @@ internal class PeerDrag {
         val slide by animateFloatAsState(shift, tween(140), label = "source displacement")
         val angle = if (shake) {
             rememberInfiniteTransition(label = "edit").animateFloat(
-                -1.6f, 1.6f, infiniteRepeatable(tween(110), RepeatMode.Reverse), label = "tilt",
+                -1.6f,
+                1.6f,
+                infiniteRepeatable(tween(110), RepeatMode.Reverse),
+                label = "tilt",
             ).value
-        } else 0f
+        } else {
+            0f
+        }
         val moving = held == id
         DisposableEffect(id) { onDispose { areas.remove(id) } }
         Modifier.onGloballyPositioned { areas[id] = it.boundsInRoot() }.zIndex(if (moving) 1f else 0f)
@@ -95,15 +125,20 @@ internal class PeerDrag {
     fun edge(scroll: ScrollState, horizontal: Boolean) = Modifier.composed {
         var box by remember { mutableStateOf(Rect.Zero) }
         LaunchedEffect(held, scroll) {
-            if (held != null) while (true) {
-                val p = if (horizontal) finger.x else finger.y
-                val lo = if (horizontal) box.left else box.top
-                val hi = if (horizontal) box.right else box.bottom
-                if (p in lo..hi && (!horizontal || finger.y in box.top..box.bottom)) {
-                    if (p < lo + 64) scroll.scrollBy(-12f)
-                    else if (p > hi - 64) scroll.scrollBy(12f)
+            if (held != null) {
+                while (true) {
+                    val p = if (horizontal) finger.x else finger.y
+                    val lo = if (horizontal) box.left else box.top
+                    val hi = if (horizontal) box.right else box.bottom
+                    if (p in lo..hi && (!horizontal || finger.y in box.top..box.bottom)) {
+                        if (p < lo + 64) {
+                            scroll.scrollBy(-12f)
+                        } else if (p > hi - 64) {
+                            scroll.scrollBy(12f)
+                        }
+                    }
+                    delay(16)
                 }
-                delay(16)
             }
         }
         Modifier.onGloballyPositioned { box = it.boundsInRoot() }

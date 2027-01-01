@@ -124,8 +124,17 @@ private fun DeviceSelectionContent(
             }
         }
         val filter = android.content.IntentFilter(android.bluetooth.BluetoothDevice.ACTION_BOND_STATE_CHANGED)
-        if (android.os.Build.VERSION.SDK_INT >= 30) filter.addAction(android.bluetooth.BluetoothDevice.ACTION_ALIAS_CHANGED)
-        androidx.core.content.ContextCompat.registerReceiver(context, receiver, filter, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+        if (android.os.Build.VERSION.SDK_INT >=
+            30
+        ) {
+            filter.addAction(android.bluetooth.BluetoothDevice.ACTION_ALIAS_CHANGED)
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            context,
+            receiver,
+            filter,
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
+        )
         onDispose { context.unregisterReceiver(receiver) }
     }
     val live = com.oppzippy.openscq30.ui.audioLinks(includeCalls = true).orEmpty()
@@ -135,16 +144,23 @@ private fun DeviceSelectionContent(
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { bondedAudio(context, live) }
     }
     val basics = (basic - saved).map { address ->
-        entries.find { it.address == address } ?: AudioEntry(address, "Bluetooth", prefs.getString("basic-$address", null) ?: "Bluetooth", null)
+        entries.find { it.address == address }
+            ?: AudioEntry(address, "Bluetooth", prefs.getString("basic-$address", null) ?: "Bluetooth", null)
     }
     addedBasic?.let { entry ->
-        BasicDetails(entries.find { it.address == entry.address } ?: entry, entry.address in live,
-            close = { addedBasic = null; refresh++ },
+        BasicDetails(
+            entries.find { it.address == entry.address } ?: entry,
+            entry.address in live,
+            close = {
+                addedBasic = null
+                refresh++
+            },
             remove = {
                 saveBasic(basic - entry.address)
                 prefs.edit().remove("basic-${entry.address}").apply()
                 addedBasic = null
-            })
+            },
+        )
     }
     NavHost(
         navController = navController,
@@ -177,7 +193,9 @@ private fun DeviceSelectionContent(
                     navController.popBackStack<Screen.Connect>(false)
                     onDeviceSelected(device)
                 }
-            }, manual = { navController.navigate(Screen.SelectModelForPairing) }, back = { navController.popBackStack() })
+            }, manual = {
+                navController.navigate(Screen.SelectModelForPairing)
+            }, back = { navController.popBackStack() })
         }
         composable<Screen.Connect> {
             val activity = LocalActivity.current!!
@@ -195,7 +213,10 @@ private fun DeviceSelectionContent(
                         onDeviceSelected(device)
                     }
                 },
-                removeBasic = { saveBasic(basic - it); prefs.edit().remove("basic-$it").apply() },
+                removeBasic = {
+                    saveBasic(basic - it)
+                    prefs.edit().remove("basic-$it").apply()
+                },
                 onDeviceClick = { onDeviceSelected(it) },
                 onUnpair = {
                     if (it.macAddress == activeAddress) onActiveRemoved()
@@ -222,10 +243,19 @@ private fun DeviceSelectionContent(
             }
 
             val devicesValue = devices.value?.filter { descriptor ->
-                isDemoMode || entries.any { it.address == descriptor.macAddress && (it.model == null || it.model == screen.model) }
+                isDemoMode ||
+                    entries.any {
+                        it.address == descriptor.macAddress && (it.model == null || it.model == screen.model)
+                    }
             }?.map { descriptor ->
                 val match = entries.find { it.address == descriptor.macAddress }
-                if (isDemoMode || match == null) descriptor else ConnectionDescriptor(match.alias, descriptor.macAddress)
+                if (isDemoMode ||
+                    match == null
+                ) {
+                    descriptor
+                } else {
+                    ConnectionDescriptor(match.alias, descriptor.macAddress)
+                }
             }
             SelectDeviceForPairingScreen(
                 model = screen.model,

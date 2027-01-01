@@ -10,11 +10,31 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -29,7 +49,10 @@ import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-import kotlinx.coroutines.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class CorePilotTile : TileService() {
     override fun onStartListening() {
@@ -46,9 +69,13 @@ class CorePilotTile : TileService() {
         super.onClick()
         unlockAndRun {
             val launch = Intent(this, QuickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(
-                PendingIntent.getActivity(this, 218, launch, PendingIntent.FLAG_IMMUTABLE)
-            ) else startActivityAndCollapse(launch)
+            if (Build.VERSION.SDK_INT >= 34) {
+                startActivityAndCollapse(
+                    PendingIntent.getActivity(this, 218, launch, PendingIntent.FLAG_IMMUTABLE),
+                )
+            } else {
+                startActivityAndCollapse(launch)
+            }
         }
     }
 }
@@ -56,6 +83,7 @@ class CorePilotTile : TileService() {
 @AndroidEntryPoint
 class QuickActivity : ComponentActivity() {
     @Inject lateinit var session: dagger.Lazy<OpenScq30Session>
+
     @Inject lateinit var settings: Preferences
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,8 +107,10 @@ class QuickActivity : ComponentActivity() {
         val tick = manager?.watchForChangeNotification?.collectAsState()?.value
         val sources = remember(tick) { runCatching { manager?.sources(prefs) }.getOrNull() }
         val fromAction = intent.hasExtra("session")
-        val matching = !fromAction || (manager?.sessionId == intent.getStringExtra("session") &&
-            sources?.active?.toSet() == intent.getStringArrayExtra("expected")?.toSet())
+        val matching = !fromAction || (
+            manager?.sessionId == intent.getStringExtra("session") &&
+                sources?.active?.toSet() == intent.getStringArrayExtra("expected")?.toSet()
+            )
         var ask by remember { mutableStateOf(intent.getStringExtra("target").takeIf { matching }) }
         var busy by remember { mutableStateOf(false) }
         var message by remember { mutableStateOf<String?>(null) }
@@ -101,28 +131,48 @@ class QuickActivity : ComponentActivity() {
                     SwitchResult.FAILED
                 }
                 busy = false
-                if (result == SwitchResult.CONNECTED) finish()
-                else {
+                if (result == SwitchResult.CONNECTED) {
+                    finish()
+                } else {
                     ask = null
-                    message = if (result == SwitchResult.RESTORED)
+                    message = if (result == SwitchResult.RESTORED) {
                         tr("Vorherige Verbindung wiederhergestellt", "Previous connection restored")
-                    else tr("Wechsel nicht bestätigt", "Switch unconfirmed")
+                    } else {
+                        tr("Wechsel nicht bestätigt", "Switch unconfirmed")
+                    }
                 }
             }
         }
         Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.extraLarge) {
             Column(Modifier.widthIn(max = 410.dp).fillMaxWidth().padding(20.dp)) {
-                Text("OwlSwitch", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Text(if (current != null) "Multipoint" else tr("Gerät auswählen", "Choose device"),
-                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    "OwlSwitch",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    if (current != null) "Multipoint" else tr("Gerät auswählen", "Choose device"),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
                 Spacer(Modifier.height(10.dp))
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     when {
                         busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
+
                         fromAction && current == null ->
-                            Text(tr("Quellen haben sich geändert. Bitte neu auswählen.", "Sources changed. Please select again."))
+                            Text(
+                                tr(
+                                    "Quellen haben sich geändert. Bitte neu auswählen.",
+                                    "Sources changed. Please select again.",
+                                ),
+                            )
+
                         current != null && manager != null -> {
-                            Text(prefs.getString("name-${manager.address}", null) ?: translateDeviceModel(manager.device.model()))
+                            Text(
+                                prefs.getString("name-${manager.address}", null)
+                                    ?: translateDeviceModel(manager.device.model()),
+                            )
                             val target = ask
                             if (target != null) {
                                 Text(tr("Welche Quelle soll verbunden bleiben?", "Which source should stay connected?"))
@@ -132,15 +182,24 @@ class QuickActivity : ComponentActivity() {
                             } else {
                                 current.order.forEach { id ->
                                     val active = id in current.active
-                                    Choice(current.names.getValue(id), when {
-                                        id == current.pin -> tr("Angepinnt", "Pinned")
-                                        active -> tr("Verbunden", "Connected")
-                                        else -> tr("Verbinden", "Connect")
-                                    }, !active) { switch(id, current.keep) }
+                                    Choice(
+                                        current.names.getValue(id),
+                                        when {
+                                            id == current.pin -> tr("Angepinnt", "Pinned")
+                                            active -> tr("Verbunden", "Connected")
+                                            else -> tr("Verbinden", "Connect")
+                                        },
+                                        !active,
+                                    ) { switch(id, current.keep) }
                                 }
-                                if (current.targets.isEmpty()) Text(tr("Keine weiteren sichtbaren Quellen", "No other visible sources"))
+                                if (current.targets.isEmpty()) {
+                                    Text(
+                                        tr("Keine weiteren sichtbaren Quellen", "No other visible sources"),
+                                    )
+                                }
                             }
                         }
+
                         else -> SavedDevices()
                     }
                     message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -179,22 +238,38 @@ class QuickActivity : ComponentActivity() {
             finish()
         }
         if (devices == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (devices?.isEmpty() == true) Text(tr("Erst ein Gerät in OwlSwitch hinzufügen.", "First add a device in OwlSwitch."))
+        if (devices?.isEmpty() ==
+            true
+        ) {
+            Text(tr("Erst ein Gerät in OwlSwitch hinzufügen.", "First add a device in OwlSwitch."))
+        }
         devices.orEmpty().forEach { (address, label) ->
             val alias = com.oppzippy.openscq30.ui.deviceselection.androidName(address)
-            Choice(prefs.getString("name-$address", null) ?: alias ?: label,
-                if (address in links.orEmpty()) tr("Audio verbunden", "Audio connected")
-                else tr("Verbinden", "Connect")) { connect(address) }
+            Choice(
+                prefs.getString("name-$address", null) ?: alias ?: label,
+                if (address in links.orEmpty()) {
+                    tr("Audio verbunden", "Audio connected")
+                } else {
+                    tr("Verbinden", "Connect")
+                },
+            ) { connect(address) }
         }
     }
 
     @Composable
     private fun Choice(name: String, status: String, enabled: Boolean = true, action: () -> Unit) {
-        Row(Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = action).heightIn(min = 54.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = action).heightIn(min = 54.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Text(name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-            Text(status, style = MaterialTheme.typography.labelLarge, color =
-                if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                status,
+                style = MaterialTheme.typography.labelLarge,
+                color =
+                    if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

@@ -116,7 +116,15 @@ internal fun PilotRoot(
             prefs.edit { putString("last", device.macAddress) }
         }
         if (tab != PilotTab.Sound) tab = PilotTab.Home
-        if (device.macAddress != current?.address) root.selectDevice(device.macAddress, settings.background || prefs.getBoolean("permanent", false), device.isDemo)
+        if (device.macAddress !=
+            current?.address
+        ) {
+            root.selectDevice(
+                device.macAddress,
+                settings.background || prefs.getBoolean("permanent", false),
+                device.isDemo,
+            )
+        }
     }
     var selected by remember { mutableStateOf<PairedDevice?>(null) }
     val requestAudio = rememberAudioConnect(links, busy = { manual = it }) { address ->
@@ -128,8 +136,9 @@ internal fun PilotRoot(
             fallback = device.macAddress
             return
         }
-        if (device.isDemo || device.macAddress.uppercase() in links.orEmpty()) choose(device)
-        else {
+        if (device.isDemo || device.macAddress.uppercase() in links.orEmpty()) {
+            choose(device)
+        } else {
             selected = device
             requestAudio(device.macAddress)
         }

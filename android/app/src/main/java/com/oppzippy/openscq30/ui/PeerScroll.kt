@@ -8,8 +8,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.core.content.edit
-import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 
 internal fun anchorPosition(ids: List<String>, saved: String?, fraction: Float, width: Int, limit: Int): Int {
     if (saved == "end") return limit
@@ -27,7 +27,9 @@ internal fun peerScroll(address: String, ids: List<String>, cell: Dp, narrow: Bo
     if (narrow && ids.isNotEmpty()) {
         LaunchedEffect(state, ids) {
             val max = snapshotFlow { state.maxValue }.first { it in 1 until Int.MAX_VALUE }
-            state.scrollTo(anchorPosition(ids, prefs.getString(key, null), prefs.getFloat("$key-offset", 0f), width, max))
+            state.scrollTo(
+                anchorPosition(ids, prefs.getString(key, null), prefs.getFloat("$key-offset", 0f), width, max),
+            )
             var moved = false
             snapshotFlow { state.value to state.isScrollInProgress }.collect { (x, scrolling) ->
                 if (scrolling) moved = true

@@ -48,9 +48,13 @@ internal fun DeviceConnectionManager.sources(prefs: SharedPreferences): QuickSou
     val hidden = prefs.getStringSet("hidden-$address", null).orEmpty()
     val saved = prefs.getString("order-$address", null).orEmpty().split(",")
     val names = ids.mapIndexed { index, id ->
-        id to (prefs.getString("name-$address-$id", null)
-            ?: peers.setting.localizedOptions.getOrNull(index)?.takeIf(String::isNotBlank)?.let { sourceLabel(it, demo) }
-            ?: (tr("Gerät ", "Device ") + (index + 1)))
+        id to (
+            prefs.getString("name-$address-$id", null)
+                ?: peers.setting.localizedOptions.getOrNull(index)?.takeIf(String::isNotBlank)?.let {
+                    sourceLabel(it, demo)
+                }
+                ?: (tr("Gerät ", "Device ") + (index + 1))
+            )
     }.toMap()
     return QuickSources(orderedPeers(saved, ids, pin).filterNot(hidden::contains), active, names, pin)
 }
@@ -79,7 +83,10 @@ internal suspend fun DeviceConnectionManager.quickSwitch(
     try {
         val now = sources(prefs) ?: return SwitchResult.FAILED
         if (target !in now.targets || now.active.toSet() != expected.toSet() ||
-            (now.pin != null && now.pin != retained)) return SwitchResult.FAILED
+            (now.pin != null && now.pin != retained)
+        ) {
+            return SwitchResult.FAILED
+        }
         val changes = watchForChangeNotification.map {
             val state = sources(prefs)
             PeerState(state?.names?.keys?.toList().orEmpty(), state?.active.orEmpty())
@@ -89,14 +96,24 @@ internal suspend fun DeviceConnectionManager.quickSwitch(
         }
         if (expected.isEmpty()) {
             send(listOf(target))
-            return if (withTimeoutOrNull(9000) { changes.first { target in it.active } } != null)
-                SwitchResult.CONNECTED else SwitchResult.FAILED
+            return if (withTimeoutOrNull(9000) { changes.first { target in it.active } } != null) {
+                SwitchResult.CONNECTED
+            } else {
+                SwitchResult.FAILED
+            }
         }
         val keep = retained?.takeIf(expected::contains) ?: return SwitchResult.FAILED
         val trace = ConnectionTrace()
         trace.mark(ConnectionTrace.Event.REQUEST)
-        return switchPeers(changes, keep, target, expected.singleOrNull { it != keep },
-            prefs.getBoolean("recover", true), trace::mark, send = ::send)
+        return switchPeers(
+            changes,
+            keep,
+            target,
+            expected.singleOrNull { it != keep },
+            prefs.getBoolean("recover", true),
+            trace::mark,
+            send = ::send,
+        )
     } finally {
         switchLock.unlock()
     }

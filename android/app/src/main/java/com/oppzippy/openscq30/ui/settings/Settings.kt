@@ -1,13 +1,7 @@
 package com.oppzippy.openscq30.ui.settings
 
-import android.os.Build
 import android.content.Intent
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
-import com.oppzippy.openscq30.ui.pilotPreferences
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -17,16 +11,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
 import com.oppzippy.openscq30.ui.ActionRow
 import com.oppzippy.openscq30.ui.Block
 import com.oppzippy.openscq30.ui.PilotToggle
 import com.oppzippy.openscq30.ui.Strip
 import com.oppzippy.openscq30.ui.dim
+import com.oppzippy.openscq30.ui.pilotPreferences
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
 import com.oppzippy.openscq30.ui.theme.ThemeType
 import com.oppzippy.openscq30.ui.tr
@@ -84,7 +84,10 @@ private fun Settings(
             Text(tr("Verbindung", "Connection"), fontWeight = FontWeight.Bold)
             PilotToggle(tr("Automatisch verbinden", "Auto-connect"), autoConnect) {
                 onAutoConnectChange(it)
-                if (!it) { bg = false; updateService(permanent) }
+                if (!it) {
+                    bg = false
+                    updateService(permanent)
+                }
             }
             if (autoConnect) {
                 val enabled = androidx.compose.runtime.remember(background) {

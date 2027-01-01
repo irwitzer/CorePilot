@@ -1,9 +1,6 @@
 package com.oppzippy.openscq30.ui.deviceselection.components
 
 import androidx.compose.foundation.Image
-import androidx.compose.ui.unit.sp
-import com.oppzippy.openscq30.ui.productImage
-import com.oppzippy.openscq30.ui.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,10 +28,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.ui.paper
 import com.oppzippy.openscq30.ui.pilotPreferences
+import com.oppzippy.openscq30.ui.productImage
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
+import com.oppzippy.openscq30.ui.tr
 
 @Composable
 fun ConnectToDeviceCard(
@@ -52,10 +52,20 @@ fun ConnectToDeviceCard(
         icon = { DeviceModelIcon(Modifier.size(50.dp), model) },
     ) {
         Text(alias ?: name, fontWeight = FontWeight.Bold)
-        val label = if (isDemo || androidx.compose.ui.platform.LocalInspectionMode.current) name else com.oppzippy.openscq30.lib.bindings.translateDeviceModel(model)
+        val label = if (isDemo ||
+            androidx.compose.ui.platform.LocalInspectionMode.current
+        ) {
+            name
+        } else {
+            com.oppzippy.openscq30.lib.bindings.translateDeviceModel(model)
+        }
         if (!isDemo && label != (alias ?: name)) Text(label, fontSize = 13.sp, color = com.oppzippy.openscq30.ui.dim)
         Spacer(Modifier.height(4.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 if (isDemo) {
                     "OwlSwitch"
@@ -65,10 +75,18 @@ fun ConnectToDeviceCard(
                 fontSize = 11.sp,
                 color = com.oppzippy.openscq30.ui.dim,
             )
-            if (details != null) androidx.compose.material3.TextButton(onClick = details) {
-                Text(tr("Geräteinfo", "Device info"))
+            if (details != null) {
+                androidx.compose.material3.TextButton(onClick = details) {
+                    Text(tr("Geräteinfo", "Device info"))
+                }
             }
-            if (connected) Text(tr("● Verbunden", "● Connected"), color = com.oppzippy.openscq30.ui.mint, fontSize = 12.sp)
+            if (connected) {
+                Text(
+                    tr("● Verbunden", "● Connected"),
+                    color = com.oppzippy.openscq30.ui.mint,
+                    fontSize = 12.sp,
+                )
+            }
             if (isDemo) {
                 Text(text = stringResource(R.string.demo))
             }

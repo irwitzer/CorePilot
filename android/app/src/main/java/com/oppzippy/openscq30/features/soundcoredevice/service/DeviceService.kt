@@ -105,7 +105,10 @@ class DeviceService : LifecycleService() {
     private val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == null || key == PEERS || key == NOISE || key == "permanent" ||
             key.startsWith("name-") || key.startsWith("order-") || key.startsWith("pin-") ||
-            key.startsWith("hidden-")) sendNotification()
+            key.startsWith("hidden-")
+        ) {
+            sendNotification()
+        }
     }
 
     private val broadcastReceiver = object : BroadcastReceiver() {
@@ -126,9 +129,13 @@ class DeviceService : LifecycleService() {
                         } catch (_: Exception) {
                             false
                         }
-                        if (!success && manager === active) Toast.makeText(applicationContext,
-                            com.oppzippy.openscq30.ui.tr("Aktion nicht bestätigt", "Action unconfirmed"),
-                            Toast.LENGTH_SHORT).show()
+                        if (!success && manager === active) {
+                            Toast.makeText(
+                                applicationContext,
+                                com.oppzippy.openscq30.ui.tr("Aktion nicht bestätigt", "Action unconfirmed"),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
                         sendNotification()
                     }
                 }
@@ -191,13 +198,23 @@ class DeviceService : LifecycleService() {
                 disconnect()
                 return
             }
-            val device = IntentCompat.getParcelableExtra(intent, android.bluetooth.BluetoothDevice.EXTRA_DEVICE,
-                android.bluetooth.BluetoothDevice::class.java)
+            val device = IntentCompat.getParcelableExtra(
+                intent,
+                android.bluetooth.BluetoothDevice.EXTRA_DEVICE,
+                android.bluetooth.BluetoothDevice::class.java,
+            )
             if (android.os.Build.VERSION.SDK_INT >= 33 && intent.getIntExtra(
-                    android.bluetooth.BluetoothDevice.EXTRA_TRANSPORT, android.bluetooth.BluetoothDevice.TRANSPORT_AUTO,
-                ) == android.bluetooth.BluetoothDevice.TRANSPORT_LE) return
+                    android.bluetooth.BluetoothDevice.EXTRA_TRANSPORT,
+                    android.bluetooth.BluetoothDevice.TRANSPORT_AUTO,
+                ) == android.bluetooth.BluetoothDevice.TRANSPORT_LE
+            ) {
+                return
+            }
             if (device?.address == current.address &&
-                intent.action == android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED) disconnect()
+                intent.action == android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED
+            ) {
+                disconnect()
+            }
         }
     }
 
@@ -215,10 +232,15 @@ class DeviceService : LifecycleService() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
 
-        ContextCompat.registerReceiver(this, radio, IntentFilter().apply {
-            addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
-            addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
-        }, ContextCompat.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(
+            this,
+            radio,
+            IntentFilter().apply {
+                addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+                addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            },
+            ContextCompat.RECEIVER_EXPORTED,
+        )
         createNotificationChannel()
         createQuickChannels(this)
         // A service may receive many start intents. Observe each stream once per lifetime.
@@ -287,7 +309,13 @@ class DeviceService : LifecycleService() {
             stopForeground(STOP_FOREGROUND_REMOVE)
         }
         intent?.getStringExtra(INTENT_EXTRA_MAC_ADDRESS)?.let { address ->
-            if (!address.equals(requestedAddress, ignoreCase = true)) connect(address, intent.getBooleanExtra("demo", false))
+            if (!address.equals(
+                    requestedAddress,
+                    ignoreCase = true,
+                )
+            ) {
+                connect(address, intent.getBooleanExtra("demo", false))
+            }
         }
         return if (persistent) START_REDELIVER_INTENT else START_NOT_STICKY
     }

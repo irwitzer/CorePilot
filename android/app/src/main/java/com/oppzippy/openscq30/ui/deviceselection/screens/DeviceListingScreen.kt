@@ -35,11 +35,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
-import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
-import com.oppzippy.openscq30.ui.deviceselection.AudioRow
 import com.oppzippy.openscq30.lib.wrapper.PairedDevice
 import com.oppzippy.openscq30.ui.ActionRow
 import com.oppzippy.openscq30.ui.Block
+import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
+import com.oppzippy.openscq30.ui.deviceselection.AudioRow
 import com.oppzippy.openscq30.ui.deviceselection.components.ConnectToDeviceCard
 import com.oppzippy.openscq30.ui.dim
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
@@ -123,7 +123,8 @@ internal fun DeviceListingScreen(
                 } else {
                     DeviceList(
                         devices = devices,
-                        entries = entries, basics = basics, live = live, removeBasic = removeBasic, upgradeBasic = upgradeBasic,
+                        entries = entries, basics = basics, live = live,
+                        removeBasic = removeBasic, upgradeBasic = upgradeBasic,
                         modifier = Modifier.fillMaxSize(),
                         onDeviceClick = onDeviceClick,
                         onUnpair = onUnpair,
@@ -154,7 +155,6 @@ private fun DeviceList(
     live: Set<String> = emptySet(),
     upgradeBasic: ((AudioEntry) -> Unit)? = null,
     removeBasic: (String) -> Unit = {},
-
     modifier: Modifier = Modifier,
     onDeviceClick: (device: PairedDevice) -> Unit = {},
     onUnpair: (device: PairedDevice) -> Unit = {},
@@ -194,14 +194,37 @@ private fun DeviceList(
     var details by remember { mutableStateOf<AudioEntry?>(null) }
     var version by remember { mutableStateOf(0) }
     details?.let { entry ->
-        fun close() { details = null; version++ }
+        fun close() {
+            details = null
+            version++
+        }
         val registered = devices.any { it.macAddress == entry.address }
         com.oppzippy.openscq30.ui.deviceselection.BasicDetails(
-            entries.find { it.address == entry.address } ?: entry, entry.address in live, ::close,
-            upgrade = if (registered) null else entries.find { it.address == entry.address && it.model != null }?.let { matched ->
-                upgradeBasic?.let { apply -> { close(); apply(matched) } }
+            entries.find { it.address == entry.address } ?: entry,
+            entry.address in live,
+            ::close,
+            upgrade = if (registered) {
+                null
+            } else {
+                entries.find { it.address == entry.address && it.model != null }?.let { matched ->
+                    upgradeBasic?.let { apply ->
+                        {
+                            close()
+                            apply(matched)
+                        }
+                    }
+                }
             },
-            remove = if (registered) null else ({ removeBasic(entry.address); close() }),
+            remove = if (registered) {
+                null
+            } else {
+                (
+                    {
+                        removeBasic(entry.address)
+                        close()
+                    }
+                    )
+            },
         )
     }
 
@@ -227,10 +250,16 @@ private fun DeviceList(
                 macAddress = device.macAddress,
                 isDemo = device.isDemo,
                 connected = device.macAddress in live,
-                details = if (device.isDemo) null else ({
-                    val label = translateDeviceModel(device.model)
-                    details = AudioEntry(device.macAddress, label, label, device.model)
-                }),
+                details = if (device.isDemo) {
+                    null
+                } else {
+                    (
+                        {
+                            val label = translateDeviceModel(device.model)
+                            details = AudioEntry(device.macAddress, label, label, device.model)
+                        }
+                        )
+                },
             )
         }
     }

@@ -198,7 +198,8 @@ internal fun Dashboard(
     var deleting by remember { mutableStateOf<String?>(null) }
     val deviceName = translateDeviceModel(model).removePrefix("Soundcore ")
     val androidAlias = if (!demo) com.oppzippy.openscq30.ui.deviceselection.androidName(address) else null
-    val title = remember(revision, androidAlias) { prefs.getString("name-$address", null) ?: androidAlias ?: deviceName }
+    val title =
+        remember(revision, androidAlias) { prefs.getString("name-$address", null) ?: androidAlias ?: deviceName }
     fun source(id: String): String {
         val raw = peers?.setting?.localizedOptions?.getOrNull(ids.indexOf(id)).orEmpty()
         val name = sourceLabel(raw, demo)
@@ -227,7 +228,7 @@ internal fun Dashboard(
             ask = id
             return
         }
-        if (retained !in active || pin != null && retained != pin) return
+        if (retained !in active || (pin != null && retained != pin)) return
         val second = active.firstOrNull { it != retained }
         panel = ""
         flight = id
@@ -435,7 +436,8 @@ internal fun Dashboard(
                         "batteryLevelLeft" to "L",
                         "batteryLevelRight" to "R",
                         "caseBatteryLevel" to "Case",
-                        "batteryLevel" to if (model.isPilotSpeaker()) tr("Akkustufe", "Battery level") else tr("Akku", "Battery"),
+                        "batteryLevel" to
+                            if (model.isPilotSpeaker()) tr("Akkustufe", "Battery level") else tr("Akku", "Battery"),
                     ).forEach { (key, name) ->
                         val v = info[key] as? Setting.InformationSetting
                         val pct = batteryPercent(key, v?.value, demo && model == "SoundcoreA3968")
@@ -510,17 +512,34 @@ internal fun Dashboard(
                                         drag.bounds[id] = it.boundsInRoot()
                                     }
                                         .then(strip.item(id, scroll, true, sorting, moving))
-                                        .then(if (live && !sorting) drag.source { if (!sorting) route(it) } else Modifier)
+                                        .then(
+                                            if (live &&
+                                                !sorting
+                                            ) {
+                                                drag.source { if (!sorting) route(it) }
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
                                         .clickable(role = Role.Button) {
-                                            if (sorting) sorting = false else if (id in active) disconnect(id) else route(id)
-                                        }.then(strip.handle(id, scroll, sorting, { sorting = true }) { dest ->
-                                            when (dest) {
-                                                "edit" -> editing = id
-                                                "trash" -> deleting = id
-                                                else -> place(id, dest, visible)
+                                            if (sorting) {
+                                                sorting = false
+                                            } else if (id in
+                                                active
+                                            ) {
+                                                disconnect(id)
+                                            } else {
+                                                route(id)
                                             }
-                                            sorting = dest == id
-                                        }
+                                        }.then(
+                                            strip.handle(id, scroll, sorting, { sorting = true }) { dest ->
+                                                when (dest) {
+                                                    "edit" -> editing = id
+                                                    "trash" -> deleting = id
+                                                    else -> place(id, dest, visible)
+                                                }
+                                                sorting = dest == id
+                                            },
                                         ).padding(vertical = 5.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -594,7 +613,11 @@ internal fun Dashboard(
                             }
                             Row(Modifier.fillMaxWidth()) {
                                 if (pin != null && pin in visible) SourceTile(pin)
-                                Row(Modifier.weight(1f).testTag("peer-strip").then(strip.edge(scroll, true)).horizontalScroll(scroll)) {
+                                Row(
+                                    Modifier.weight(
+                                        1f,
+                                    ).testTag("peer-strip").then(strip.edge(scroll, true)).horizontalScroll(scroll),
+                                ) {
                                     moving.forEach { id -> key(id) { SourceTile(id) } }
                                 }
                             }
@@ -624,7 +647,11 @@ internal fun Dashboard(
                                         old != null && old in active -> source(old) +
                                             tr(" ist verbunden", " is connected")
 
-                                        problem.recoveryFailed -> tr("Rückverbindung fehlgeschlagen", "Reconnection failed")
+                                        problem.recoveryFailed -> tr(
+                                            "Rückverbindung fehlgeschlagen",
+                                            "Reconnection failed",
+                                        )
+
                                         switching == null && active.size == 1 -> tr(
                                             "Nur eine Verbindung aktiv",
                                             "Only one connection active",
@@ -653,37 +680,43 @@ internal fun Dashboard(
                                 for (tool in listOf("edit", "trash")) {
                                     val hot = strip.held != null && strip.areas[tool]?.contains(strip.finger) == true
                                     val accent = if (tool == "trash") MaterialTheme.colorScheme.error else blue
-                                    Box(Modifier.size(52.dp).onGloballyPositioned {
-                                        strip.areas[tool] = it.boundsInRoot()
-                                    }.background(if (hot) accent.copy(alpha = .2f) else Color.Transparent, CircleShape),
-                                        contentAlignment = Alignment.Center) {
+                                    Box(
+                                        Modifier.size(52.dp).onGloballyPositioned {
+                                            strip.areas[tool] = it.boundsInRoot()
+                                        }.background(
+                                            if (hot) accent.copy(alpha = .2f) else Color.Transparent,
+                                            CircleShape,
+                                        ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
                                         Glyph(tool, accent, if (hot) 38 else 27)
                                     }
                                 }
                                 TextButton(onClick = { sorting = false }) { Text(tr("Fertig", "Done")) }
                             } else {
-                            Glyph("move", dim, 16)
-                            Text(
-                                when {
-                                    restoring && target != null -> tr("Zurück zu ", "Returning to ") + source(target) +
-                                        " …"
+                                Glyph("move", dim, 16)
+                                Text(
+                                    when {
+                                        restoring && target != null -> tr("Zurück zu ", "Returning to ") +
+                                            source(target) +
+                                            " …"
 
-                                    target != null -> tr("Verbinde mit ", "Connecting to ") + source(target) + " …"
+                                        target != null -> tr("Verbinde mit ", "Connecting to ") + source(target) + " …"
 
-                                    visible.isEmpty() -> tr("Quellen einblenden", "Show sources")
+                                        visible.isEmpty() -> tr("Quellen einblenden", "Show sources")
 
-                                    else -> tr(
-                                        "Kopfhörer ziehen oder Ziel antippen",
-                                        "Drag the headphones or tap a device",
-                                    )
-                                },
-                                Modifier.clickable {
-                                    panel =
-                                        "peers"
-                                },
-                                fontSize = 12.sp,
-                                color = dim,
-                            )
+                                        else -> tr(
+                                            "Kopfhörer ziehen oder Ziel antippen",
+                                            "Drag the headphones or tap a device",
+                                        )
+                                    },
+                                    Modifier.clickable {
+                                        panel =
+                                            "peers"
+                                    },
+                                    fontSize = 12.sp,
+                                    color = dim,
+                                )
                             }
                         }
                     } else {
@@ -733,12 +766,14 @@ internal fun Dashboard(
         }
         // The dragged source is drawn above the scroll viewport so it stays visible over the tools.
         strip.held?.let { id ->
-            Column(Modifier.offset {
-                val point = strip.finger - drag.root
-                IntOffset(point.x.roundToInt() - 42.dp.roundToPx(), point.y.roundToInt() - 94.dp.roundToPx())
-            }.width(84.dp).background(paper, RoundedCornerShape(18.dp))
-                .border(2.dp, blue, RoundedCornerShape(18.dp)).padding(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.offset {
+                    val point = strip.finger - drag.root
+                    IntOffset(point.x.roundToInt() - 42.dp.roundToPx(), point.y.roundToInt() - 94.dp.roundToPx())
+                }.width(84.dp).background(paper, RoundedCornerShape(18.dp))
+                    .border(2.dp, blue, RoundedCornerShape(18.dp)).padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Glyph(symbol(id), blue, 32)
                 Text(source(id), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -817,65 +852,103 @@ internal fun Dashboard(
                         )
                         ordered.forEachIndexed { index, id ->
                             Column(Modifier.fillMaxWidth().then(rows.item(id, sheetScroll, false)).background(paper)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                val live = id in active
-                                val label = source(id)
-                                Glyph(
-                                    symbol(id),
-                                    if (id == pin) {
-                                        mint
-                                    } else if (live) {
-                                        blue
-                                    } else {
-                                        dim
-                                    },
-                                )
-                                Column(Modifier.weight(1f).semantics {
-                                    contentDescription = if (live) tr("$label trennen", "Disconnect $label")
-                                        else tr("$label verbinden", "Connect $label")
-                                }.clickable(enabled = !arranging && !waiting && pending == null) {
-                                    if (live) disconnect(id) else route(id)
-                                }.then(if (id == pin) Modifier else
-                                    rows.handle(id, sheetScroll, false, {}) { place(id, it) }).padding(6.dp)) {
-                                    Text(label, fontWeight = FontWeight.SemiBold, maxLines = 2,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                    Text(
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val live = id in active
+                                    val label = source(id)
+                                    Glyph(
+                                        symbol(id),
                                         if (id == pin) {
-                                            tr("Hauptgerät", "Pinned")
+                                            mint
                                         } else if (live) {
-                                            tr("Verbunden", "Connected")
+                                            blue
                                         } else {
-                                            tr("Gespeichert", "Saved")
+                                            dim
                                         },
-                                        color = dim,
-                                        fontSize = 12.sp,
                                     )
+                                    Column(
+                                        Modifier.weight(1f).semantics {
+                                            contentDescription = if (live) {
+                                                tr("$label trennen", "Disconnect $label")
+                                            } else {
+                                                tr("$label verbinden", "Connect $label")
+                                            }
+                                        }.clickable(enabled = !arranging && !waiting && pending == null) {
+                                            if (live) disconnect(id) else route(id)
+                                        }.then(
+                                            if (id == pin) {
+                                                Modifier
+                                            } else {
+                                                rows.handle(id, sheetScroll, false, {}) { place(id, it) }
+                                            },
+                                        ).padding(6.dp),
+                                    ) {
+                                        Text(
+                                            label,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 2,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            if (id == pin) {
+                                                tr("Hauptgerät", "Pinned")
+                                            } else if (live) {
+                                                tr("Verbunden", "Connected")
+                                            } else {
+                                                tr("Gespeichert", "Saved")
+                                            },
+                                            color = dim,
+                                            fontSize = 12.sp,
+                                        )
+                                    }
+                                    if (arranging) {
+                                        PeerAction(
+                                            "up",
+                                            tr("$label nach oben", "Move $label up"),
+                                            index > (if (pin == null) 0 else 1),
+                                        ) { move(id, -1) }
+                                        PeerAction(
+                                            "down",
+                                            tr("$label nach unten", "Move $label down"),
+                                            id != pin && index < ordered.lastIndex,
+                                        ) { move(id, 1) }
+                                    }
+                                    if (!arranging) {
+                                        val ready = !waiting && pending == null
+                                        PeerAction(
+                                            "pin",
+                                            if (id ==
+                                                pin
+                                            ) {
+                                                tr("Fixierung lösen", "Unpin $label")
+                                            } else {
+                                                tr("$label fixieren", "Pin $label")
+                                            },
+                                            live && ready,
+                                            id == pin,
+                                        ) { fix(id) }
+                                        PeerAction("edit", tr("$label bearbeiten", "Edit $label"), true) {
+                                            editing = id
+                                        }
+                                        PeerAction(
+                                            if (id in hidden) "hidden" else "eye",
+                                            if (id in
+                                                hidden
+                                            ) {
+                                                tr("$label einblenden", "Show $label")
+                                            } else {
+                                                tr("$label ausblenden", "Hide $label")
+                                            },
+                                            true,
+                                        ) {
+                                            hidden = if (id in hidden) hidden - id else hidden + id
+                                            prefs.edit { putStringSet("hidden-$address", hidden) }
+                                        }
+                                        PeerAction("trash", tr("$label entfernen", "Remove $label"), !live && ready) {
+                                            deleting =
+                                                id
+                                        }
+                                    }
                                 }
-                                if (arranging) {
-                                    PeerAction(
-                                        "up",
-                                        tr("$label nach oben", "Move $label up"),
-                                        index > (if (pin == null) 0 else 1),
-                                    ) { move(id, -1) }
-                                    PeerAction(
-                                        "down",
-                                        tr("$label nach unten", "Move $label down"),
-                                        id != pin && index < ordered.lastIndex,
-                                    ) { move(id, 1) }
-                                }
-                            if (!arranging) {
-                                val ready = !waiting && pending == null
-                                PeerAction("pin", if (id == pin) tr("Fixierung lösen", "Unpin $label") else tr("$label fixieren", "Pin $label"),
-                                    live && ready, id == pin) { fix(id) }
-                                PeerAction("edit", tr("$label bearbeiten", "Edit $label"), true) { editing = id }
-                                PeerAction(if (id in hidden) "hidden" else "eye",
-                                    if (id in hidden) tr("$label einblenden", "Show $label") else tr("$label ausblenden", "Hide $label"), true) {
-                                    hidden = if (id in hidden) hidden - id else hidden + id
-                                    prefs.edit { putStringSet("hidden-$address", hidden) }
-                                }
-                                PeerAction("trash", tr("$label entfernen", "Remove $label"), !live && ready) { deleting = id }
-                            }
-                            }
                             }
                         }
                     }
@@ -898,56 +971,124 @@ internal fun Dashboard(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when {
                         added != null -> Text(source(added) + tr(" ist verbunden.", " is connected."))
-                        waiting || active.isEmpty() -> Text(tr("Verbindungsstatus wird geprüft.", "Checking connection status."))
+
+                        waiting || active.isEmpty() -> Text(
+                            tr("Verbindungsstatus wird geprüft.", "Checking connection status."),
+                        )
+
                         active.size >= 2 -> {
-                            Text(tr("Beide Plätze belegt. Quelle trennen und danach am Kopfhörer die Kopplung starten.",
-                                "Both slots are full. Disconnect one source, then start pairing on the headphones."))
+                            Text(
+                                tr(
+                                    "Beide Plätze belegt. Quelle trennen und danach am Kopfhörer die Kopplung starten.",
+                                    "Both slots are full. Disconnect one source, then start pairing on the headphones.",
+                                ),
+                            )
                             active.filter { it != pin }.forEach { id ->
                                 TextButton(enabled = pending == null, onClick = { disconnect(id) }) {
                                     Text(source(id) + tr(" trennen", " · Disconnect"))
                                 }
                             }
                         }
+
                         else -> {
-                            Text(tr("Ein Platz ist frei. Starte den Kopplungsmodus am Kopfhörer und wähle ihn auf dem neuen Gerät über Bluetooth aus.",
-                                "One slot is free. Start pairing on your headphones, then select them in Bluetooth on the new device."))
-                            Text(tr("OwlSwitch wartet auf die Bestätigung des Kopfhörers.", "Waiting for confirmation from the headphones."), color = dim)
+                            Text(
+                                tr(
+                                    "Ein Platz ist frei. Starte den Kopplungsmodus am Kopfhörer und wähle ihn auf dem neuen Gerät über Bluetooth aus.",
+                                    "One slot is free. Start pairing on your headphones, then select them in Bluetooth on the new device.",
+                                ),
+                            )
+                            Text(
+                                tr(
+                                    "OwlSwitch wartet auf die Bestätigung des Kopfhörers.",
+                                    "Waiting for confirmation from the headphones.",
+                                ),
+                                color = dim,
+                            )
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { arranging = false; pairing = null }) {
+                TextButton(onClick = {
+                    arranging = false
+                    pairing = null
+                }) {
                     Text(tr("Schließen", "Close"))
                 }
             },
         )
     }
     ask?.let { targetId ->
-        AlertDialog(onDismissRequest = { ask = null },
+        AlertDialog(
+            onDismissRequest = { ask = null },
             title = { Text(tr("Welche Verbindung soll bleiben?", "Which connection should stay?")) },
-            text = { Column {
-                Text(tr("Wechsel zu ", "Switch to ") + source(targetId))
-                Text(tr("Bleibt dieses Android-Gerät nicht verbunden, kann die Steuerung abbrechen.",
-                    "Disconnecting this Android device can interrupt control."))
-                active.forEach { id ->
-                    TextButton(onClick = { ask = null; connect(targetId, id) }) {
-                        Text(source(id) + if (id == latestLink) tr(" · zuletzt verbunden", " · last connected") else "")
+            text = {
+                Column {
+                    Text(tr("Wechsel zu ", "Switch to ") + source(targetId))
+                    Text(
+                        tr(
+                            "Bleibt dieses Android-Gerät nicht verbunden, kann die Steuerung abbrechen.",
+                            "Disconnecting this Android device can interrupt control.",
+                        ),
+                    )
+                    active.forEach { id ->
+                        TextButton(onClick = {
+                            ask = null
+                            connect(targetId, id)
+                        }) {
+                            Text(
+                                source(id) +
+                                    if (id == latestLink) tr(" · zuletzt verbunden", " · last connected") else "",
+                            )
+                        }
                     }
                 }
-            } }, confirmButton = { TextButton(onClick = { ask = null }) { Text(tr("Abbrechen", "Cancel")) } })
+            },
+            confirmButton = { TextButton(onClick = { ask = null }) { Text(tr("Abbrechen", "Cancel")) } },
+        )
     }
     if (release != null || unconfirmed) {
-        AlertDialog(onDismissRequest = { release = null; unconfirmed = false },
-            title = { Text(if (unconfirmed) tr("Trennung nicht bestätigt", "Disconnect unconfirmed")
-                else tr("Letzte Verbindung trennen?", "Disconnect last source?")) },
-            text = { Text(tr("Die Kopplung bleibt erhalten. Die Steuerung kann abbrechen.",
-                "Pairing is preserved. You may lose control of the device.")) },
-            confirmButton = { release?.let { id -> TextButton(onClick = { release = null; disconnect(id, true) }) {
-                Text(tr("Trennen", "Disconnect"))
-            } } }, dismissButton = { TextButton(onClick = { release = null; unconfirmed = false }) {
-                Text(tr("Schließen", "Close"))
-            } })
+        AlertDialog(
+            onDismissRequest = {
+                release = null
+                unconfirmed = false
+            },
+            title = {
+                Text(
+                    if (unconfirmed) {
+                        tr("Trennung nicht bestätigt", "Disconnect unconfirmed")
+                    } else {
+                        tr("Letzte Verbindung trennen?", "Disconnect last source?")
+                    },
+                )
+            },
+            text = {
+                Text(
+                    tr(
+                        "Die Kopplung bleibt erhalten. Die Steuerung kann abbrechen.",
+                        "Pairing is preserved. You may lose control of the device.",
+                    ),
+                )
+            },
+            confirmButton = {
+                release?.let { id ->
+                    TextButton(onClick = {
+                        release = null
+                        disconnect(id, true)
+                    }) {
+                        Text(tr("Trennen", "Disconnect"))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    release = null
+                    unconfirmed = false
+                }) {
+                    Text(tr("Schließen", "Close"))
+                }
+            },
+        )
     }
     editing?.let { id ->
         DisplayNameDialog(
@@ -965,13 +1106,24 @@ internal fun Dashboard(
             onDismissRequest = {
                 deleting = null
             },
-            title = { Text(tr(source(id) + " aus dem Kopfhörer entfernen?", "Remove " + source(id) + " from your headphones?")) },
+            title = {
+                Text(
+                    tr(
+                        source(id) + " aus dem Kopfhörer entfernen?",
+                        "Remove " + source(id) + " from your headphones?",
+                    ),
+                )
+            },
             text = {
                 Text(
-                    if (id in active) tr("Bitte erst die Verbindung trennen.", "Disconnect this source first.") else tr(
-                        "Für die nächste Verbindung musst du das Gerät erneut koppeln.",
-                        "You will need to pair this device again to reconnect.",
-                    ),
+                    if (id in active) {
+                        tr("Bitte erst die Verbindung trennen.", "Disconnect this source first.")
+                    } else {
+                        tr(
+                            "Für die nächste Verbindung musst du das Gerät erneut koppeln.",
+                            "You will need to pair this device again to reconnect.",
+                        )
+                    },
                 )
             },
             confirmButton = {
@@ -1024,7 +1176,10 @@ internal fun FeedbackSettings() {
         prefs.edit { putBoolean("recover", it) }
     }
     var warn by remember { mutableStateOf(prefs.getBoolean("warn-last", true)) }
-    PilotToggle(tr("Vor dem Trennen der letzten Verbindung warnen", "Warn before disconnecting the last source"), warn) {
+    PilotToggle(
+        tr("Vor dem Trennen der letzten Verbindung warnen", "Warn before disconnecting the last source"),
+        warn,
+    ) {
         warn = it
         prefs.edit { putBoolean("warn-last", it) }
     }

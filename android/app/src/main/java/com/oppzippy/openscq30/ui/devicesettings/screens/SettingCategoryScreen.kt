@@ -348,7 +348,12 @@ private fun FallbackSettingCategoryScreen(
                             val labels = setting.setting.localizedOptions
                             val selected = options.indexOf(setting.value)
                             labels.indices.chunked(3).forEach { group ->
-                                Strip(group.map { com.oppzippy.openscq30.ui.timerLabel(labels[it]) }, group.indexOf(selected)) {
+                                Strip(
+                                    group.map {
+                                        com.oppzippy.openscq30.ui.timerLabel(labels[it])
+                                    },
+                                    group.indexOf(selected),
+                                ) {
                                     setSetting(settingId, options[group[it]].toValue())
                                 }
                             }
@@ -404,10 +409,12 @@ private fun FallbackSettingCategoryScreen(
 
                         is Setting.Action -> if (settingId == "powerOff" && "boomRefresh" in values) {
                             com.oppzippy.openscq30.ui.ConfirmSpeakerOff { setSetting(settingId, true.toValue()) }
-                        } else Action(
-                            name = name,
-                            onExecute = { setSetting(settingId, true.toValue()) },
-                        )
+                        } else {
+                            Action(
+                                name = name,
+                                onExecute = { setSetting(settingId, true.toValue()) },
+                            )
+                        }
 
                         is Setting.TimeOfDay -> TimeOfDay(
                             name = name,

@@ -52,7 +52,8 @@ internal enum class AudioField(service: Int, id: Int, val de: String, val en: St
     SOFTWARE(0x180a, 0x2a28, "Software", "Software"),
     PRODUCT(0x180a, 0x2a50, "Produktkennung", "Product ID"),
     BATTERY(0x180f, 0x2a19, "Akku", "Battery"),
-    VOLUME(0x1844, 0x2b7d, "LE-Lautstärke", "LE volume");
+    VOLUME(0x1844, 0x2b7d, "LE-Lautstärke", "LE volume"),
+    ;
 
     val serviceId = sig(service)
     val characteristicId = sig(id)
@@ -62,13 +63,20 @@ internal enum class AudioField(service: Int, id: Int, val de: String, val en: St
         fun word(i: Int) = byte(i) or (byte(i + 1) shl 8)
         return when (this) {
             BATTERY -> if (bytes.size == 1 && byte(0) <= 100) "${byte(0)} %" else null
+
             VOLUME -> if (bytes.size == 3 && byte(1) <= 1) {
                 "${byte(0)} / 255" + if (byte(1) == 1) " · Mute" else ""
-            } else null
+            } else {
+                null
+            }
+
             PRODUCT -> if (bytes.size == 7 && byte(0) in 1..2) {
                 val source = if (byte(0) == 1) "SIG" else "USB"
                 source + " " + listOf(1, 3, 5).joinToString(" / ") { word(it).toString(16).padStart(4, '0') }
-            } else null
+            } else {
+                null
+            }
+
             else -> bytes.decodeToString().trimEnd('\u0000').trim().takeIf {
                 it.length in 1..96 && it.none { c ->
                     c.isISOControl() || c == '\uFFFD' || c.category == CharCategory.FORMAT
@@ -79,7 +87,17 @@ internal enum class AudioField(service: Int, id: Int, val de: String, val en: St
 }
 
 internal enum class ScanPhase {
-    IDLE, CACHED, SDP, GATT, READING, DONE, PARTIAL, TIMEOUT, CANCELLED, NO_ACCESS, OFFLINE
+    IDLE,
+    CACHED,
+    SDP,
+    GATT,
+    READING,
+    DONE,
+    PARTIAL,
+    TIMEOUT,
+    CANCELLED,
+    NO_ACCESS,
+    OFFLINE,
 }
 
 internal data class Reading(val field: AudioField, val value: String)
@@ -104,8 +122,27 @@ internal enum class AudioKind { SPEAKER, HEADPHONES, EARBUDS }
 internal fun audioKind(name: String, loudspeaker: Boolean): AudioKind {
     val text = name.lowercase()
     return when {
-        loudspeaker || listOf("speaker", "lautsprecher", "boom", "soundbar", "box", "jbl flip", "jbl charge").any(text::contains) -> AudioKind.SPEAKER
-        listOf("buds", "tws", "in-ear", "earpod", "airpod", "philips tat", "wf-").any(text::contains) -> AudioKind.EARBUDS
+        loudspeaker ||
+            listOf(
+                "speaker",
+                "lautsprecher",
+                "boom",
+                "soundbar",
+                "box",
+                "jbl flip",
+                "jbl charge",
+            ).any(text::contains) -> AudioKind.SPEAKER
+
+        listOf(
+            "buds",
+            "tws",
+            "in-ear",
+            "earpod",
+            "airpod",
+            "philips tat",
+            "wf-",
+        ).any(text::contains) -> AudioKind.EARBUDS
+
         else -> AudioKind.HEADPHONES
     }
 }

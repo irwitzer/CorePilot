@@ -12,9 +12,15 @@ internal class AudioCache(context: Context, private val address: String) {
 
     fun load(): CapabilityReport {
         val ids = prefs.getStringSet(key, null).orEmpty().mapNotNull { runCatching { UUID.fromString(it) }.getOrNull() }
-        return if (ids.isEmpty()) CapabilityReport() else CapabilityReport(
-            phase = ScanPhase.CACHED, timestamp = prefs.getLong(date, 0), services = ids.toSet()
-        )
+        return if (ids.isEmpty()) {
+            CapabilityReport()
+        } else {
+            CapabilityReport(
+                phase = ScanPhase.CACHED,
+                timestamp = prefs.getLong(date, 0),
+                services = ids.toSet(),
+            )
+        }
     }
 
     fun save(report: CapabilityReport) {
@@ -35,7 +41,9 @@ internal class AudioCache(context: Context, private val address: String) {
     fun clear() {
         val editor = prefs.edit().remove(key).remove(date).remove(pending)
         // Remove the previous cache format too, even if the device has been renamed.
-        prefs.all.keys.filter { it.startsWith("$address-") || it.startsWith("ids-$address-") }.forEach { editor.remove(it) }
+        prefs.all.keys.filter {
+            it.startsWith("$address-") || it.startsWith("ids-$address-")
+        }.forEach { editor.remove(it) }
         editor.apply()
     }
 }

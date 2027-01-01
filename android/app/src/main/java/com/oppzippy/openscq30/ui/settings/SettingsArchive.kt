@@ -53,7 +53,8 @@ class SettingsArchive @Inject constructor(
     private val tables = mapOf(
         "QuickPresetSlot" to listOf("deviceModel", "slotIndex", "name"),
         "FeaturedSettingSlot" to listOf("deviceModel", "slotIndex", "settingId"),
-        "custom_equalizer_profile" to listOf("name", "band100", "band200", "band400", "band800", "band1600", "band3200", "band6400", "band12800"),
+        "custom_equalizer_profile" to
+            listOf("name", "band100", "band200", "band400", "band800", "band1600", "band3200", "band6400", "band12800"),
     )
     val folder get() = schedule.getString("folder", null)
     val last get() = schedule.getLong("last", 0)
@@ -75,11 +76,26 @@ class SettingsArchive @Inject constructor(
             "theme" -> "string"
             else -> null
         }
-        key in setOf("rings", "violet", "permanent", "recover", "corepilot.peers", "corepilot.noise", "warn-last") -> "boolean"
+
+        key in setOf(
+            "rings",
+            "violet",
+            "permanent",
+            "recover",
+            "corepilot.peers",
+            "corepilot.noise",
+            "warn-last",
+        ) -> "boolean"
+
         key == "basic" || key.startsWith("hidden-") -> "set"
+
         key.startsWith("peer-scroll-") && key.endsWith("-offset") -> "float"
+
         key in setOf("language", "start", "last") ||
-            listOf("name-", "icon-", "basic-", "speaker-source-", "pin-", "order-", "peer-scroll-").any { key.startsWith(it) } -> "string"
+            listOf("name-", "icon-", "basic-", "speaker-source-", "pin-", "order-", "peer-scroll-").any {
+                key.startsWith(it)
+            } -> "string"
+
         else -> null
     }
 
@@ -89,7 +105,10 @@ class SettingsArchive @Inject constructor(
             val values = JSONObject()
             for ((key, value) in context.getSharedPreferences(group, 0).all.toSortedMap()) {
                 if (kind(group, key) != null) {
-                    values.put(key, if (value is Set<*>) JSONArray(value.filterIsInstance<String>().sorted()) else value)
+                    values.put(
+                        key,
+                        if (value is Set<*>) JSONArray(value.filterIsInstance<String>().sorted()) else value,
+                    )
                 }
             }
             root.put(group, values)
@@ -123,14 +142,26 @@ class SettingsArchive @Inject constructor(
                     if (key.startsWith("icon-")) require(value in com.oppzippy.openscq30.ui.deviceIcons)
                     edit.putString(key, value)
                 }
+
                 "boolean" -> edit.putBoolean(key, value as Boolean)
+
                 "float" -> edit.putFloat(key, (value as Number).toFloat().also { require(it in 0f..1f) })
+
                 "set" -> {
                     require(value is JSONArray)
                     val strings = (0 until value.length()).map { value.get(it) as String }
-                    if (key == "basic") require(strings.all { android.bluetooth.BluetoothAdapter.checkBluetoothAddress(it.uppercase()) })
+                    if (key ==
+                        "basic"
+                    ) {
+                        require(
+                            strings.all {
+                                android.bluetooth.BluetoothAdapter.checkBluetoothAddress(it.uppercase())
+                            },
+                        )
+                    }
                     edit.putStringSet(key, strings.toSet())
                 }
+
                 else -> error("Invalid preference")
             }
         }
@@ -148,13 +179,16 @@ class SettingsArchive @Inject constructor(
                 for (i in 0 until list.length()) {
                     val row = list.getJSONArray(i)
                     require(row.length() == columns.size)
-                    db.execSQL(sql, Array<Any?>(columns.size) { j ->
-                        when {
-                            row.isNull(j) -> null
-                            columns[j] == "slotIndex" || columns[j].startsWith("band") -> row.getInt(j)
-                            else -> row.get(j) as String
-                        }
-                    })
+                    db.execSQL(
+                        sql,
+                        Array<Any?>(columns.size) { j ->
+                            when {
+                                row.isNull(j) -> null
+                                columns[j] == "slotIndex" || columns[j].startsWith("band") -> row.getInt(j)
+                                else -> row.get(j) as String
+                            }
+                        },
+                    )
                 }
             }
             if (apply) db.setTransactionSuccessful()
@@ -224,15 +258,30 @@ class SettingsArchive @Inject constructor(
                 val hash = fingerprint(contents)
                 if (hash == schedule.getString("hash", null)) return@withLock
                 val tree = Uri.parse(location)
-                val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-                val file = requireNotNull(DocumentsContract.createDocument(resolver, parent, "application/octet-stream", "OwlSwitch-$now.owlswitch"))
+                val parent = DocumentsContract.buildDocumentUriUsingTree(
+                    tree,
+                    DocumentsContract.getTreeDocumentId(tree),
+                )
+                val file =
+                    requireNotNull(
+                        DocumentsContract.createDocument(
+                            resolver,
+                            parent,
+                            "application/octet-stream",
+                            "OwlSwitch-$now.owlswitch",
+                        ),
+                    )
                 try {
                     write(file, contents)
                 } catch (e: Exception) {
                     runCatching { DocumentsContract.deleteDocument(resolver, file) }
                     throw e
                 }
-                if (folder == location) schedule.edit().putString("hash", hash).putLong("last", now).putBoolean("failed", false).apply()
+                if (folder ==
+                    location
+                ) {
+                    schedule.edit().putString("hash", hash).putLong("last", now).putBoolean("failed", false).apply()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

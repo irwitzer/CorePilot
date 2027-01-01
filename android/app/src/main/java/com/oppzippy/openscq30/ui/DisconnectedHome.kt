@@ -152,7 +152,17 @@ internal fun DisconnectedHome(
                         if (image != null) {
                             Image(painterResource(image), null, Modifier.size(47.dp))
                         } else {
-                            Glyph(if (device.model in listOf("SoundcoreA3116", "SoundcoreA3118", "SoundcoreA31B1")) "speaker" else "phones", blue, 28)
+                            Glyph(
+                                if (device.model in
+                                    listOf("SoundcoreA3116", "SoundcoreA3118", "SoundcoreA31B1")
+                                ) {
+                                    "speaker"
+                                } else {
+                                    "phones"
+                                },
+                                blue,
+                                28,
+                            )
                         }
                     }
                     Column(Modifier.weight(1f)) {
@@ -166,8 +176,13 @@ internal fun DisconnectedHome(
                     }
                     Text(
                         when {
-                            failed == device.macAddress && device.macAddress.uppercase() in audio -> tr("Basisansicht", "Basic view")
+                            failed == device.macAddress && device.macAddress.uppercase() in audio -> tr(
+                                "Basisansicht",
+                                "Basic view",
+                            )
+
                             device.macAddress.uppercase() in audio -> tr("Steuern", "Controls")
+
                             else -> tr("Verbinden", "Connect")
                         },
                         color = blue,
