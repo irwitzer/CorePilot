@@ -85,6 +85,17 @@ class DeviceService : LifecycleService() {
 
         private val live = MutableStateFlow<DeviceConnectionManager?>(null)
         internal val current = live.asStateFlow()
+
+        // Shared by foreground navigation and the ACL receiver for the life of this process.
+        private val released = MutableStateFlow<Set<String>>(emptySet())
+        internal val releasedControls = released.asStateFlow()
+        internal fun releaseControls(address: String) {
+            released.value = released.value + address.uppercase()
+        }
+        internal fun takeControls(address: String) {
+            released.value = released.value - address.uppercase()
+        }
+
         private val actionOwner = MutableStateFlow<String?>(null)
         internal val actionSession = actionOwner.asStateFlow()
 

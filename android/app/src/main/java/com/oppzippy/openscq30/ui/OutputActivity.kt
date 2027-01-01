@@ -4,9 +4,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.ColorDrawable
-import android.media.AudioAttributes
-import android.media.AudioDeviceInfo
-import android.media.AudioManager
 import android.media.MediaRoute2Info
 import android.media.MediaRouter2
 import android.media.RouteDiscoveryPreference
@@ -40,7 +37,7 @@ import kotlinx.coroutines.withContext
 
 internal fun openOutput(context: Context) {
     val custom = context.getSharedPreferences("pilot", 0).getBoolean("custom-output", false)
-    if (custom && Build.VERSION.SDK_INT >= 35) {
+    if (custom && Build.VERSION.SDK_INT >= 30) {
         context.startActivity(Intent(context, OutputActivity::class.java))
     } else {
         chooseOutput(context)
@@ -109,28 +106,67 @@ private data class Routes(
     val wired: List<OutputItem> = emptyList(),
 )
 
-@RequiresApi(34)
+@RequiresApi(30)
 private fun snapshot(router: MediaRouter2, entries: List<AudioEntry>): Routes {
     val controller = router.systemController
     val current = controller.selectedRoutes
-    val available = if (Build.VERSION.SDK_INT >= 35) controller.transferableRoutes else emptyList()
-    val targets = available.filter { it.isSystemRoute }.groupBy { it.key(entries) }.mapNotNull { (id, routes) ->
+    // Android 11–14 exposes local destinations only after route discovery starts.
+    // On newer builds prefer the controller's transfer list when supplied.
+    val advertised = if (Build.VERSION.SDK_INT >= 35) controller.transferableRoutes else emptyList()
+    val available = advertised.filter { it.isSystemRoute }.ifEmpty { router.routes.filter { it.isSystemRoute } }
+    fun MediaRoute2Info.outputId(): String? {
+        if (Build.VERSION.SDK_INT >= 34) return key(entries)
+        // Older SDKs have no public route type. Keep system labels for untyped destinations.
+        val label = name.toString()
+        return routeOwner(entries, label) ?: "wired-$id".takeIf {
+            label.isNotBlank() && entries.none { it.name == label || it.alias == label }
+        }
+    }
+    val targets = available.groupBy { it.outputId() }.mapNotNull { (id, routes) ->
         if (id != null && routes.size == 1) id to routes.single() else null
     }.toMap()
     val wired = (current + available).distinctBy { it.id }.mapNotNull {
-        val key = it.key(entries) ?: return@mapNotNull null
+        val key = it.outputId() ?: return@mapNotNull null
         if (key.startsWith("wired-")) OutputItem(key, it.name.toString(), "phones") else null
     }
-    return Routes(current.singleOrNull()?.key(entries), targets, wired)
+    return Routes(current.singleOrNull()?.outputId(), targets, wired)
 }
 
 @AndroidEntryPoint
 class OutputActivity : ComponentActivity() {
+    private fun canDiscoverOutputs() = Build.VERSION.SDK_INT < 31 ||
+        listOf(android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_SCAN).all {
+            checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+
+    private val requestNearby = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        if (canDiscoverOutputs()) {
+            showPicker()
+        } else {
+            chooseOutput(this)
+            finish()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ensureNative(this)
         window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
         setFinishOnTouchOutside(true)
+        if (Build.VERSION.SDK_INT >= 31 && !canDiscoverOutputs()) {
+            if (savedInstanceState == null) {
+                requestNearby.launch(
+                    arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_SCAN),
+                )
+            }
+        } else {
+            showPicker()
+        }
+    }
+
+    private fun showPicker() {
         setContent {
             OpenSCQ30Theme {
                 PilotColors(prefersDarkTheme(), pilotPreferences().accent()) { Picker() }
@@ -154,16 +190,15 @@ class OutputActivity : ComponentActivity() {
         var pending by remember { mutableStateOf<String?>(null) }
         var failed by remember { mutableStateOf<String?>(null) }
         var routes by remember(entries) { mutableStateOf(Routes()) }
+        val monitorScope = rememberCoroutineScope()
         val router = remember {
-            if (Build.VERSION.SDK_INT >=
-                34
-            ) {
+            if (Build.VERSION.SDK_INT >= 30) {
                 runCatching { MediaRouter2.getInstance(this) }.getOrNull()
             } else {
                 null
             }
         }
-        if (Build.VERSION.SDK_INT >= 34 && router != null) {
+        if (Build.VERSION.SDK_INT >= 30 && router != null) {
             LifecycleResumeEffect(router, entries) {
                 fun update() {
                     routes = runCatching { snapshot(router, entries) }.getOrDefault(Routes())
@@ -181,35 +216,19 @@ class OutputActivity : ComponentActivity() {
                 update()
                 onPauseOrDispose { if (registered) runCatching { router.unregisterRouteCallback(callback) } }
             }
-            LaunchedEffect(pending, entries) {
-                while (pending != null) {
-                    delay(200)
-                    routes = runCatching { snapshot(router, entries) }.getOrDefault(Routes())
-                }
-            }
-        }
-        // The system controller may represent the entire phone as one default route.
-        // Confirm the built-in speaker separately, including on Android 13.
-        var localActive by remember { mutableStateOf(false) }
-        val scope = rememberCoroutineScope()
-        if (Build.VERSION.SDK_INT >= 33) {
-            LifecycleResumeEffect(pending) {
-                val audio = getSystemService(AudioManager::class.java)
-                val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
-                val monitor = scope.launch {
+            LifecycleResumeEffect(router, entries, pending) {
+                val job = monitorScope.launch {
                     while (true) {
-                        localActive = runCatching {
-                            audio.mode == AudioManager.MODE_NORMAL &&
-                                audio.getAudioDevicesForAttributes(media).singleOrNull()?.type ==
-                                AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-                        }.getOrDefault(false)
-                        delay(if (pending == null) 1800 else 250)
+                        delay(if (pending == null) 450 else 175)
+                        routes = runCatching { snapshot(router, entries) }.getOrDefault(Routes())
                     }
                 }
-                onPauseOrDispose { monitor.cancel() }
+                onPauseOrDispose { job.cancel() }
             }
         }
-        val active = output ?: routes.selected ?: LOCAL.takeIf { localActive }
+        // The legacy audio manager can still report the last Bluetooth name after
+        // a system transfer. Confirm the selected route from the same controller.
+        val active = routes.selected ?: output
         val tablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
         val local = if (tablet) {
             OutputItem(
@@ -227,7 +246,7 @@ class OutputActivity : ComponentActivity() {
                 "bt",
                 it.artwork(),
             )
-        } + routes.wired + local
+        } + routes.wired + listOfNotNull(local.takeIf { Build.VERSION.SDK_INT >= 34 })
         LaunchedEffect(active) {
             if (active == failed) failed = null
         }
@@ -237,8 +256,8 @@ class OutputActivity : ComponentActivity() {
             failed = target
             pending = null
         }
-        LaunchedEffect(active, pending) {
-            if (pending != null && active == pending) {
+        LaunchedEffect(routes.selected, pending) {
+            if (pending != null && routes.selected == pending) {
                 delay(300)
                 finish()
             }
@@ -250,7 +269,7 @@ class OutputActivity : ComponentActivity() {
         val direct = routes.transfers.keys
         val ready = media != null && entries.size == links.size && canPickOutput(items.map { it.id }, active, direct)
         LaunchedEffect(Unit) {
-            if (Build.VERSION.SDK_INT >= 35) delay(700)
+            if (Build.VERSION.SDK_INT >= 30) delay(1250)
             if (!shown) {
                 chooseOutput(this@OutputActivity)
                 finish()
@@ -274,7 +293,7 @@ class OutputActivity : ComponentActivity() {
             when {
                 it == active -> finish()
 
-                route == null || router == null || Build.VERSION.SDK_INT < 35 -> failed = it
+                route == null || router == null || Build.VERSION.SDK_INT < 30 -> failed = it
 
                 else -> {
                     failed = null

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -138,6 +139,7 @@ internal fun ControlsLayout(
     inactive: Boolean = false,
     opening: Boolean = false,
     modelReady: Boolean = false,
+    toggleControls: (() -> Unit)? = null,
     battery: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -233,6 +235,34 @@ internal fun ControlsLayout(
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             LinkButton(address, linked, dashboard = true, opening = opening)
                         }
+                        if (toggleControls != null || opening) {
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                val action = when {
+                                    opening -> tr("Steuerung wird verbunden", "Connecting controls")
+                                    modelReady -> tr("Steuerung freigeben", "Release controls")
+                                    else -> tr("Steuerung übernehmen", "Take control")
+                                }
+                                IconButton(
+                                    onClick = { toggleControls?.invoke() },
+                                    enabled =
+                                        !opening && (modelReady || linked) && LocalBluetooth.current.pending == null,
+                                    modifier = Modifier.testTag("control-link").semantics {
+                                        contentDescription = action
+                                    },
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Glyph("tune", if (modelReady) mint else dim, 23)
+                                        if (opening) {
+                                            androidx.compose.material3.CircularProgressIndicator(
+                                                Modifier.size(35.dp),
+                                                color = mint,
+                                                strokeWidth = 2.dp,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             if (linked) AudioCodec(address, compact = true) else Text("–", color = dim)
                         }
@@ -289,6 +319,7 @@ internal fun LimitedControls(
         linked = live,
         inactive = !live && !opening,
         opening = opening,
+        toggleControls = retry,
         battery = {
             if (opening) {
                 ChargeBadges(LocalPreview.current.readings[address].orEmpty())

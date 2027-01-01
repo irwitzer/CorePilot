@@ -2,9 +2,9 @@
 
 ## Medienausgabe und Quellenwechsel
 
-Das Lautsprechersymbol unter **Steuerung** oder **Geräte** öffnet die Android-Medienauswahl. **Hier übernehmen** startet den bereitstehenden lokalen Player nach der Pause der bisherigen Quelle. Auf dem SM-P619 meldete Android bei zwei verbundenen Boxen zwei A2DP-Ausgänge. Der inaktive Ausgang trug den Modellnamen des Tablets. Für diesen Samsung-Fall prüft die App zusätzlich die einzelne gewählte Systemroute, den Gerätenamen und die Zieladresse. Bei Mehrdeutigkeit bleibt die Übernahme gesperrt. Beide Richtungen der Android-Ausgabeauswahl zwischen Motion Boom und Select 4 Go wurden ohne Neustart geprüft.
+Das Lautsprechersymbol unter **Steuerung** oder **Geräte** öffnet die Android-Medienauswahl. **Wiedergabe hier starten** startet den bereitstehenden lokalen Player nach der Pause der bisherigen Quelle. Auf dem SM-P619 meldete Android bei zwei verbundenen Boxen zwei A2DP-Ausgänge. Der inaktive Ausgang trug den Modellnamen des Tablets. Für diesen Samsung-Fall prüft die App zusätzlich die einzelne gewählte Systemroute, den Gerätenamen und die Zieladresse. Bei Mehrdeutigkeit bleibt die Übernahme gesperrt. Beide Richtungen der Android-Ausgabeauswahl zwischen Motion Boom und Select 4 Go wurden ohne Neustart geprüft.
 
-**Name** speichert eine Merkhilfe pro Lautsprecher. **Freigeben** pausiert die Wiedergabe. Anschließend auf der anderen Quelle starten. Die Namen kommen hier aus dem lokalen Speicher. Auch die neuen Gegenproben mit 0B02, 0121, 020B und 0B01 lieferten bei funktionierendem 0106 keine Quellenliste der Motion Boom.
+**Name** speichert eine Merkhilfe pro Lautsprecher. **Wiedergabe freigeben** pausiert die Wiedergabe. Anschließend auf der anderen Quelle starten. Die Namen kommen hier aus dem lokalen Speicher. Auch die neuen Gegenproben mit 0B02, 0121, 020B und 0B01 lieferten bei funktionierendem 0106 keine Quellenliste der Motion Boom.
 
 ### Frühere Versuche mit einem Windows-Player
 
@@ -15,7 +15,7 @@ Getestet mit Firmware 00.55, Galaxy Tab SM-P619 unter Android 14 und einem Windo
 ## Übernahme der Wiedergabe
 
 1. Beide Quellen über Bluetooth verbinden. Auf dem Tablet die Motion Boom als einzige Medienausgabe wählen und einen lokalen Player mit pausiertem Titel bereithalten.
-2. Während der PC spielt, in OwlSwitch **Hier übernehmen** wählen. OwlSwitch prüft die lokale Ausgabe und den Wiedergabestatus, pausiert die bisherige Quelle über die Box, wartet auf den Statuswechsel und startet den lokalen Player. Die App prüft lokale Aktivität und das Wiedergabeflag der Box.
+2. Während der PC spielt, in OwlSwitch **Wiedergabe hier starten** wählen. OwlSwitch prüft die lokale Ausgabe und den Wiedergabestatus, pausiert die bisherige Quelle über die Box, wartet auf den Statuswechsel und startet den lokalen Player. Die App prüft lokale Aktivität und das Wiedergabeflag der Box.
 3. Für die Gegenrichtung die Wiedergabe am Tablet pausieren und den Player am PC starten. Die Bluetooth-Verbindungen bleiben bestehen.
 
 Zwei Übernahmen von Windows MediaPlayer (WinRT) zu VLC auf dem Tablet gelangen. Bei der Wiederholung pausierte der Windows-Player bei 3280 ms. VLC lief von 12444 auf 14693 ms weiter. Im HCI-Mitschnitt lag die erste Statusantwort bei 1001,483 s, die Medientaste bei 1001,549 s, die bestätigte Pause bei 1002,089 s und der erneut aktive Status bei 1003,483 s. Die rund zwei Sekunden enthalten die Prüfzeiten der App. Die akustische Umschaltzeit wurde nicht gemessen. In Gegenrichtung blieb VLC bei 16942 ms stehen, der Windows-Player lief von 968 auf 2510 ms weiter.
@@ -72,3 +72,11 @@ Andere Firmwarestände, Laden, vollständige Akkuskala, Stereo mit zweiter Box, 
 ## Kopplungsmodus
 
 Im Test für 3.4.3 lieferte die Box 38 Bytes Status für `0106`. Auf `0B01` und `0B85` kam keine Antwort. Das Motorola fand die Box schon vor dem Versuch und auch danach. Um einen Wechsel in den Kopplungsmodus nachzuweisen, fehlt ein Vergleich mit der physischen Bluetooth-Taste bei einem freien Quellenplatz.
+
+## Steuerung und Trennung ab 3.4.6
+
+Am Galaxy Tab mit Android 14 und Motorola mit Android 12 ließ sich die Steuerung über das Reglersymbol in beide Richtungen übergeben. Die Medienverbindungen blieben dabei bestehen. Die getrennte Aktion „Alle Bluetooth-Quellen trennen“ unter Geräteinfo sendet einmal `0181` ohne Nutzdaten. Im Test mit Firmware 00.55 verloren beide Android-Geräte die Verbindung. Das normale Kettensymbol verwendet diesen Befehl deshalb nie.
+
+Die Hersteller-App zeigte bei diesem Modell automatische Abschaltung nach 5, 10, 30 oder 60 Minuten und einen Standby-Hinweis für Netzbetrieb. Ein Wecker oder ein zeitgesteuerter Fernstart ließ sich nicht belegen.
+
+Auf dem Tablet bestätigte der Android-Routencontroller direkte Wechsel zwischen Motion Boom, Select 4 Go und Tablet. Bei einem stummen, durchlaufenden Medienstream wechselte der A2DP-Wiedergabestatus in beide Richtungen zwischen den Lautsprechern. Einzelne Android-Anzeigen wie der zuletzt gemeldete Bluetooth-Name und die Ausgabeadresse des Audiostreams konnten davon abweichen. Ein akustischer Vergleich steht aus.

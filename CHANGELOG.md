@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### OwlSwitch 3.4.6
+
+- Show separate controls for Bluetooth and device control in the dashboard. Keep released controls out of foreground and background auto-connect for the current process.
+- Discover system audio outputs on Android 11 and later, request Nearby devices access on demand and confirm transfers without pausing playback.
+- Open Android settings after a rejected or timed-out direct connection request.
+- Keep speaker-wide disconnection separate from the local chain button. Motion Boom can disconnect every source at once.
+
 ### OwlSwitch 3.4.3
 
 - Clear stale output state in device details when Bluetooth disconnects. Distinguish releasing local controls from disconnecting a Multipoint source.

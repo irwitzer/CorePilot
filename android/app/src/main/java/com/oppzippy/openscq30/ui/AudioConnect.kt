@@ -159,10 +159,22 @@ internal fun rememberAudioConnect(
         // Timeout is a ceiling. Successful broadcasts advance immediately.
         LaunchedEffect(request) {
             if (request.stage in setOf(Stage.PAIR, Stage.POWER, Stage.AUDIO)) {
-                delay(if (request.stage == Stage.PAIR) 60_000 else 10_000)
+                delay(
+                    when (request.stage) {
+                        Stage.PAIR -> 60_000L
+                        Stage.AUDIO -> 5000L
+                        else -> 10_000L
+                    },
+                )
                 if (pending == request) {
                     request.trace.mark(Event.AUDIO_TIMEOUT)
-                    pending = request.copy(stage = Stage.TIMEOUT)
+                    if (request.stage == Stage.AUDIO &&
+                        resumed == Lifecycle.State.RESUMED
+                    ) {
+                        system()
+                    } else {
+                        pending = request.copy(stage = Stage.TIMEOUT)
+                    }
                 }
             }
         }
@@ -186,15 +198,11 @@ internal fun rememberAudioConnect(
                 onCancel()
                 return@LaunchedEffect
             }
-            fun fallback(afterDirect: Boolean = false) {
+            fun fallback() {
                 if (request.returned) {
                     fail()
                 } else {
-                    if (afterDirect) {
-                        pending = request.copy(stage = Stage.TIMEOUT)
-                    } else {
-                        system()
-                    }
+                    system()
                 }
             }
             try {
@@ -299,7 +307,7 @@ internal fun rememberAudioConnect(
                                     }
                                 }
 
-                                else -> fallback(afterDirect = true)
+                                else -> fallback()
                             }
                         }
                     }

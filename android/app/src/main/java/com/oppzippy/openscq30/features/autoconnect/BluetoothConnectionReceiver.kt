@@ -46,7 +46,9 @@ class BluetoothConnectionReceiver(
                 coroutineScope.launch {
                     if (DeviceService.isRunning.value || !isPaired(context, device.address)) return@launch
                     // A manual connection may have started while reading the saved devices.
-                    if (!DeviceService.isRunning.value && preferences.backgroundAutoConnect) {
+                    if (!DeviceService.isRunning.value && preferences.backgroundAutoConnect &&
+                        device.address.uppercase() !in DeviceService.releasedControls.value
+                    ) {
                         Log.d(TAG, "automatic connection requested")
                         val serviceIntent = Intent(context, DeviceService::class.java)
                         serviceIntent.putExtra(DeviceService.INTENT_EXTRA_MAC_ADDRESS, device.address)

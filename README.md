@@ -12,11 +12,13 @@ Each device has its own dashboard. Choose which controls appear, arrange them in
 
 For Sport X20, open **Battery & device → Find device**. Remove both earbuds and keep them away from ears. Tapping **Left** or **Right** starts loud, repeated pulses immediately. Tap **Stop** and wait for silence before putting them back in. Leaving the screen also ends repetition.
 
-If Android cannot disconnect directly, the chain button can ask the currently controlled headset to release this phone or tablet. This requires an enabled Multipoint source list with a unique match for the local Bluetooth name. If neither path works, Bluetooth settings open directly. The pairing stays saved. To give another phone control while keeping audio connected, open the active device’s info in **Controls** and tap **Release controls**.
+In **Controls**, the chain manages this Android device’s Bluetooth connection. The adjacent sliders release or take the control session without changing media output. On supported models, release control on one device before taking it on another. Automatic reconnection skips a released device while the app process stays alive.
+
+On Android 17, direct Bluetooth connection and disconnection require a companion association. When unavailable, OwlSwitch can ask a supported Multipoint headset to disconnect a uniquely identified local source. Otherwise it opens Bluetooth settings. Pairing is preserved. The separate speaker action in **Device info** can disconnect other hosts too.
 
 The Multipoint tile opens the headset currently playing media when Android identifies it. Use **Back** to select another headset without rerouting audio.
 
-Under **More → App settings → Audio output**, choose Android (default) or OwlSwitch for the speaker button. The **Audio output** tile also checks for direct switching. On Android 15 and later, OwlSwitch shows its own picker when Android exposes the alternative destinations as transferable routes. Otherwise it goes directly to the system chooser or Bluetooth settings. A failed transfer stays in the picker.
+Under **More → App settings → Audio output**, choose Android (default) or OwlSwitch for the speaker button. The **Audio output** tile also checks for direct switching. On Android 11 and later, OwlSwitch checks the system routes exposed by the device. It requests Nearby devices access when needed for Bluetooth route discovery. If destinations cannot be identified and selected directly, Android’s chooser or Bluetooth settings open immediately. The picker verifies a transfer against the system controller. A failed transfer stays in the picker.
 
 OwlSwitch shares one Multipoint source list across supported headsets on this installation. Edit a name, icon, order or visibility once. A source marked **Not paired yet** still needs Bluetooth pairing with that headset. Removing it from the list keeps the hardware pairing. Choose **Add back** to show it again.
 

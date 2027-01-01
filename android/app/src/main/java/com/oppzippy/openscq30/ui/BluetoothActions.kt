@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.oppzippy.openscq30.features.soundcoredevice.SpeakerLink
 import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
 import com.oppzippy.openscq30.lib.bindings.SettingIdValuePair
 import com.oppzippy.openscq30.lib.wrapper.toValue
@@ -47,6 +48,7 @@ internal data class LinkRequest(
     val disconnect: Boolean,
     val initial: Set<Int>,
     val openControls: Boolean,
+    val speakerWide: Boolean = false,
 ) {
     fun label(error: Boolean) = when {
         error && disconnect -> tr("Trennen fehlgeschlagen", "Disconnect failed")
@@ -59,6 +61,7 @@ internal data class LinkRequest(
 internal class BluetoothActions(
     val pending: LinkRequest? = null,
     val failure: LinkRequest? = null,
+    val disconnectSpeaker: (String) -> Unit = {},
     val toggle: (String, Boolean, Boolean) -> Unit = { _, _, _ -> },
 ) {
     fun message(address: String) = pending?.takeIf { it.address == address }?.label(false)
@@ -164,7 +167,11 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
             }
         }
         LaunchedEffect(attempt) {
-            if (!requestDisconnect(context, attempt.address) && !disconnectViaHeadset(context, attempt.address)) {
+            if (attempt.speakerWide) {
+                if (!SpeakerLink.disconnect(context, attempt.address)) finish(false)
+            } else if (!requestDisconnect(context, attempt.address) &&
+                !disconnectViaHeadset(context, attempt.address)
+            ) {
                 openBluetoothSettings()
             }
         }
@@ -180,7 +187,11 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
             if (settings && !returned) return@LaunchedEffect
             delay(if (returned) 900 else 5_000)
             if (pending === attempt) {
-                if (returned) pending = null else openBluetoothSettings()
+                when {
+                    attempt.speakerWide -> finish(false)
+                    returned -> pending = null
+                    else -> openBluetoothSettings()
+                }
             }
         }
     }
@@ -199,15 +210,18 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
             }
         }
     }
-    return BluetoothActions(pending, failure) { address, disconnect, openControls ->
+    fun start(address: String, disconnect: Boolean, openControls: Boolean, speakerWide: Boolean = false) {
         if (pending == null) {
             returned = false
             settings = false
             aclDown = false
             failure = null
-            pending = LinkRequest(address, disconnect, profiles.connected(address), openControls)
+            pending = LinkRequest(address, disconnect, profiles.connected(address), openControls, speakerWide)
             if (!disconnect) connect(address)
         }
+    }
+    return BluetoothActions(pending, failure, { start(it, true, true, true) }) { address, disconnect, openControls ->
+        start(address, disconnect, openControls)
     }
 }
 

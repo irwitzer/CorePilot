@@ -103,9 +103,9 @@ internal fun PilotRoot(
         }
     }
     val failedAddress by DeviceService.lastFailure.collectAsState()
-    var released by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val released by DeviceService.releasedControls.collectAsState()
     fun choose(device: PairedDevice) {
-        released = ArrayList(released - device.macAddress)
+        DeviceService.takeControls(device.macAddress)
         retained = null
         fallback = null
         basicScreen = null
@@ -140,7 +140,9 @@ internal fun PilotRoot(
             }
         } else if (request.openControls && tab == PilotTab.Home) {
             val saved = paired.orEmpty().find { it.macAddress == address && !it.isDemo }
-            if (saved != null) {
+            if (saved != null && address.uppercase() in released) {
+                retained = address
+            } else if (saved != null) {
                 choose(saved)
             } else {
                 retained = null
@@ -150,7 +152,9 @@ internal fun PilotRoot(
     }
     var manual by remember { mutableStateOf(false) }
     val requestAudio = rememberAudioConnect(profiles.reachable, busy = { manual = it }) { address ->
-        paired.orEmpty().find { it.macAddress.equals(address, true) }?.let(::choose)
+        paired.orEmpty().find { it.macAddress.equals(address, true) }?.let {
+            if (address.uppercase() in released) retained = it.macAddress else choose(it)
+        }
     }
     val working = manual || actions.pending != null
     LaunchedEffect(links, paired, automatic, resumed, working, retained) {
@@ -162,7 +166,7 @@ internal fun PilotRoot(
         if (links == null || resumed != androidx.lifecycle.Lifecycle.State.RESUMED) return@LaunchedEffect
         if (attempted !in links) attempted = null
         val candidates = paired.orEmpty().filter {
-            !it.isDemo && it.macAddress !in released &&
+            !it.isDemo && it.macAddress.uppercase() !in released &&
                 it.macAddress.uppercase() in links
         }
         val target = candidates.singleOrNull() ?: candidates.find { it.macAddress == prefs.getString("last", null) }
@@ -177,7 +181,7 @@ internal fun PilotRoot(
     fun select(device: PairedDevice) {
         if (working) return
         retained = null
-        if (!device.isDemo && (failedAddress == device.macAddress || device.macAddress in released) &&
+        if (!device.isDemo && (failedAddress == device.macAddress || device.macAddress.uppercase() in released) &&
             device.macAddress.uppercase() in reachable
         ) {
             tab = PilotTab.Home
@@ -230,7 +234,7 @@ internal fun PilotRoot(
         if (tab != PilotTab.Devices && current != null &&
             paired.orEmpty().any { !it.isDemo && it.macAddress == current.address }
         ) {
-            released = ArrayList(released + current.address)
+            DeviceService.releaseControls(current.address)
             retained = current.address
             tab = PilotTab.Home
         }
@@ -453,7 +457,7 @@ internal fun PilotRoot(
                                     entry,
                                     carousel(address),
                                     live = address.uppercase() in reachable,
-                                    released = address in released,
+                                    released = address.uppercase() in released,
                                     retry = saved?.let { { choose(it) } },
                                     opening = address == opening,
                                 ) {

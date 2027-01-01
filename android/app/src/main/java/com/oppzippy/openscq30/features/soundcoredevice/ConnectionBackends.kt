@@ -186,6 +186,7 @@ internal class AndroidRfcommConnectionBackendImpl(
             throw AndroidException.Other("RFCOMM connect failed")
         }
 
+        SpeakerLink.register(device.address, uuid, socket)
         trace.mark(Event.SOCKET_OPEN)
         lateinit var connection: ManualRfcommConnection
         connection = ManualRfcommConnection(
@@ -210,6 +211,7 @@ internal class AndroidRfcommConnectionBackendImpl(
             } catch (_: ConnectionException) {
                 trace.mark(Event.END_OF_STREAM)
             } finally {
+                SpeakerLink.unregister(device.address, socket)
                 socket.closeQuietly()
                 connection.setConnectionStatus(ConnectionStatus.Disconnected)
             }
@@ -270,7 +272,7 @@ internal class AndroidRfcommConnectionWriterImpl(
     override suspend fun write(data: ByteArray) {
         withContext(Dispatchers.IO) {
             try {
-                socket.outputStream.write(data)
+                synchronized(socket) { socket.outputStream.write(data) }
             } catch (_: IOException) {
                 trace.mark(Event.WRITE_ERROR)
                 setConnectionStatus(ConnectionStatus.Disconnected)

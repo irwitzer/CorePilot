@@ -68,3 +68,7 @@ Nicht verifiziert sind andere Firmwarestände, Akkuskala beim Laden, ein direkte
 ## Kopplungsmodus
 
 Im Test für 3.4.3 lieferte die Box 64 Bytes Status für `0101`, keine Liste für `0B01` und `00` für `0B85`. Das Motorola fand die Box weder vor noch nach dem Befehl. Damit ist kein Wechsel in den Kopplungsmodus belegt. Für den Vergleich fehlen die physische Bluetooth-Taste bei einem freien Quellenplatz und für den Stereo-Test eine zweite kompatible Box.
+
+## Bluetooth-Trennung ab 3.4.6
+
+Die Hersteller-App sendete bei „Verbindung abbrechen“ an Firmware 4.5.6 den Befehl `0193` ohne Nutzdaten. Die Box bestätigte ihn ohne Nutzdaten und trennte die Tablet-Verbindung. Ob eine zweite Quelle verbunden bleibt, ist offen. OwlSwitch bietet den Befehl deshalb getrennt vom lokalen Kettensymbol unter Geräteinfo an.

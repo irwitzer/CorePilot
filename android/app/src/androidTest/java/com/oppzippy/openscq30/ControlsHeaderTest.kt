@@ -47,6 +47,38 @@ import org.junit.Test
 @HiltAndroidTest
 class ControlsHeaderTest : EmptyActivityTestBase() {
     @Test
+    fun controlsAndBluetoothHaveIndependentButtons() {
+        val taps = mutableListOf<String>()
+        var ready by mutableStateOf(true)
+        composeRule.setContent {
+            PilotColors(true, Accent.Petrol) {
+                CompositionLocalProvider(
+                    LocalControlsScroll provides androidx.compose.runtime.remember { ControlsScroll() },
+                    LocalBluetooth provides BluetoothActions { _, disconnect, _ -> taps.add("bt-$disconnect") },
+                ) {
+                    Box(Modifier.width(300.dp).height(460.dp)) {
+                        ControlsLayout(
+                            "AA", "Speaker", "Ready", null, null, {}, linked = true, modelReady = ready,
+                            toggleControls = {
+                                taps.add("controls-$ready")
+                                ready = !ready
+                            },
+                        ) {}
+                    }
+                }
+            }
+        }
+        val controls = composeRule.onNodeWithTag("control-link")
+        val bluetooth = composeRule.onNodeWithTag("bluetooth-link")
+        val bounds = bluetooth.getUnclippedBoundsInRoot()
+        controls.performClick()
+        assertEquals(bounds, bluetooth.getUnclippedBoundsInRoot())
+        controls.performClick()
+        bluetooth.performClick()
+        assertEquals(listOf("controls-true", "controls-false", "bt-true"), taps)
+    }
+
+    @Test
     fun compactDeviceCardKeepsOutputAndLinkSeparate() {
         val id = "11:22:33:44:55:66"
         var selected by mutableStateOf<String?>(id)

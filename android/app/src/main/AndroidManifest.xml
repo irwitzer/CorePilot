@@ -8,6 +8,10 @@
         android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- MediaRouter2 requires both Nearby devices permissions to expose Bluetooth outputs. -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
 
     <!-- Required on Android 10-11 (API 29-30) -->
     <uses-permission
