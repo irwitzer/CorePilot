@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Android
+
+- Move the device indicator beside the Controls title and compact the device cards. Tap the checked speaker to select an output or the chain to manage Bluetooth.
+- Use the page background behind titles and put the Bluetooth codec value on its own line.
+- Share Multipoint sources, names, icons, visibility and ordering across headsets. Removing an entry leaves hardware pairings intact. Use Add back to restore it.
+- Connect Google Drive on demand for backups in My Drive → OwlSwitch. Local backups, existing archive imports, optional passwords and independent weekly schedules remain available.
+
 ### Project maintenance
 
 - Use `main` for OwlSwitch development. Combine Android, Rust and formatting checks in one workflow and make the ARM64 debug build optional.

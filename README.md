@@ -10,6 +10,10 @@ Each device has its own dashboard. Choose which controls appear, arrange them in
 2. Pair your device in Android, then select it under **Devices → Add device**.
 3. Swipe across the **Controls** header to browse devices. Tap the speaker to change Android’s media output.
 
+OwlSwitch shares one Multipoint source list across supported headsets on this installation. Edit a name, icon, order or visibility once. A source marked **Not paired yet** still needs Bluetooth pairing with that headset. Removing it from the list keeps the hardware pairing. Choose **Add back** to show it again.
+
+Under **More → App settings → Backup & restore**, choose local storage or [set up Google Drive](docs/build-android.md#optional-google-drive-backups). Each destination has its own weekly switch. Keep your optional backup password somewhere safe. The restore preview shows which devices are already paired on this Android device.
+
 ## Supported devices
 
 OwlSwitch uses drivers from the [OpenSCQ30 device list](https://github.com/Oppzippy/OpenSCQ30#supported-devices). I also maintain controls for two speakers I can test myself, the [Soundcore Motion Boom](docs/motion-boom.md) and [Soundcore Select 4 Go](docs/select-4-go.md).

@@ -1,16 +1,17 @@
 package com.oppzippy.openscq30.ui.settings
 
 import android.Manifest
+import android.accounts.AccountManager
 import android.app.ActivityManager
 import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.provider.DocumentsContract
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -32,13 +33,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.google.android.gms.auth.api.identity.Identity
 import com.oppzippy.openscq30.ui.ActionRow
 import com.oppzippy.openscq30.ui.Block
 import com.oppzippy.openscq30.ui.PilotToggle
 import com.oppzippy.openscq30.ui.dim
 import com.oppzippy.openscq30.ui.tr
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
+
+private class DriveFailure : Exception()
+
+private enum class DriveAction { Connect, Save, Weekly, Browse }
 
 @Composable
 internal fun ArchivePanel(archive: SettingsArchive) {
@@ -56,6 +64,10 @@ internal fun ArchivePanel(archive: SettingsArchive) {
     var locked by remember { mutableStateOf<Uri?>(null) }
     var unlock by remember { mutableStateOf("") }
     var revision by remember { mutableIntStateOf(0) }
+    var driveAction by remember { mutableStateOf<DriveAction?>(null) }
+    var selected by remember { mutableStateOf<String?>(null) }
+    var copies by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    var restoreDrive by remember { mutableStateOf(false) }
     fun runTask(action: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -65,6 +77,12 @@ internal fun ArchivePanel(archive: SettingsArchive) {
                 action()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
+            } catch (_: DriveFailure) {
+                archive.drive.failure()
+                note = tr(
+                    "Drive nicht erreichbar. Konto, Internet und OAuth-Freigabe prüfen.",
+                    "Drive unavailable. Check your account, network and OAuth consent.",
+                )
             } catch (_: SecurityException) {
                 note = tr("Zugriff fehlt. Bluetooth und Dateifreigabe prüfen.", "Check Bluetooth and file permissions.")
             } catch (_: Exception) {
@@ -74,6 +92,78 @@ internal fun ArchivePanel(archive: SettingsArchive) {
                 busy = false
                 revision++
             }
+        }
+    }
+    fun driveTask(action: suspend () -> Unit) = runTask {
+        try {
+            action()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            throw DriveFailure()
+        }
+    }
+
+    suspend fun authorized(token: String) {
+        val action = driveAction ?: return
+        val email = selected ?: return
+        driveAction = null
+        val files = DriveFiles(token)
+        archive.drive.connected(email)
+        when (action) {
+            DriveAction.Connect -> note = tr("Drive verbunden", "Drive connected")
+
+            DriveAction.Browse -> copies = withContext(Dispatchers.IO) { files.backups() }
+
+            else -> {
+                val secret = password.takeIf { encrypt }?.toCharArray()
+                try {
+                    archive.saveDrive(files, secret, action == DriveAction.Weekly)
+                    note = tr("In Drive gesichert", "Saved to Drive")
+                } finally {
+                    secret?.fill(0.toChar())
+                    password = ""
+                    confirmation = ""
+                }
+            }
+        }
+    }
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK && driveAction != null) {
+            driveTask {
+                val auth = Identity.getAuthorizationClient(activity).getAuthorizationResultFromIntent(result.data)
+                authorized(requireNotNull(auth.accessToken))
+            }
+        } else {
+            driveAction = null
+        }
+    }
+    fun authorize(email: String) {
+        selected = email
+        driveTask {
+            val auth = withContext(Dispatchers.IO) { DriveFiles.authorize(activity, email) }
+            if (auth.hasResolution()) {
+                consent.launch(IntentSenderRequest.Builder(requireNotNull(auth.pendingIntent)).build())
+            } else {
+                authorized(requireNotNull(auth.accessToken))
+            }
+        }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val email = result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+        if (email != null && driveAction != null) authorize(email) else driveAction = null
+    }
+    fun startDrive(action: DriveAction) {
+        driveAction = action
+        val email = archive.drive.account
+        if (email != null) {
+            authorize(email)
+        } else {
+            runCatching {
+                picker.launch(
+                    AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null),
+                )
+            }.onFailure { note = tr("Keine Google-Kontoauswahl verfügbar", "Google account picker unavailable") }
         }
     }
     fun preview(uri: Uri, pass: CharArray? = null) {
@@ -102,6 +192,8 @@ internal fun ArchivePanel(archive: SettingsArchive) {
             } catch (_: android.content.ActivityNotFoundException) {
                 // The inline Bluetooth prompt remains visible on stripped-down Android builds.
             }
+        } else if (restoreDrive) {
+            startDrive(DriveAction.Browse)
         } else if (fromRecovery) {
             runTask { pending = archive.match(archive.recovery()) }
         } else {
@@ -118,7 +210,8 @@ internal fun ArchivePanel(archive: SettingsArchive) {
             )
         }
     }
-    fun requestRestore(recovery: Boolean) {
+    fun requestRestore(recovery: Boolean, drive: Boolean = false) {
+        restoreDrive = drive
         if (busy) return
         fromRecovery = recovery
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -163,13 +256,15 @@ internal fun ArchivePanel(archive: SettingsArchive) {
         }
         target = destination
         weekly = recurring
-        if (recurring && !destination.drive) {
+        if (destination.drive) {
+            startDrive(if (recurring) DriveAction.Weekly else DriveAction.Save)
+            return
+        }
+        if (recurring) {
             tree.launch(null)
             return
         }
-        // Drive generally grants a document rather than a whole folder. A persistent
-        // grant for one visible file is enough to refresh the weekly copy.
-        val label = if (recurring) "weekly" else java.time.LocalDate.now().toString()
+        val label = java.time.LocalDate.now().toString()
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "application/octet-stream"
@@ -178,11 +273,7 @@ internal fun ArchivePanel(archive: SettingsArchive) {
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
                     Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
             )
-            if (destination.drive) {
-                putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildRootsUri(DRIVE_AUTHORITY))
-            } else {
-                putExtra(Intent.EXTRA_LOCAL_ONLY, true)
-            }
+            putExtra(Intent.EXTRA_LOCAL_ONLY, true)
         }
         create.launch(intent)
     }
@@ -239,8 +330,8 @@ internal fun ArchivePanel(archive: SettingsArchive) {
                 Text(
                     if (dest.drive) {
                         tr(
-                            "In Drive den sichtbaren Ordner „OwlSwitch“ wählen oder anlegen. Der Wochenplan aktualisiert eine Datei.",
-                            "Choose or create the visible OwlSwitch folder in Drive. Weekly backups update one file.",
+                            "OwlSwitch speichert im sichtbaren Ordner „OwlSwitch“ in Meine Ablage.",
+                            "Backups appear in the OwlSwitch folder in My Drive.",
                         )
                     } else {
                         tr(
@@ -251,6 +342,44 @@ internal fun ArchivePanel(archive: SettingsArchive) {
                     color = dim,
                     fontSize = 13.sp,
                 )
+                if (dest.drive) {
+                    dest.account?.let { email ->
+                        Text(email)
+                        ActionRow("unlink", tr("Konto trennen", "Disconnect account")) {
+                            runTask {
+                                note = runCatching { archive.disconnectDrive() }.fold(
+                                    { tr("Konto getrennt", "Account disconnected") },
+                                    {
+                                        tr(
+                                            "Lokal getrennt. Zugriff im Google-Konto prüfen.",
+                                            "Disconnected locally. Review Google account access.",
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    ActionRow(
+                        "chain",
+                        if (dest.account ==
+                            null
+                        ) {
+                            tr("Konto verbinden", "Connect account")
+                        } else {
+                            tr("Erneut freigeben", "Authorize again")
+                        },
+                    ) {
+                        startDrive(DriveAction.Connect)
+                    }
+                    ActionRow("reset", tr("Aus Drive wiederherstellen", "Restore from Drive")) {
+                        requestRestore(false, true)
+                    }
+                }
+                if (dest.success > 0) {
+                    val date = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(dest.success))
+                    Text(tr("Zuletzt gesichert: ", "Last backup: ") + date, color = dim)
+                }
+                if (dest.failed) Text(tr("Zugriff prüfen", "Check access"), color = MaterialTheme.colorScheme.error)
                 ActionRow("save", tr("Jetzt sichern", "Back up now"), ".owlswitch") { choose(dest, false) }
                 PilotToggle(tr("Wöchentlich sichern", "Weekly backup"), active) {
                     if (it) choose(dest, true) else runTask { archive.configure(dest, null, null) }
@@ -268,7 +397,6 @@ internal fun ArchivePanel(archive: SettingsArchive) {
                     ActionRow("edit", tr("Ziel oder Passwort ändern", "Change destination or password")) {
                         choose(dest, true)
                     }
-                    if (dest.failed) Text(tr("Zugriff prüfen", "Check access"), color = MaterialTheme.colorScheme.error)
                 }
             }
             Text(
@@ -289,6 +417,24 @@ internal fun ArchivePanel(archive: SettingsArchive) {
             ActionRow("reset", tr("App-Einstellungen zurücksetzen", "Reset app preferences")) { reset = "settings" }
             ActionRow("trash", tr("Vollständig zurücksetzen", "Reset everything")) { reset = "all" }
         }
+    }
+    copies?.let { entries ->
+        AlertDialog(
+            onDismissRequest = { copies = null },
+            title = { Text("Google Drive · OwlSwitch") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (entries.isEmpty()) Text(tr("Keine Sicherungen gefunden", "No backups found"))
+                    entries.forEach { (id, name) ->
+                        TextButton(onClick = {
+                            copies = null
+                            preview(Uri.Builder().scheme("drive").authority("files").appendPath(id).build())
+                        }) { Text(name) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { copies = null }) { Text(tr("Schließen", "Close")) } },
+        )
     }
     locked?.let { uri ->
         AlertDialog(
@@ -328,7 +474,8 @@ internal fun ArchivePanel(archive: SettingsArchive) {
                         fontWeight = FontWeight.Bold,
                     )
                     plan.devices.forEach {
-                        Text((if (it.matched) "✓ " else "– ") + it.label + " · " + it.address.takeLast(5))
+                        val status = if (it.matched) "✓ " else tr("Übersprungen · ", "Skipped · ")
+                        Text(status + it.label + " · " + it.address.takeLast(5))
                     }
                     Text(
                         tr(

@@ -52,6 +52,7 @@ internal data class QuickSources(
     val names: Map<String, String>,
     val pin: String?,
     val rawNames: Map<String, String> = emptyMap(),
+    val displayOrder: List<String> = order,
 ) {
     val targets get() = order.filterNot(active::contains)
     val keep get() = pin ?: active.singleOrNull()
@@ -92,24 +93,12 @@ internal fun DeviceConnectionManager.sources(prefs: SharedPreferences): QuickSou
     }
     val fixed = prefs.getString("pin-$address", null)
     val pin = fixed?.takeIf(active::contains) ?: if (fixed == null && demo) active.firstOrNull() else null
-    val hidden = prefs.getStringSet("hidden-$address", null).orEmpty()
-    val saved = prefs.getString("order-$address", null).orEmpty().split(",")
-    val names = ids.mapIndexed { index, id ->
-        id to (
-            prefs.getString("name-$address-$id", null)
-                ?: peers.setting.localizedOptions.getOrNull(index)?.takeIf(String::isNotBlank)?.let {
-                    sourceLabel(it, demo)
-                }
-                ?: (tr("Gerät ", "Device ") + (index + 1))
-            )
-    }.toMap()
-    return QuickSources(
-        orderedPeers(saved, ids, pin).filterNot(hidden::contains),
-        active,
-        names,
-        pin,
-        ids.zip(peers.setting.localizedOptions).toMap(),
-    )
+    val book = SourceBook(prefs, demo)
+    val raw = ids.zip(peers.setting.localizedOptions).toMap()
+    book.observe(address, raw)
+    val visible = book.order - book.hidden - book.removed
+    val names = (visible + ids).distinct().associateWith { book.label(it, raw[it].orEmpty()) }
+    return QuickSources(visible.filter(ids::contains), active, names, pin, raw, visible)
 }
 
 internal val noiseChoices = listOf("Transparency", "NoiseCanceling", "Normal")
@@ -142,7 +131,7 @@ internal suspend fun DeviceConnectionManager.quickSwitch(
         }
         val changes = watchForChangeNotification.map {
             val state = sources(prefs)
-            PeerState(state?.names?.keys?.toList().orEmpty(), state?.active.orEmpty())
+            PeerState(state?.rawNames?.keys?.toList().orEmpty(), state?.active.orEmpty())
         }
         suspend fun send(ids: List<String>) {
             device.setSettingValues(listOf(SettingIdValuePair("dualConnectionsDevices", ids.toValue())))

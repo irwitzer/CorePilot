@@ -44,7 +44,7 @@ import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
 import com.oppzippy.openscq30.ui.tr
 
 @Composable
-fun ConnectToDeviceCard(
+internal fun ConnectToDeviceCard(
     modifier: Modifier = Modifier,
     name: String,
     model: String,
@@ -53,61 +53,73 @@ fun ConnectToDeviceCard(
     connected: Boolean = false,
     callsOnly: Boolean = false,
     details: (() -> Unit)? = null,
+    basic: com.oppzippy.openscq30.ui.deviceselection.AudioEntry? = null,
 ) {
     val alias = pilotPreferences().getString("name-$macAddress", null)
     DeviceCardContainer(
         modifier,
-        icon = { DeviceModelIcon(Modifier.size(50.dp), model) },
+        icon = {
+            if (basic == null) {
+                DeviceModelIcon(Modifier.size(50.dp), model)
+            } else {
+                Image(painterResource(basic.artwork()), null, Modifier.width(70.dp).height(48.dp))
+            }
+        },
     ) {
         val title = alias ?: name
-        val label = if (isDemo || androidx.compose.ui.platform.LocalInspectionMode.current) {
+        val label = if (basic != null &&
+            basic.model == null
+        ) {
+            basic.name
+        } else if (isDemo ||
+            androidx.compose.ui.platform.LocalInspectionMode.current
+        ) {
             name
         } else {
             com.oppzippy.openscq30.lib.bindings.translateDeviceModel(model)
         }
-        Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        DeviceTitle(title, macAddress, connected && !callsOnly && !isDemo)
         if (!isDemo && !label.equals(title, true)) {
             Text(label, fontSize = 13.sp, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (isDemo) {
             Text(stringResource(R.string.demo))
         } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val message = LocalBluetooth.current.message(macAddress)
-                Text(
-                    message ?: when {
-                        callsOnly -> tr("● Telefonie", "● Calls")
-                        connected -> tr("● Verbunden", "● Connected")
-                        else -> tr("Getrennt", "Disconnected")
-                    },
-                    modifier = Modifier.weight(1f),
-                    color = if (message != null || connected) linkColor(macAddress) else dim,
-                    fontSize = 12.sp,
-                    maxLines = if (message == null) 1 else 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (details != null) {
-                    androidx.compose.material3.TextButton(onClick = details) {
-                        Text(tr("Geräteinfo", "Device info"), fontSize = 13.sp, maxLines = 1)
-                    }
-                }
-            }
-            DeviceLinkRow(macAddress, connected, callsOnly)
+            DeviceLinkRow(macAddress, connected, details, callsOnly)
         }
     }
 }
 
 @Composable
-internal fun DeviceLinkRow(address: String, connected: Boolean, callsOnly: Boolean) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("•• " + address.takeLast(5), Modifier.weight(1f), fontSize = 11.sp, color = dim, maxLines = 1)
-        if (connected && !callsOnly) OutputLabel(address)
-        LinkButton(address, connected)
+internal fun DeviceTitle(title: String, address: String, media: Boolean) {
+    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (media) OutputLabel(address)
     }
+}
+
+@Composable
+internal fun DeviceLinkRow(address: String, connected: Boolean, details: (() -> Unit)?, callsOnly: Boolean) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (details != null) {
+            androidx.compose.material3.TextButton(
+                onClick = details,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+            ) {
+                Text(tr("Geräteinfo", "Device info"), color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
+            }
+        }
+        Text(
+            address.takeLast(5),
+            Modifier.weight(1f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            fontSize = 11.sp,
+            color = dim,
+            maxLines = 1,
+        )
+        LinkButton(address, connected, callsOnly = callsOnly)
+    }
+    LocalBluetooth.current.message(address)?.let { Text(it, color = linkColor(address), fontSize = 12.sp) }
 }
 
 @Composable
@@ -160,13 +172,13 @@ private fun DeviceCardContainer(
         Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
-                    .width(80.dp)
+                    .width(72.dp)
                     .fillMaxHeight(),
                 contentAlignment = Alignment.Center,
             ) {
                 icon(Modifier.size(50.dp))
             }
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                 content()
             }
         }

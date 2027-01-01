@@ -203,13 +203,21 @@ internal fun Dashboard(
     val title = remember(revision, androidAlias) {
         prefs.getString("name-$address", null) ?: androidAlias ?: previews.titles[address] ?: deviceName
     }
-    fun source(id: String): String {
-        val raw = peers?.setting?.localizedOptions?.getOrNull(ids.indexOf(id)).orEmpty()
-        val name = sourceLabel(raw, demo)
-        return prefs.getString("name-$address-$id", null)
-            ?: name.ifBlank { tr("Gerät ", "Device ") + (ids.indexOf(id) + 1) }
+    val book = remember(prefs, demo) { SourceBook(prefs, demo) }
+    androidx.compose.runtime.DisposableEffect(book) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
+            if (changed == null || changed.contains(book.scope)) revision++
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    fun symbol(id: String) = sourceIcon(source(id), prefs.getString("icon-$address-$id", null))
+    val rawNames = ids.zip(peers?.setting?.localizedOptions.orEmpty()).toMap()
+    LaunchedEffect(book, rawNames) {
+        book.observe(address, rawNames)
+        revision++
+    }
+    fun source(id: String): String = book.label(id, rawNames[id].orEmpty())
+    fun symbol(id: String) = sourceIcon(source(id), book.icon(id))
     fun connect(id: String, retained: String?) {
         if (flight != null || !enabled || pending != null || id in active || id !in ids) return
         if (active.isEmpty()) {
@@ -239,34 +247,27 @@ internal fun Dashboard(
             flight = null
         }
     }
-    var savedOrder by remember(address) {
-        mutableStateOf(prefs.getString("order-$address", null).orEmpty().split(",").filter(String::isNotEmpty))
-    }
-    val ordered = remember(ids, pin, savedOrder) { orderedPeers(savedOrder, ids, pin) }
-    fun route(id: String) = connect(id, keep)
+    val ordered = remember(book, revision, ids) { (book.order + ids).distinct() - book.removed }
     var pairing by remember { mutableStateOf<Set<String>?>(null) }
+    fun route(id: String) {
+        if (id in ids) connect(id, keep) else pairing = ids.toSet()
+    }
     var arranging by remember(panel) { mutableStateOf(false) }
-    var hidden by remember(address) { mutableStateOf(prefs.getStringSet("hidden-$address", null).orEmpty().toSet()) }
+    var hidden by remember(book, revision) { mutableStateOf(book.hidden) }
     val visible = ordered - hidden
     val strip = remember(visible) { PeerDrag() }
     val rows = remember(ordered, panel) { PeerDrag() }
     var sorting by remember(panel, visible) { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(sorting) { sorting = false }
     fun place(id: String, to: String, subset: List<String> = ordered) {
-        val natural = orderedPeers(savedOrder, ids, null)
-        savedOrder = reorderSubset(natural, subset.filter { it != pin }, id, to) + (savedOrder - ids.toSet())
-        prefs.edit { putString("order-$address", savedOrder.joinToString(",")) }
+        val next = reorderSubset(ordered, subset, id, to)
+        prefs.edit { putString(book.orderKey, next.joinToString(",")) }
+        revision++
     }
     fun move(id: String, delta: Int) {
         ordered.getOrNull(ordered.indexOf(id) + delta)?.let { place(id, it) }
     }
     LaunchedEffect(ordered, visible) {
-        // Partial reports during a handoff must not erase the user's ordering.
-        val additions = ordered - savedOrder.toSet()
-        if (additions.isNotEmpty()) {
-            savedOrder += additions
-            prefs.edit { putString("order-$address", savedOrder.joinToString(",")) }
-        }
         drag.bounds.keys.retainAll(visible.toSet())
     }
     val failure by manager.lastFailure.collectAsState()
@@ -330,11 +331,11 @@ internal fun Dashboard(
                         else -> "${active.size} / 2"
                     }
                     Heading("Multipoint", status) { panel = "peers" }
-                    if (enabled && ids.isNotEmpty()) {
+                    if (enabled && ordered.isNotEmpty()) {
                         BoxWithConstraints(Modifier.fillMaxWidth()) {
                             val slots = (maxWidth / 96.dp).toInt().coerceIn(4, 5)
                             val cell = maxWidth / visible.size.coerceIn(1, slots)
-                            val moving = visible.filterNot { it == pin }
+                            val moving = visible
                             val scroll = peerScroll(address, moving, cell, visible.size > slots)
 
                             @Composable fun SourceTile(id: String) {
@@ -355,9 +356,10 @@ internal fun Dashboard(
                                 Column(
                                     Modifier.width(cell).semantics {
                                         selected = id in active
-                                    }.testTag("source-" + ids.indexOf(id)).onGloballyPositioned {
-                                        drag.bounds[id] = it.boundsInRoot()
-                                    }
+                                    }.testTag("source-" + (ids.indexOf(id).takeIf { it >= 0 } ?: id))
+                                        .onGloballyPositioned {
+                                            drag.bounds[id] = it.boundsInRoot()
+                                        }
                                         .then(strip.item(id, scroll, true, sorting, order = moving))
                                         .then(
                                             if (live &&
@@ -427,9 +429,9 @@ internal fun Dashboard(
                                                 )
                                             }
                                         }
-                                        if (pinned ||
-                                            live
-                                        ) {
+                                        if (id !in ids) {
+                                            Box(Modifier.align(Alignment.TopEnd)) { Glyph("plus", dim, 14) }
+                                        } else if (pinned || live) {
                                             Box(
                                                 Modifier.align(
                                                     Alignment.TopEnd,
@@ -459,7 +461,6 @@ internal fun Dashboard(
                                 }
                             }
                             Row(Modifier.fillMaxWidth()) {
-                                if (pin != null && pin in visible) SourceTile(pin)
                                 Row(
                                     Modifier.weight(
                                         1f,
@@ -730,10 +731,7 @@ internal fun Dashboard(
                                         id,
                                         sheetScroll,
                                         false,
-                                        order = ordered.filterNot {
-                                            it ==
-                                                pin
-                                        },
+                                        order = ordered,
                                     ),
                                 ).background(paper),
                             ) {
@@ -755,16 +753,18 @@ internal fun Dashboard(
                                             contentDescription = if (live) {
                                                 tr("$label trennen", "Disconnect $label")
                                             } else {
-                                                tr("$label verbinden", "Connect $label")
+                                                if (id in
+                                                    ids
+                                                ) {
+                                                    tr("$label verbinden", "Connect $label")
+                                                } else {
+                                                    tr("$label koppeln", "Pair $label")
+                                                }
                                             }
                                         }.clickable(enabled = !arranging && !waiting && pending == null) {
                                             if (live) disconnect(id) else route(id)
                                         }.then(
-                                            if (id == pin) {
-                                                Modifier
-                                            } else {
-                                                rows.handle(id, sheetScroll, false, {}) { place(id, it) }
-                                            },
+                                            rows.handle(id, sheetScroll, false, {}) { place(id, it) },
                                         ).padding(6.dp),
                                     ) {
                                         Text(
@@ -779,7 +779,13 @@ internal fun Dashboard(
                                             } else if (live) {
                                                 tr("Verbunden", "Connected")
                                             } else {
-                                                tr("Gespeichert", "Saved")
+                                                if (id in
+                                                    ids
+                                                ) {
+                                                    tr("Gespeichert", "Saved")
+                                                } else {
+                                                    tr("Noch nicht gekoppelt", "Not paired yet")
+                                                }
                                             },
                                             color = dim,
                                             fontSize = 12.sp,
@@ -789,12 +795,12 @@ internal fun Dashboard(
                                         PeerAction(
                                             "up",
                                             tr("$label nach oben", "Move $label up"),
-                                            index > (if (pin == null) 0 else 1),
+                                            index > 0,
                                         ) { move(id, -1) }
                                         PeerAction(
                                             "down",
                                             tr("$label nach unten", "Move $label down"),
-                                            id != pin && index < ordered.lastIndex,
+                                            index < ordered.lastIndex,
                                         ) { move(id, 1) }
                                     }
                                     if (!arranging) {
@@ -824,7 +830,7 @@ internal fun Dashboard(
                                             true,
                                         ) {
                                             hidden = if (id in hidden) hidden - id else hidden + id
-                                            prefs.edit { putStringSet("hidden-$address", hidden) }
+                                            prefs.edit { putStringSet(book.hiddenKey, hidden) }
                                         }
                                         PeerAction("trash", tr("$label entfernen", "Remove $label"), !live && ready) {
                                             deleting =
@@ -835,7 +841,15 @@ internal fun Dashboard(
                             }
                         }
                     }
-                    if (enabled && !demo && ids.isNotEmpty()) {
+                    if (enabled) {
+                        book.removed.forEach { id ->
+                            ActionRow("plus", tr("Wieder hinzufügen", "Add back"), source(id)) {
+                                book.include(id, true)
+                                revision++
+                            }
+                        }
+                    }
+                    if (enabled && !demo) {
                         ActionRow("plus", tr("Neue Quelle koppeln", "Pair a new source"), "${active.size} / 2") {
                             pairing = ids.toSet()
                         }
@@ -992,28 +1006,23 @@ internal fun Dashboard(
             title = {
                 Text(
                     tr(
-                        source(id) + " aus dem Kopfhörer entfernen?",
-                        "Remove " + source(id) + " from your headphones?",
+                        source(id) + " aus der gemeinsamen Liste entfernen?",
+                        "Remove " + source(id) + " from the shared list?",
                     ),
                 )
             },
             text = {
                 Text(
-                    if (id in active) {
-                        tr("Bitte erst die Verbindung trennen.", "Disconnect this source first.")
-                    } else {
-                        tr(
-                            "Für die nächste Verbindung musst du das Gerät erneut koppeln.",
-                            "You will need to pair this device again to reconnect.",
-                        )
-                    },
+                    tr(
+                        "Gilt für alle Kopfhörer. Die Bluetooth-Kopplungen bleiben erhalten.",
+                        "Applies to all headphones. Bluetooth pairings are kept.",
+                    ),
                 )
             },
             confirmButton = {
-                TextButton(enabled = id in ids && id !in active && !waiting, onClick = {
-                    manager.setSettingValues(
-                        listOf("dualConnectionsDevices" to MultiSelectWithRemoveCommandInner.Remove(id).toValue()),
-                    )
+                TextButton(enabled = id !in active && !waiting, onClick = {
+                    book.include(id, false)
+                    revision++
                     deleting = null
                 }) { Text(tr("Entfernen", "Remove")) }
             },

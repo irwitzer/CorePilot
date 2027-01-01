@@ -38,6 +38,9 @@ fun SelectModelForPairingScreen(onModelSelected: (String) -> Unit, onBackClick: 
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                ),
                 title = {
                     Text(text = stringResource(id = R.string.select_device_model))
                 },

@@ -31,6 +31,15 @@ Replace `SERIAL` with the intended device from `adb devices`. Debug builds use `
 
 The [manual Android workflow](https://github.com/irwitzer/OwlSwitch/actions/workflows/build.yml) produces a temporary ARM64 debug APK. Its runner can use a different key on each run. It does not publish releases.
 
+## Optional Google Drive backups
+
+Local backups work without Google services. For direct Drive access, use a device with Google Play services and [configure an Android OAuth client](https://developers.google.com/workspace/guides/create-credentials) in a Google Cloud project you control.
+
+1. Enable the Google Drive API. Configure Google Auth Platform branding, audience and contact details. If the external app is in testing, add the Google accounts that will test it.
+2. In Data Access, add [drive.file](https://developers.google.com/workspace/drive/api/guides/api-specific-auth). Register the installed application ID and its signing certificate SHA-1 as an Android client. Run `./gradlew :app:signingReport` from `android` for local builds. Register each package and signing certificate combination separately. Keep the same Cloud project across installations. No client secret belongs in the APK.
+3. In Backup & restore, select Google Drive and connect the account. The [Android authorization flow](https://developer.android.com/identity/authorization) runs only when Drive is requested. New copies go in the visible OwlSwitch folder in My Drive. A pre-existing folder created outside the app may be invisible to this scope. Use Restore backup for older files via Android’s file picker.
+4. Test manual and weekly copies separately. Each schedule checks for changes when the app is open. If access expires, choose Authorize again. Disconnecting stops the Drive schedule and requests revocation. Copies stay in Drive. Account grants and weekly passwords do not travel with the archive.
+
 ## Checks
 
 The [checks workflow](https://github.com/irwitzer/OwlSwitch/actions/workflows/test.yml) runs for pushes and pull requests to `main`. From the repository root, run the [standalone checks](adding-devices.md#checks-for-a-standalone-checkout). For UI tests, use a disposable x86_64 emulator. From `android`, run `./gradlew :app:connectedX86_64DebugAndroidTest` with that emulator as the only connected test target. Hardware validation follows the [Bluetooth test plan](bluetooth-tests.md).

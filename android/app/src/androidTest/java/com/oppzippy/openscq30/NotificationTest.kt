@@ -122,7 +122,7 @@ class NotificationTest : OpenSCQ30RootTestBase() {
         composeRule.waitUntil(8000) { controls(PEER_ID).size == 3 }
         val manager = requireNotNull(DeviceService.current.value)
         val state = requireNotNull(manager.sources(prefs))
-        val hiddenKey = "hidden-${manager.address}"
+        val hiddenKey = com.oppzippy.openscq30.ui.SourceBook(prefs, manager.demo).hiddenKey
         val previous = prefs.getStringSet(hiddenKey, null)?.toSet()
         try {
             for (count in 2 downTo 0) {

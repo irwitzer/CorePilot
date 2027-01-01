@@ -143,7 +143,7 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
                 val label = state.names.getValue(id)
                 val icon = com.oppzippy.openscq30.ui.sourceIcon(
                     label,
-                    prefs.getString("icon-${manager.address}-$id", null),
+                    com.oppzippy.openscq30.ui.SourceBook(prefs, manager.demo).icon(id),
                 )
                 QuickButton(action(manager, PEERS, id, label, state), icon, id in state.active)
             }

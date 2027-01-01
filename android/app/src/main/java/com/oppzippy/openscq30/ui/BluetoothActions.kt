@@ -171,7 +171,13 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
 }
 
 @Composable
-internal fun LinkButton(address: String, connected: Boolean, dashboard: Boolean = false, opening: Boolean = false) {
+internal fun LinkButton(
+    address: String,
+    connected: Boolean,
+    dashboard: Boolean = false,
+    opening: Boolean = false,
+    callsOnly: Boolean = false,
+) {
     val actions = LocalBluetooth.current
     val busy = actions.pending?.address == address
     val error = actions.failure?.takeIf { it.address == address }
@@ -182,7 +188,9 @@ internal fun LinkButton(address: String, connected: Boolean, dashboard: Boolean 
             flash = false
         }
     }
-    val label = actions.message(address) ?: if (connected) {
+    val label = actions.message(address) ?: if (callsOnly) {
+        tr("Nur Telefonie · Bluetooth trennen", "Calls only · Disconnect Bluetooth")
+    } else if (connected) {
         tr("Bluetooth trennen", "Disconnect Bluetooth")
     } else {
         tr("Bluetooth verbinden", "Connect Bluetooth")
@@ -193,7 +201,7 @@ internal fun LinkButton(address: String, connected: Boolean, dashboard: Boolean 
         onClick = { actions.toggle(address, connected, dashboard) },
     ) {
         Box(Modifier.size(35.dp), contentAlignment = Alignment.Center) {
-            Glyph(if (connected) "chain" else "unlinked", if (connected) ink else dim, 23)
+            Glyph(if (connected) "chain" else "unlinked", if (connected) mint else dim, 23)
             if (busy) {
                 CircularProgressIndicator(Modifier.size(35.dp), color = blue, strokeWidth = 2.dp)
             } else if (flash) {

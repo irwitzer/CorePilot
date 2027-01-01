@@ -8,7 +8,7 @@ import org.json.JSONArray
 
 internal const val DRIVE_AUTHORITY = "com.google.android.apps.docs.storage"
 
-internal class BackupDestination(context: Context, val drive: Boolean) {
+internal class BackupDestination(private val context: Context, val drive: Boolean) {
     private val resolver = context.contentResolver
     private val grants = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
     private val config = context.getSharedPreferences(if (drive) "owlswitch-drive" else "corepilot-backup", 0)
@@ -16,7 +16,48 @@ internal class BackupDestination(context: Context, val drive: Boolean) {
     val location get() = config.getString("folder", null)
     val last get() = config.getLong("last", 0)
     val failed get() = config.getBoolean("failed", false)
+    val account get() = config.getString("account", null)
+    val success get() = maxOf(last, config.getLong("manual", 0))
     val protected get() = config.contains("secret")
+
+    fun connected(email: String) {
+        require(account == null || account == email)
+        check(config.edit().putString("account", email).commit())
+    }
+
+    fun manualSuccess(now: Long) {
+        config.edit().putLong("manual", now).putBoolean("failed", false).apply()
+    }
+
+    fun upload(files: DriveFiles, data: String, password: CharArray?, weekly: Boolean, now: Long) {
+        require(drive && account != null)
+        val secret = if (weekly && password != null) {
+            ArchiveProtection.protect(password.concatToString().toByteArray(), secretPurpose)
+        } else {
+            null
+        }
+        files.upload(ArchiveProtection.export(data, password), now, weekly)
+        if (weekly) {
+            val old = location
+            check(
+                config.edit().putString("folder", "drive://OwlSwitch").putString("secret", secret)
+                    .putString("hash", fingerprint(data)).putLong("last", now).putBoolean("failed", false).commit(),
+            )
+            if (old?.startsWith("content:") == true) {
+                runCatching { resolver.releasePersistableUriPermission(Uri.parse(old), grants) }
+            }
+        } else {
+            manualSuccess(now)
+        }
+    }
+
+    fun stopWeekly() {
+        val email = account
+        val time = success
+        disable()
+        if (email != null) connected(email)
+        manualSuccess(time)
+    }
 
     fun disable() {
         val old = location
@@ -95,7 +136,12 @@ internal class BackupDestination(context: Context, val drive: Boolean) {
         val secret = config.getString("secret", null)
         val pass = secret?.let { ArchiveProtection.recover(it, secretPurpose).toString(Charsets.UTF_8).toCharArray() }
         try {
-            saveCopy(uri, ArchiveProtection.export(data, pass), now, hash, secret)
+            if (drive && uri.scheme == "drive") {
+                val auth = DriveFiles.authorize(context, requireNotNull(account))
+                upload(DriveFiles(requireNotNull(auth.accessToken)), data, pass, true, now)
+            } else {
+                saveCopy(uri, ArchiveProtection.export(data, pass), now, hash, secret)
+            }
         } finally {
             pass?.fill('\u0000')
         }

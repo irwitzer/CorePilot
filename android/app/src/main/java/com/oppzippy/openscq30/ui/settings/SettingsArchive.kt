@@ -196,16 +196,21 @@ class SettingsArchive @Inject constructor(
 
     suspend fun preview(uri: Uri, password: CharArray? = null): String = withContext(Dispatchers.IO) {
         lock.withLock {
-            val bytes = requireNotNull(resolver.openInputStream(uri)).use { input ->
-                val out = java.io.ByteArrayOutputStream()
-                val buf = ByteArray(8192)
-                while (true) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    require(out.size() + n <= 2 * LIMIT)
-                    out.write(buf, 0, n)
+            val bytes = if (uri.scheme == "drive") {
+                val result = DriveFiles.authorize(context, requireNotNull(drive.account))
+                DriveFiles(requireNotNull(result.accessToken)).download(requireNotNull(uri.lastPathSegment))
+            } else {
+                requireNotNull(resolver.openInputStream(uri)).use { input ->
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(8192)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        require(out.size() + n <= 2 * LIMIT)
+                        out.write(buf, 0, n)
+                    }
+                    out.toByteArray()
                 }
-                out.toByteArray()
             }
             val payload = ArchiveProtection.import(bytes, password)
             val root = JSONObject(payload)
@@ -285,14 +290,40 @@ class SettingsArchive @Inject constructor(
     }
 
     suspend fun save(uri: Uri, password: CharArray? = null) = withContext(Dispatchers.IO) {
-        lock.withLock { local.write(uri, ArchiveProtection.export(snapshot(), password)) }
+        lock.withLock {
+            try {
+                local.write(uri, ArchiveProtection.export(snapshot(), password))
+                local.manualSuccess(System.currentTimeMillis())
+            } catch (e: Exception) {
+                local.failure()
+                throw e
+            }
+        }
+    }
+
+    internal suspend fun saveDrive(files: DriveFiles, password: CharArray?, weekly: Boolean) =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                drive.upload(files, snapshot(), password, weekly, System.currentTimeMillis())
+            }
+        }
+
+    internal suspend fun disconnectDrive() = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val email = requireNotNull(drive.account)
+            try {
+                DriveFiles.revoke(context, email)
+            } finally {
+                drive.disable()
+            }
+        }
     }
 
     internal suspend fun configure(target: BackupDestination, uri: Uri?, password: CharArray?) =
         withContext(Dispatchers.IO) {
             lock.withLock {
                 if (uri == null) {
-                    target.disable()
+                    target.stopWeekly()
                 } else {
                     target.configure(uri, snapshot(), password, System.currentTimeMillis())
                 }

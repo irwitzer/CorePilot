@@ -136,6 +136,9 @@ private fun DeviceSettingsNavigationScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                ),
                 title = {
                     val backStackEntry = navController.currentBackStackEntryAsState().value
                     if (backStackEntry != null) {

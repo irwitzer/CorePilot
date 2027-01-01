@@ -47,6 +47,75 @@ import org.junit.Test
 @HiltAndroidTest
 class ControlsHeaderTest : EmptyActivityTestBase() {
     @Test
+    fun compactDeviceCardKeepsOutputAndLinkSeparate() {
+        val id = "11:22:33:44:55:66"
+        var selected by mutableStateOf<String?>(id)
+        var details = false
+        composeRule.setContent {
+            PilotColors(true, Accent.Petrol) {
+                CompositionLocalProvider(com.oppzippy.openscq30.ui.LocalOutput provides selected) {
+                    Box(Modifier.width(288.dp)) {
+                        com.oppzippy.openscq30.ui.deviceselection.components.ConnectToDeviceCard(
+                            name = "Long headphones name for narrow screens",
+                            model = "SoundcoreA3968",
+                            macAddress = id,
+                            isDemo = false,
+                            connected = true,
+                            details = { details = true },
+                        )
+                    }
+                }
+            }
+        }
+        val link = composeRule.onNodeWithTag("bluetooth-link").getUnclippedBoundsInRoot()
+        val output = composeRule.onNodeWithTag("audio-output")
+        assertTrue(output.getUnclippedBoundsInRoot().bottom <= link.top)
+        val mac = composeRule.onNodeWithText("55:66").getUnclippedBoundsInRoot()
+        assertTrue(mac.right <= link.left && mac.top >= link.top && mac.bottom <= link.bottom)
+        composeRule.onNodeWithText("Device info").performClick()
+        assertTrue(details)
+        composeRule.runOnIdle { selected = null }
+        output.assertDoesNotExist()
+        assertEquals(link, composeRule.onNodeWithTag("bluetooth-link").getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    fun longTitleLeavesSpaceForDotsWithoutAddingHeight() {
+        var count by mutableStateOf(1)
+        var dark by mutableStateOf(true)
+        val devices = listOf("A", "B", "C")
+        composeRule.setContent {
+            PilotColors(dark, Accent.Petrol) {
+                Box(Modifier.safeDrawingPadding().width(320.dp).height(510.dp)) {
+                    ControlsLayout(
+                        "A",
+                        "Sehr langer Gerätename mit zusätzlichen Zeichen · Long device name",
+                        "Ready",
+                        null,
+                        DeviceCarousel(devices.take(count), "A") {},
+                        {},
+                        linked = false,
+                    ) { Text("Item") }
+                }
+            }
+        }
+        val dots = composeRule.onNodeWithTag("device-dots")
+        val header = composeRule.onNodeWithTag("controls-header")
+        dots.assertDoesNotExist()
+        val height = header.getUnclippedBoundsInRoot().let { it.bottom - it.top }
+        for (size in 2..3) {
+            composeRule.runOnIdle {
+                count = size
+                dark = size == 2
+            }
+            val title = composeRule.onNodeWithTag("device-title").getUnclippedBoundsInRoot()
+            val marks = dots.getUnclippedBoundsInRoot()
+            assertTrue(title.right <= marks.left && marks.top >= title.top && marks.bottom <= title.bottom)
+            assertEquals(height, header.getUnclippedBoundsInRoot().let { it.bottom - it.top })
+        }
+    }
+
+    @Test
     fun compactHeaderCyclesFromTheLinkButtonAndRestoresEachList() {
         val scroll = ControlsScroll()
         val taps = mutableListOf<String>()

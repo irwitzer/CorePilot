@@ -20,6 +20,9 @@ fun SettingsPage(onBackClick: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                ),
                 title = {
                     Text(text = stringResource(id = R.string.settings))
                 },

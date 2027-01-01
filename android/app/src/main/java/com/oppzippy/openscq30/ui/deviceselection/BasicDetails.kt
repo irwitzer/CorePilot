@@ -95,7 +95,7 @@ internal fun BasicDetails(
         onStopOrDispose { job?.cancel() }
     }
     androidx.activity.compose.BackHandler(onBack = close)
-    Surface(Modifier.fillMaxSize()) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

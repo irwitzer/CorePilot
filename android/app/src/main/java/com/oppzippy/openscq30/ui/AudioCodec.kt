@@ -212,7 +212,10 @@ private fun CodecDisplay(
             Text(active ?: "–", color = ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     } else {
-        ActionRow("music", title, active ?: "–") { onOpen(true) }
+        Column(Modifier.fillMaxWidth().clickable { onOpen(true) }.padding(vertical = 8.dp)) {
+            Text(title, color = ink, fontWeight = FontWeight.SemiBold)
+            Text(active ?: "–", color = dim, fontSize = 14.sp)
+        }
     }
     if (open) {
         val context = LocalContext.current

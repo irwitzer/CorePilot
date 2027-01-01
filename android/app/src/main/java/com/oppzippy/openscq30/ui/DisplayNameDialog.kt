@@ -43,17 +43,19 @@ internal fun DisplayNameDialog(
     changed: () -> Unit,
 ) {
     val prefs = pilotPreferences()
-    val key = if (peer == null) "name-$address" else "name-$address-$peer"
+    val book = SourceBook(prefs, demo)
+    val key = if (peer == null) "name-$address" else "name-${book.scope}-$peer"
     var name by remember(key) { mutableStateOf(initialName) }
     var icon by remember(key) { mutableStateOf(initialIcon) }
 
     fun save(useOriginal: Boolean) {
         prefs.edit {
+            if (peer != null) remove("hidden-aliases-${book.scope}-$peer")
             if (useOriginal) {
                 remove(key)
             } else {
                 putString(key, name.trim())
-                if (peer != null) putString("icon-$address-$peer", icon)
+                if (peer != null) putString("icon-${book.scope}-$peer", icon)
             }
         }
         changed()
@@ -71,6 +73,9 @@ internal fun DisplayNameDialog(
                 }
                 if (peer == null && !demo) AndroidAliasButton(address, name) { save(true) }
                 if (peer != null) {
+                    book.alternatives(peer).forEach { alias ->
+                        TextButton(onClick = { name = alias }) { Text(alias) }
+                    }
                     deviceIcons.zip(iconLabels).chunked(4).forEach { icons ->
                         Row {
                             icons.forEach { (item, label) ->

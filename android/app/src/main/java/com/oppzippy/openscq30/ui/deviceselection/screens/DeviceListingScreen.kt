@@ -53,6 +53,7 @@ import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
 import com.oppzippy.openscq30.ui.deviceselection.AudioRow
 import com.oppzippy.openscq30.ui.deviceselection.components.ConnectToDeviceCard
 import com.oppzippy.openscq30.ui.deviceselection.components.DeviceLinkRow
+import com.oppzippy.openscq30.ui.deviceselection.components.DeviceTitle
 import com.oppzippy.openscq30.ui.dim
 import com.oppzippy.openscq30.ui.linkColor
 import com.oppzippy.openscq30.ui.orderedDevices
@@ -82,6 +83,9 @@ internal fun DeviceListingScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                ),
                 title = {
                     Text(tr("Geräte", "Devices"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 },
@@ -254,12 +258,17 @@ private fun DeviceList(
                             details = { details = AudioEntry(id, label, label, device.model) },
                         )
                     } else if (entry != null) {
-                        val title = prefs.getString("name-$id", null) ?: entry.alias
-                        Block {
-                            AudioRow(entry.copy(alias = title), id in live, true) { details = entry }
-                            LocalBluetooth.current.message(id)?.let { Text(it, color = linkColor(id)) }
-                            DeviceLinkRow(id, id in live, media != null && id in live && id !in media)
-                        }
+                        ConnectToDeviceCard(
+                            modifier = Modifier.clickable { details = entry },
+                            name = entry.alias,
+                            model = entry.model.orEmpty(),
+                            macAddress = id,
+                            isDemo = false,
+                            connected = id in live,
+                            callsOnly = media != null && id in live && id !in media,
+                            details = { details = entry },
+                            basic = entry,
+                        )
                     }
                 }
             }

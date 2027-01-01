@@ -176,14 +176,19 @@ internal fun ControlsLayout(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(
-                    title,
-                    Modifier.fillMaxWidth().padding(top = 12.dp),
-                    fontSize = 23.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        title,
+                        Modifier.weight(1f).testTag("device-title"),
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (carousel?.enabled == true) {
+                        Box(Modifier.padding(start = 10.dp)) { DeviceDots(carousel) }
+                    }
+                }
                 Text(
                     message ?: status,
                     Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 5.dp).testTag("controls-status"),
@@ -212,9 +217,6 @@ internal fun ControlsLayout(
                     } else {
                         Glyph("phones", ink, 100)
                     }
-                }
-                if (carousel?.enabled == true) {
-                    Box(Modifier.padding(vertical = 5.dp)) { DeviceDots(carousel) }
                 }
                 battery()
                 Row(

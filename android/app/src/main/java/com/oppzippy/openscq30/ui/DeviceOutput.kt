@@ -89,7 +89,11 @@ internal fun Modifier.cycleWithin(target: (Offset?) -> DeviceCarousel?): Modifie
 @Composable
 internal fun DeviceDots(carousel: DeviceCarousel?) {
     if (carousel == null || !carousel.enabled) return
-    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.testTag("device-dots"),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         carousel.items.indices.forEach {
             val active = it == carousel.index
             Box(
@@ -143,7 +147,7 @@ private fun String?.matchesOutput(address: String?) = address != null && equals(
 @Composable
 internal fun OutputLabel(address: String) {
     if (LocalOutput.current.matchesOutput(address)) {
-        Text(tr("✓ Ausgabe", "✓ Output"), color = mint, fontSize = 12.sp, maxLines = 1)
+        OutputButton(address)
     }
 }
 

@@ -26,6 +26,78 @@ import org.junit.Test
 
 class RestorePlanTest {
     @Test
+    fun driveCreatesFolderUploadsAndFindsProtectedCopiesWithoutAccountAccess() {
+        val replies = ArrayDeque(
+            listOf(
+                """{"files":[]}""",
+                """{"id":"folder"}""",
+                """{"id":"backup"}""",
+                """{"files":[{"id":"backup","name":"OwlSwitch-auto-123.owlswitch"}]}""",
+            ),
+        )
+        val requests = mutableListOf<java.io.ByteArrayOutputStream>()
+        val secret = "local-test".toCharArray()
+        val bytes = ArchiveProtection.export("settings", secret)
+        val files = com.oppzippy.openscq30.ui.settings.DriveFiles("test") { url ->
+            assertEquals("www.googleapis.com", url.host)
+            val sent = java.io.ByteArrayOutputStream()
+            requests.add(sent)
+            object : java.net.HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun disconnect() = Unit
+                override fun usingProxy() = false
+                override fun getResponseCode() = 200
+                override fun getOutputStream() = sent
+                override fun getInputStream(): java.io.InputStream {
+                    assertEquals("Bearer test", getRequestProperty("Authorization"))
+                    return if (url.query ==
+                        "alt=media"
+                    ) {
+                        bytes.inputStream()
+                    } else {
+                        replies.removeFirst().byteInputStream()
+                    }
+                }
+            }
+        }
+        files.upload(bytes, 123, true)
+        assertEquals("OwlSwitch", JSONObject(requests[1].toString()).getString("name"))
+        assertTrue(requests[2].toString().contains("OwlSwitch-auto-123.owlswitch"))
+        assertTrue(requests[2].toString().contains("folder"))
+        val id = files.backups().single().first
+        assertEquals("settings", ArchiveProtection.import(files.download(id), secret))
+    }
+
+    @Test
+    fun sharedSourcesSurvivePartialReportsRemovalAndRecreation() {
+        val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("sources-test", 0)
+        val a = "AA:BB:CC:00:00:01"
+        val b = "AA:BB:CC:00:00:02"
+        val pc = "11:22:33:44:55:66"
+        val phone = "11:22:33:44:55:77"
+        prefs.edit().clear().putString("order-$a", pc).putString("order-$b", "$phone,$pc")
+            .putString("name-$a-$pc", "Desk").putString("name-$b-$pc", "Work")
+            .putString("icon-$a-$pc", "pc").putStringSet("hidden-$b", setOf(phone)).commit()
+        val first = com.oppzippy.openscq30.ui.SourceBook(prefs, false)
+        val second = com.oppzippy.openscq30.ui.SourceBook(prefs, false)
+        first.observe(a, mapOf(pc to "Computer"))
+        second.observe(b, mapOf(phone to "Phone"))
+        assertEquals(listOf(pc, phone), second.order)
+        assertEquals(setOf(phone), first.hidden)
+        assertEquals("Desk", second.label(pc, ""))
+        assertEquals(setOf("Work", "Desk"), second.alternatives(pc))
+        assertEquals("pc", second.icon(pc))
+        second.include(pc, false)
+        first.observe(a, mapOf(pc to "Computer"))
+        assertEquals(listOf(phone), first.order)
+        first.include(pc, true)
+        assertEquals(listOf(phone, pc), second.order)
+        assertEquals("Desk", second.label(pc, ""))
+        assertTrue(com.oppzippy.openscq30.ui.SourceBook(prefs, true).order.isEmpty())
+        prefs.edit().clear().commit()
+    }
+
+    @Test
     fun legacySlotsSplitOnceAndDeletingOneDeviceKeepsTheOther() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val first = PairedDevice("00:00:00:00:00:01", "SoundcoreA3968", false)

@@ -235,12 +235,16 @@ class QuickActivity : ComponentActivity() {
                                     Choice(current.names.getValue(id), tr("Behalten", "Keep")) { switch(target, id) }
                                 }
                             } else {
-                                current.order.forEach { id ->
+                                current.displayOrder.forEach { id ->
                                     val active = id in current.active
                                     Choice(
                                         current.names.getValue(id),
-                                        if (active) tr("Verbunden", "Connected") else tr("Verbinden", "Connect"),
-                                        enabled = !active,
+                                        when {
+                                            active -> tr("Verbunden", "Connected")
+                                            id !in current.order -> tr("Nicht gekoppelt", "Not paired")
+                                            else -> tr("Verbinden", "Connect")
+                                        },
+                                        enabled = id in current.targets,
                                         pinned = id == current.pin,
                                     ) { switch(id, current.keep) }
                                 }

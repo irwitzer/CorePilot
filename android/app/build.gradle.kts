@@ -142,6 +142,7 @@ ksp {
 }
 
 dependencies {
+    implementation("com.google.android.gms:play-services-auth:21.4.0")
     implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.androidx.lifecycle.runtime.ktx)
