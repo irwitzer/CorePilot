@@ -134,4 +134,9 @@ pub trait OpenSCQ30Device {
     /// For example, if the device has a command that makes multiple changes at once, that command can be sent only a
     /// single time rather than once for each change.
     async fn set_setting_values(&self, setting_values: Vec<(SettingId, Value)>) -> Result<()>;
+
+    /// A transient action: never expose it as a setting, preset or restore operation.
+    async fn locate_earbud(&self, _right: bool) -> bool {
+        false
+    }
 }

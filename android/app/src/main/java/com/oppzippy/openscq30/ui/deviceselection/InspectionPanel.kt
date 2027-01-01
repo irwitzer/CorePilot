@@ -49,6 +49,13 @@ internal fun ConnectedInspection() {
                 AudioCodec(address)
             }
         }
+        if (live && remember(current) { runCatching { current.device.model() }.getOrNull() } == "SoundcoreA3968") {
+            val label = pilotPreferences().getString("name-$address", null)?.takeIf(String::isNotBlank)
+                ?: androidName(address) ?: "Sport X20"
+            com.oppzippy.openscq30.ui.EarbudFinder("$label · ${address.takeLast(5)}") { right ->
+                DeviceService.current.value === current && current.device.locateEarbud(right)
+            }
+        }
     }
 }
 

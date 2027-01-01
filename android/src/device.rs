@@ -160,6 +160,10 @@ impl OpenSCQ30Device {
         self.inner.setting(&setting_id.0).map(serializable::Setting)
     }
 
+    pub async fn locate_earbud(&self, right: bool) -> bool {
+        self.inner.locate_earbud(right).await
+    }
+
     pub async fn set_setting_values(
         &self,
         setting_values: Vec<SettingIdValuePair>,

@@ -700,6 +700,7 @@ where
     state_sender: watch::Sender<StateType>,
     module_collection: Arc<ModuleCollection<StateType>>,
     packet_io_controller: Arc<PacketIOController>,
+    locating: Arc<tokio::sync::Mutex<()>>,
     // TODO exit signal is necessary due to the PacketIOController Arc spaghetti.
     exit_signal: Arc<Semaphore>,
     change_notify: watch::Receiver<()>,
@@ -729,6 +730,7 @@ where
             packet_io_controller,
             module_collection,
             exit_signal,
+            locating: Default::default(),
             change_notify,
         }
     }
@@ -817,6 +819,23 @@ where
         self.module_collection
             .inspect_status(&self.packet_io_controller, &self.state_sender)
             .await
+    }
+
+    async fn locate_earbud(&self, right: bool) -> bool {
+        if self.device_model != DeviceModel::SoundcoreA3968 {
+            return false;
+        }
+        let Ok(guard) = self.locating.clone().try_lock_owned() else {
+            return false;
+        };
+        let io = self.packet_io_controller.clone();
+        // Keep the stop sequence alive even when the calling screen goes away.
+        tokio::spawn(async move {
+            let _guard = guard;
+            super::locator::pulse(&io, right).await
+        })
+        .await
+        .unwrap_or(false)
     }
 
     async fn set_setting_values(
