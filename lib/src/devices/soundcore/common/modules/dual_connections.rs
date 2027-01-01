@@ -48,6 +48,12 @@ where
 }
 
 // Unlike unsolicited updates, an explicit query provides a request boundary.
+fn valid_list(devices: &[DualConnectionsDevice]) -> bool {
+    let mut ids = std::collections::HashSet::with_capacity(devices.len());
+    devices.iter().all(|peer| ids.insert(peer.mac_address))
+        && devices.iter().filter(|peer| peer.is_connected).count() <= 2
+}
+
 // Collect distinct fragments in wire order, even when the last one arrives first.
 #[derive(Default)]
 struct InitialList {
@@ -68,6 +74,12 @@ impl InitialList {
             self.invalid = true;
             return false;
         }
+        if let Some(previous) = self.parts.get(&index)
+            && *previous != packet.devices
+        {
+            self.invalid = true;
+            return false;
+        }
         self.parts.insert(index, packet.devices);
         self.parts.len() < usize::from(total)
     }
@@ -76,7 +88,12 @@ impl InitialList {
         if self.invalid || self.total.map(usize::from) != Some(self.parts.len()) {
             return Vec::new();
         }
-        self.parts.into_values().flatten().collect()
+        let devices = self.parts.into_values().flatten().collect::<Vec<_>>();
+        if valid_list(&devices) {
+            devices
+        } else {
+            Vec::new()
+        }
     }
 }
 
@@ -119,6 +136,24 @@ mod tests {
         packet.total_packets = 2;
         packet.current_packet_index = 1;
         assert!(list.push(packet));
+        assert!(list.finish().is_empty());
+    }
+
+    #[test]
+    fn rejects_conflicting_fragments_and_duplicate_addresses() {
+        let mut list = InitialList::default();
+        let mut packet = DualConnectionsDevicePacket::demo();
+        packet.total_packets = 2;
+        assert!(list.push(packet.clone()));
+        let mut conflicting = packet.clone();
+        conflicting.devices[0].is_connected = false;
+        assert!(!list.push(conflicting));
+        assert!(list.finish().is_empty());
+
+        let mut list = InitialList::default();
+        assert!(list.push(packet.clone()));
+        packet.current_packet_index = 2;
+        assert!(!list.push(packet));
         assert!(list.finish().is_empty());
     }
 

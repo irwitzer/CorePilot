@@ -45,10 +45,10 @@ impl A3388State {
             surround_sound: state_update_packet.surround_sound,
             touch_tone: state_update_packet.touch_tone,
             low_battery_prompt: state_update_packet.low_battery_prompt,
-            dual_connections: DualConnections {
-                is_enabled: state_update_packet.dual_connections_enabled,
-                devices: dual_connections_devices,
-            },
+            dual_connections: DualConnections::new(
+                state_update_packet.dual_connections_enabled,
+                dual_connections_devices,
+            ),
             disable_all_buttons: state_update_packet.disable_all_buttons,
             equalizer_configuration: state_update_packet.equalizer_configuration,
             reset_button_configuration_pending: ResetButtonConfigurationPending::default(),

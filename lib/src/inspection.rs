@@ -228,6 +228,7 @@ pub fn source_report(
                 data.iter().collect::<std::collections::HashSet<_>>().len() == data.len()
             };
             if !complete
+                || saved.is_empty()
                 || !distinct(saved)
                 || !distinct(active)
                 || active.len() > 2

@@ -66,10 +66,10 @@ impl D1402State {
             limit_high_volume: state_update_packet.limit_high_volume,
             auto_play_pause: state_update_packet.auto_play_pause,
             hey_anka_wake_word: state_update_packet.hey_anka_wake_word,
-            dual_connections: DualConnections {
-                is_enabled: state_update_packet.dual_connections_enabled,
-                devices: dual_connections_devices,
-            },
+            dual_connections: DualConnections::new(
+                state_update_packet.dual_connections_enabled,
+                dual_connections_devices,
+            ),
             button_configuration_reset: ResetButtonConfigurationPending::default(),
         }
     }

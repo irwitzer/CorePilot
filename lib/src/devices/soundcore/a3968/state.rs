@@ -53,10 +53,10 @@ impl A3968State {
             hear_id: packet.hear_id,
             button_configuration: packet.button_configuration,
             ambient_sound_mode_cycle: packet.ambient_sound_mode_cycle,
-            dual_connections: DualConnections {
-                is_enabled: packet.dual_connections_enabled,
-                devices: dual_connections_devices,
-            },
+            dual_connections: DualConnections::new(
+                packet.dual_connections_enabled,
+                dual_connections_devices,
+            ),
             touch_tone: packet.touch_tone,
             auto_power_off: packet.auto_power_off,
             surround_sound: packet.surround_sound,

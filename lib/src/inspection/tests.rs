@@ -229,6 +229,7 @@ fn t18_t19_t20_t21_repeat_and_control() {
 fn t22_t23_t24_t25_never_infer_a_source_list() {
     use SourceReport::*;
     let saved = ["x".into(), "y".into()];
+    assert_eq!(source_report(Some(true), &[], &[], true), Incomplete);
     assert_eq!(source_report(Some(false), &[], &[], false), Disabled);
     assert_eq!(
         source_report(Some(true), &saved, &saved[..1], true),

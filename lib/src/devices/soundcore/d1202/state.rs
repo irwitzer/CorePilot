@@ -57,10 +57,10 @@ impl D1202State {
             touch_tone: packet.touch_tone,
             low_battery_prompt: packet.low_battery_prompt,
             ldac: packet.ldac,
-            dual_connections: DualConnections {
-                is_enabled: packet.dual_connections_enabled,
-                devices: dual_connections_devices,
-            },
+            dual_connections: DualConnections::new(
+                packet.dual_connections_enabled,
+                dual_connections_devices,
+            ),
             auto_power_off: packet.auto_power_off,
             limit_high_volume: packet.limit_high_volume,
             spatial_audio: packet.spatial_audio,

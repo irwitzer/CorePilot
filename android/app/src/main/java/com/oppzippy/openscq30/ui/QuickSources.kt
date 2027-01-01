@@ -66,7 +66,12 @@ internal fun DeviceConnectionManager.sources(prefs: SharedPreferences): QuickSou
     val peers = entries["dualConnectionsDevices"] as? Setting.MultiSelectWithRemoveSetting ?: return null
     val ids = peers.setting.options
     val active = peers.values
-    if (ids.isEmpty() || active.size > 2 || !ids.containsAll(active)) return null
+    if (ids.isEmpty() || active.size > 2 || !ids.containsAll(active) ||
+        ids.size != ids.distinct().size || active.size != active.distinct().size ||
+        ids.size != peers.setting.localizedOptions.size
+    ) {
+        return null
+    }
     val fixed = prefs.getString("pin-$address", null)
     val pin = fixed?.takeIf(active::contains) ?: if (fixed == null && demo) active.firstOrNull() else null
     val hidden = prefs.getStringSet("hidden-$address", null).orEmpty()

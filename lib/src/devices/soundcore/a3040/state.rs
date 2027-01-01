@@ -51,10 +51,10 @@ impl A3040State {
             voice_prompt: state_update_packet.voice_prompt,
             low_battery_prompt: state_update_packet.low_battery_prompt,
             ldac: state_update_packet.ldac,
-            dual_connections: DualConnections {
-                is_enabled: state_update_packet.dual_connections_enabled,
-                devices: dual_connections_devices,
-            },
+            dual_connections: DualConnections::new(
+                state_update_packet.dual_connections_enabled,
+                dual_connections_devices,
+            ),
             button_reset_pending: ResetButtonConfigurationPending::default(),
         }
     }

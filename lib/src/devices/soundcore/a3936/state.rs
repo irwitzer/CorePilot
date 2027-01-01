@@ -57,10 +57,10 @@ impl A3936State {
             case_battery_level: state_update_packet.case_battery_level,
             color: state_update_packet.color,
             ldac: state_update_packet.ldac,
-            dual_connections: DualConnections {
-                is_enabled: state_update_packet.dual_connections_enabled,
-                devices: dual_connections_devices,
-            },
+            dual_connections: DualConnections::new(
+                state_update_packet.dual_connections_enabled,
+                dual_connections_devices,
+            ),
             auto_power_off: state_update_packet.auto_power_off,
             gaming_mode: state_update_packet.gaming_mode,
             gender: Gender::default(),

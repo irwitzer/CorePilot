@@ -3,7 +3,9 @@ package com.oppzippy.openscq30.ui
 import com.oppzippy.openscq30.lib.wrapper.QuickPreset
 import com.oppzippy.openscq30.lib.wrapper.QuickPresetField
 import com.oppzippy.openscq30.lib.wrapper.Value
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,6 +36,24 @@ class PeerSwitchTest {
             writes.add(it)
             reply(it)
         }
+
+    @Test fun intermediateFragmentsNeverMeanFreeOrDisconnected() = runTest {
+        val result = switch { selection ->
+            state.value = PeerState(emptyList(), emptyList())
+            launch {
+                delay(120)
+                state.value = PeerState(ids, selection)
+            }
+        }
+        assertEquals(SwitchResult.CONNECTED, result)
+        assertEquals(listOf(listOf("phone"), listOf("phone", "new")), writes)
+    }
+
+    @Test fun incompleteListNeverAllowsFollowUpOrRestore() = runTest {
+        val result = switch { state.value = PeerState(emptyList(), emptyList()) }
+        assertEquals(SwitchResult.FAILED, result)
+        assertEquals(listOf(listOf("phone")), writes)
+    }
 
     @Test fun retryWithFreeSlotKeepsRecoveryTarget() = runTest {
         state.value = PeerState(ids, listOf("phone"))

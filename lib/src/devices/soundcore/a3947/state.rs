@@ -71,10 +71,10 @@ impl A3947State {
             low_battery_prompt: state_update_packet.low_battery_prompt,
             reset_button_configuration_pending: ResetButtonConfigurationPending::default(),
             ldac,
-            dual_connections: DualConnections {
-                is_enabled: state_update_packet.dual_connections_enabled,
-                devices: dual_connections_devices,
-            },
+            dual_connections: DualConnections::new(
+                state_update_packet.dual_connections_enabled,
+                dual_connections_devices,
+            ),
         }
     }
 }

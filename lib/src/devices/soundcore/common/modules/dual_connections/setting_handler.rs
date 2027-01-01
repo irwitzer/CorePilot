@@ -93,7 +93,7 @@ fn set_inner(
             Value::MultiSelectWithRemoveCommand(
                 settings::MultiSelectWithRemoveCommand::Remove(mac_address),
             ) => {
-                handle_remove_command(dual_connections, &mac_address);
+                handle_remove_command(dual_connections, &mac_address)?;
             }
             Value::StringVec(mac_address_strings) => {
                 handle_set_mac_addresses(dual_connections, mac_address_strings)?;
@@ -111,22 +111,22 @@ fn set_inner(
     Ok(())
 }
 
-#[tracing::instrument(level = "warn")]
-fn handle_remove_command(dual_connections: &mut DualConnections, mac_address_str: &str) {
-    let mac_address = match MacAddr6::from_str(mac_address_str) {
-        Ok(mac_address) => mac_address,
-        Err(err) => {
-            tracing::warn!("failed to parse mac address {mac_address_str}: {err:?}");
-            return;
-        }
-    };
-    if let Some(index) = dual_connections
-        .devices
-        .iter()
-        .position(|device| device.mac_address == mac_address)
+fn handle_remove_command(dual: &mut DualConnections, address: &str) -> SettingHandlerResult<()> {
+    let mac =
+        MacAddr6::from_str(address).map_err(|err| SettingHandlerError::Other(Box::new(err)))?;
+    if !dual.is_enabled
+        || dual.forget.is_some()
+        || !dual
+            .devices
+            .iter()
+            .any(|d| d.mac_address == mac && !d.is_connected)
     {
-        dual_connections.devices.remove(index);
+        return Err(SettingHandlerError::Other(
+            "source cannot be removed".into(),
+        ));
     }
+    dual.forget = Some(mac);
+    Ok(())
 }
 
 fn handle_set_mac_addresses(
@@ -165,8 +165,23 @@ mod tests {
     use crate::devices::soundcore::common::packet::inbound::DualConnectionsDevicePacket;
 
     #[test]
+    fn only_a_single_explicit_disconnected_source_can_be_forgotten() {
+        let peers = DualConnectionsDevicePacket::demo().devices;
+        let mut state = DualConnections::new(true, peers.clone());
+        assert!(handle_remove_command(&mut state, &peers[0].mac_address.to_string()).is_err());
+        assert!(handle_remove_command(&mut state, "FF:FF:FF:FF:FF:FF").is_err());
+        assert!(handle_remove_command(&mut state, "invalid").is_err());
+        assert_eq!(state.forget, None);
+        handle_remove_command(&mut state, &peers[1].mac_address.to_string()).unwrap();
+        assert!(handle_remove_command(&mut state, &peers[2].mac_address.to_string()).is_err());
+        assert_eq!(state.forget, Some(peers[1].mac_address));
+        assert_eq!(state.devices, peers);
+    }
+
+    #[test]
     fn rejects_unknown_and_excess_targets_without_disconnecting() {
         let initial = DualConnections {
+            forget: None,
             is_enabled: true,
             devices: DualConnectionsDevicePacket::demo().devices,
         };

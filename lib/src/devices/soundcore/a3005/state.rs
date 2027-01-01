@@ -30,10 +30,10 @@ impl A3005State {
             firmware_version: state_update_packet.firmware_version,
             serial_number: state_update_packet.serial_number,
             equalizer_configuration: state_update_packet.equalizer_configuration,
-            dual_connections: DualConnections {
-                is_enabled: state_update_packet.dual_connections_enabled,
-                devices: dual_connections_devices,
-            },
+            dual_connections: DualConnections::new(
+                state_update_packet.dual_connections_enabled,
+                dual_connections_devices,
+            ),
             auto_power_off: state_update_packet.auto_power_off,
         }
     }

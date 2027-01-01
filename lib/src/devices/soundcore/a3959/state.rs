@@ -53,10 +53,10 @@ impl A3959State {
             low_battery_prompt: packet.low_battery_prompt,
             surround_sound: packet.surround_sound,
             gaming_mode: packet.gaming_mode,
-            dual_connections: DualConnections {
-                is_enabled: packet.dual_connections_enabled,
-                devices: dual_connections_devices,
-            },
+            dual_connections: DualConnections::new(
+                packet.dual_connections_enabled,
+                dual_connections_devices,
+            ),
             button_reset_pending: ResetButtonConfigurationPending::default(),
         }
     }

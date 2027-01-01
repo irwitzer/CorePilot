@@ -42,10 +42,10 @@ impl D1101State {
             button_configuration: packet.button_configuration,
             button_reset_pending: ResetButtonConfigurationPending::default(),
             low_battery_prompt: packet.low_battery_prompt,
-            dual_connections: DualConnections {
-                is_enabled: packet.dual_connections_enabled,
-                devices: dual_connections_devices,
-            },
+            dual_connections: DualConnections::new(
+                packet.dual_connections_enabled,
+                dual_connections_devices,
+            ),
             button_controls_disabled: packet.button_controls_disabled,
             auto_power_off: packet.auto_power_off,
             ldac: packet.ldac,

@@ -47,10 +47,10 @@ impl A3876State {
             auto_power_off: packet.auto_power_off,
             gaming_mode: packet.gaming_mode,
             volume_balance: packet.volume_balance,
-            dual_connections: DualConnections {
-                is_enabled: packet.dual_connections_enabled,
-                devices: dual_connections_devices,
-            },
+            dual_connections: DualConnections::new(
+                packet.dual_connections_enabled,
+                dual_connections_devices,
+            ),
             reset_button_configuration_pending: ResetButtonConfigurationPending::default(),
         }
     }

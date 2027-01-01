@@ -39,7 +39,7 @@ internal suspend fun switchPeers(
         if (current.isPair(peer)) return true
         if (!current.free() || peer !in current.options) return false
         send(listOf(keep, peer))
-        return changes.first { !it.free() || peer !in it.options }.isPair(peer)
+        return changes.first { it.options.isNotEmpty() && (!it.free() || peer !in it.options) }.isPair(peer)
     }
     val start = changes.first()
     if (!canSwitch(start.options, start.active, keep, target, previous)) return SwitchResult.FAILED
@@ -48,7 +48,7 @@ internal suspend fun switchPeers(
             mark(Event.RELEASING)
             val state = withTimeoutOrNull(4000L) {
                 send(listOf(keep))
-                changes.first { !it.isPair(previous) }
+                changes.first { it.options.isNotEmpty() && !it.isPair(previous) }
             } ?: return@attempt false
             if (state.isPair(target)) return@attempt true
             if (!state.free()) return@attempt false

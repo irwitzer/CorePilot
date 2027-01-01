@@ -33,8 +33,12 @@ where
         state_sender: &watch::Sender<StateT>,
         target_state: &StateT,
     ) -> device::Result<()> {
+        if let Some(target) = target_state.maybe_get()
+            && let Some(address) = target.forget
+        {
+            return forget_one(&self.packet_io, state_sender, target, address).await;
+        }
         set_enabled(&self.packet_io, state_sender, target_state).await?;
-        forget_removed_devices(&self.packet_io, state_sender, target_state).await?;
         set_connected_devices(&self.packet_io, state_sender, target_state).await?;
         Ok(())
     }
@@ -74,55 +78,63 @@ where
     Ok(())
 }
 
-async fn forget_removed_devices<StateT>(
+fn can_forget(
+    target: &DualConnections,
+    live: &[super::DualConnectionsDevice],
+    address: MacAddr6,
+) -> bool {
+    target.forget == Some(address)
+        && target.is_enabled
+        && target.devices.len() == live.len()
+        && live
+            .iter()
+            .any(|d| d.mac_address == address && !d.is_connected)
+        && super::valid_list(live)
+        && live.iter().all(|d| target.devices.contains(d))
+}
+
+// A list diff is never an instruction to forget a peer. Verify the one explicitly
+// selected address against both the latest event and a fresh, complete device reply.
+async fn forget_one<StateT>(
     packet_io: &PacketIOController,
     state_sender: &watch::Sender<StateT>,
-    target_state: &StateT,
+    target: &DualConnections,
+    address: MacAddr6,
 ) -> device::Result<()>
 where
     StateT: MaybeHas<DualConnections> + Send + Sync,
 {
-    let Some(target_dual_connections) = target_state.maybe_get() else {
-        return Ok(());
+    let current_matches = || {
+        state_sender
+            .borrow()
+            .maybe_get()
+            .is_some_and(|live| live.is_enabled && can_forget(target, &live.devices, address))
     };
-    let disconnected_mac_addresses = {
-        let current_state = state_sender.borrow();
-        let Some(dual_connections) = current_state.maybe_get() else {
-            return Ok(());
-        };
-        if !dual_connections.is_enabled {
-            return Ok(());
-        }
-        dual_connections
-            .devices
-            .iter()
-            .filter(|d| !d.is_connected)
-            .map(|d| d.mac_address)
-            .collect::<Vec<_>>()
-    };
-    for mac_address in disconnected_mac_addresses {
-        if !target_dual_connections
-            .devices
-            .iter()
-            .any(|d| d.mac_address == mac_address)
-        {
-            packet_io
-                .send_with_response(&packet::outbound::dual_connections_forget(mac_address))
-                .await?;
-            state_sender.send_modify(|state| {
-                // find the index again to avoid race conditions where someone else shifts the positions around
-                if let Some(dual_connections) = state.maybe_get_mut()
-                    && let Some(position) = dual_connections
-                        .devices
-                        .iter()
-                        .position(|d| d.mac_address == mac_address)
-                {
-                    dual_connections.devices.remove(position);
-                }
-            });
-        }
+    let conflict = || device::Error::other(std::io::Error::other("multipoint list changed"));
+    if !current_matches() {
+        return Err(conflict());
     }
-
+    let fresh = super::take_dual_connection_devices(packet_io).await?;
+    if !can_forget(target, &fresh, address) || !current_matches() {
+        return Err(conflict());
+    }
+    packet_io
+        .send_with_response(&packet::outbound::dual_connections_forget(address))
+        .await?;
+    state_sender.send_if_modified(|state| {
+        let Some(live) = state.maybe_get_mut() else {
+            return false;
+        };
+        let Some(index) = live
+            .devices
+            .iter()
+            .position(|d| d.mac_address == address && !d.is_connected)
+        else {
+            return false;
+        };
+        live.devices.remove(index);
+        true
+    });
     Ok(())
 }
 
@@ -217,4 +229,30 @@ where
 struct DeviceWithoutName {
     is_connected: bool,
     mac_address: MacAddr6,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::devices::soundcore::common::packet::inbound::DualConnectionsDevicePacket;
+
+    #[test]
+    fn list_changes_are_never_removal_requests() {
+        let peers = DualConnectionsDevicePacket::demo().devices;
+        let address = peers[1].mac_address;
+        let mut target = DualConnections::new(true, peers.clone());
+        assert!(!can_forget(&target, &peers, address));
+        target.devices.remove(1);
+        assert!(!can_forget(&target, &peers, address));
+        target.devices = peers.clone();
+        target.forget = Some(address);
+        assert!(can_forget(&target, &peers, address));
+        assert!(!can_forget(&target, &peers, peers[2].mac_address));
+        assert!(!can_forget(&target, &peers[..2], address));
+        let mut changed = peers.clone();
+        changed[1].is_connected = true;
+        assert!(!can_forget(&target, &changed, address));
+        changed[1] = peers[2].clone();
+        assert!(!can_forget(&target, &changed, address));
+    }
 }

@@ -12,6 +12,19 @@ use crate::devices::soundcore::common::packet::parsing::take_bool;
 pub struct DualConnections {
     pub is_enabled: bool,
     pub devices: Vec<DualConnectionsDevice>,
+    // Only the explicit Remove command may set this in the requested state.
+    // A snapshot missing a peer must never cause the device to forget it.
+    pub(crate) forget: Option<MacAddr6>,
+}
+
+impl DualConnections {
+    pub fn new(is_enabled: bool, devices: Vec<DualConnectionsDevice>) -> Self {
+        Self {
+            is_enabled,
+            devices,
+            forget: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

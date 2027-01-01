@@ -57,10 +57,10 @@ impl A3062State {
             ambient_sound_mode_voice_prompt: state_update_packet.ambient_sound_mode_voice_prompt,
             dolby_audio: state_update_packet.dolby_audio,
             ldac: state_update_packet.ldac,
-            dual_connections: DualConnections {
-                is_enabled: state_update_packet.dual_connections_enabled,
-                devices: dual_connections_devices,
-            },
+            dual_connections: DualConnections::new(
+                state_update_packet.dual_connections_enabled,
+                dual_connections_devices,
+            ),
             button_configuration_reset: ResetButtonConfigurationPending::default(),
         }
     }

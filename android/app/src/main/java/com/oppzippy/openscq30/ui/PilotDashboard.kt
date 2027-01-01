@@ -485,7 +485,12 @@ internal fun Dashboard(
             }
             val multipointCard: @Composable () -> Unit = {
                 Block(Modifier.padding(horizontal = 15.dp)) {
-                    Heading("Multipoint", if (enabled) "${active.size} / 2" else tr("Aus", "Off")) { panel = "peers" }
+                    val status = when {
+                        !enabled -> tr("Aus", "Off")
+                        ids.isEmpty() -> tr("Liste unvollständig", "Incomplete list")
+                        else -> "${active.size} / 2"
+                    }
+                    Heading("Multipoint", status) { panel = "peers" }
                     if (enabled && ids.isNotEmpty()) {
                         BoxWithConstraints(Modifier.fillMaxWidth()) {
                             val slots = (maxWidth / 96.dp).toInt().coerceIn(4, 5)
@@ -853,7 +858,9 @@ internal fun Dashboard(
                     }
                     if (enabled) {
                         Text(
-                            if (active.isEmpty()) {
+                            if (ids.isEmpty()) {
+                                tr("Quellenliste unvollständig", "Incomplete source list")
+                            } else if (active.isEmpty()) {
                                 tr(
                                     "Tippe auf eine Quelle, um sie zu verbinden.",
                                     "Tap a source to connect.",

@@ -57,10 +57,10 @@ impl A3953State {
             wearing_detection: packet.wearing_detection,
             case_battery_level: packet.case_battery_level,
             ldac: packet.ldac,
-            dual_connections: DualConnections {
-                is_enabled: packet.dual_connections_enabled,
-                devices: dual_connections_devices,
-            },
+            dual_connections: DualConnections::new(
+                packet.dual_connections_enabled,
+                dual_connections_devices,
+            ),
             auto_power_off: packet.auto_power_off,
             wearing_tone: packet.wearing_tone,
             low_battery_prompt: packet.low_battery_prompt,

@@ -62,10 +62,10 @@ impl A3957State {
             button_configuration: packet.button_configuration,
             ambient_sound_mode_cycle: packet.ambient_sound_mode_cycle,
             sound_modes: packet.sound_modes,
-            dual_connections: DualConnections {
-                is_enabled: packet.dual_connections_enabled,
-                devices: dual_connections_devices,
-            },
+            dual_connections: DualConnections::new(
+                packet.dual_connections_enabled,
+                dual_connections_devices,
+            ),
             ldac: packet.ldac,
             wearing_tone: packet.wearing_tone,
             auto_power_off: packet.auto_power_off,
