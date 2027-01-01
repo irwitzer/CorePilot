@@ -120,7 +120,6 @@ internal fun Dashboard(
     demo: Boolean,
     showPeers: Boolean,
     onPeersOpened: () -> Unit,
-    onDevices: () -> Unit,
     onOpen: (String) -> Unit,
     disconnect: () -> Unit,
 ) {
@@ -200,8 +199,10 @@ internal fun Dashboard(
     var deleting by remember { mutableStateOf<String?>(null) }
     val deviceName = translateDeviceModel(model).removePrefix("Soundcore ")
     val androidAlias = if (!demo) com.oppzippy.openscq30.ui.deviceselection.androidName(address) else null
-    val title =
-        remember(revision, androidAlias) { prefs.getString("name-$address", null) ?: androidAlias ?: deviceName }
+    val previews = LocalPreview.current
+    val title = remember(revision, androidAlias) {
+        prefs.getString("name-$address", null) ?: androidAlias ?: previews.titles[address] ?: deviceName
+    }
     fun source(id: String): String {
         val raw = peers?.setting?.localizedOptions?.getOrNull(ids.indexOf(id)).orEmpty()
         val name = sourceLabel(raw, demo)
@@ -279,158 +280,38 @@ internal fun Dashboard(
     val destination = if (restoring) switching?.previous else flight ?: switching?.target
     val hovering by remember(drag) { androidx.compose.runtime.derivedStateOf { drag.over } }
     val dragging by remember(drag) { androidx.compose.runtime.derivedStateOf { drag.pointer != null } }
-    val dark = paper.luminance() < .5f
     Box(Modifier.fillMaxSize().onGloballyPositioned { drag.root = it.positionInRoot() }) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ControlsLayout(
+            address = address,
+            title = title,
+            picture = productImage(model),
+            carousel = carousel,
+            linked = !demo && (audioLinked == true || callsOnly),
+            demo = demo,
+            info = { panel = "device" },
+            status = when {
+                demo -> "●  Demo"
+
+                audioLinked == true -> tr(
+                    "●  Audio und Steuerung verbunden",
+                    "●  Audio and controls connected",
+                )
+
+                callsOnly -> tr(
+                    "●  Telefonie und Steuerung verbunden",
+                    "●  Calls and controls connected",
+                )
+
+                audioLinked == false -> tr(
+                    "Nur Steuerung · Kein Audio vom Handy",
+                    "Controls only · No phone audio",
+                )
+
+                else -> tr("Steuerung verbunden", "Controls connected")
+            },
+            modelReady = true,
+            battery = { BatteryRow(address, model, demo, audioLinked == true || callsOnly, info) },
         ) {
-            Column(
-                Modifier.fillMaxWidth().background(
-                    prefs.option("sky", Sky.Ocean).gradient(dark),
-                ).padding(horizontal = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).clickable(onClick = onDevices)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                title,
-                                Modifier.weight(1f, false),
-                                fontSize = 27.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Glyph("down", dim)
-                        }
-                        Text(
-                            when {
-                                demo -> "●  Demo"
-
-                                audioLinked == true -> tr(
-                                    "●  Audio und Steuerung verbunden",
-                                    "●  Audio and controls connected",
-                                )
-
-                                callsOnly -> tr(
-                                    "●  Telefonie und Steuerung verbunden",
-                                    "●  Calls and controls connected",
-                                )
-
-                                audioLinked == false -> tr(
-                                    "Nur Steuerung · Kein Audio vom Handy",
-                                    "Controls only · No phone audio",
-                                )
-
-                                else -> tr("Steuerung verbunden", "Controls connected")
-                            },
-                            color = if (!demo && audioLinked == false) blue else mint,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            panel = "device"
-                        },
-                        modifier = Modifier.background(paper.copy(alpha = .74f), CircleShape).semantics {
-                            contentDescription =
-                                tr("Geräteeinstellungen", "Device settings")
-                        },
-                    ) { Glyph("info") }
-                }
-                Box(Modifier.fillMaxWidth().height(153.dp).cycle(carousel), contentAlignment = Alignment.Center) {
-                    Box(Modifier.fillMaxSize().artwork(prefs.graphic(), dark))
-                    val product = Modifier.fillMaxHeight().padding(
-                        vertical = 9.dp,
-                    ).testTag("product")
-                    val picture = productImage(model)
-                    if (picture != null) {
-                        Image(painterResource(picture), title, product)
-                    } else {
-                        Box(product.width(170.dp), contentAlignment = Alignment.Center) {
-                            Glyph(
-                                if (model.isPilotSpeaker() || "A3116" in
-                                    model
-                                ) {
-                                    "speaker"
-                                } else {
-                                    "phones"
-                                },
-                                ink,
-                                108,
-                            )
-                        }
-                    }
-                }
-                androidx.compose.foundation.layout.FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val androidBattery = if (model.isPilotSpeaker() && !demo && audioLinked == true) {
-                        systemBattery(address)
-                    } else {
-                        null
-                    }
-                    listOf(
-                        "batteryLevelLeft" to "L",
-                        "batteryLevelRight" to "R",
-                        "caseBatteryLevel" to "Case",
-                        "batteryLevel" to
-                            tr("Akku", "Battery"),
-                    ).forEach { (key, name) ->
-                        val v = info[key] as? Setting.InformationSetting
-                        val pct = batteryPercent(key, v?.value, demo && model == "SoundcoreA3968")
-                            ?: androidBattery?.takeIf { key == "batteryLevel" }
-                        if (pct != null || (v != null && !model.isPilotSpeaker())) {
-                            Row(
-                                Modifier.clip(CircleShape).background(paper.copy(alpha = .8f)).clickable {
-                                    onOpen("deviceInformation")
-                                }.padding(horizontal = 9.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                if (name == "Case") Glyph("case", ink, 16) else Text(name, fontSize = 12.sp)
-                                if (pct != null) {
-                                    Box(
-                                        Modifier.size(
-                                            18.dp,
-                                            10.dp,
-                                        ).border(1.dp, dim, RoundedCornerShape(3.dp)).padding(2.dp),
-                                    ) {
-                                        Box(
-                                            Modifier.fillMaxHeight().fillMaxWidth(
-                                                (pct / 100f).coerceIn(0f, 1f),
-                                            ).background(Color(0xff16bb95)),
-                                        )
-                                    }
-                                }
-                                Text(
-                                    pct?.let {
-                                        "$it %"
-                                    } ?: v?.translatedValue.orEmpty(),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                        }
-                    }
-                    DeviceDots(carousel)
-                    if (!demo && audioLinked == true) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            AudioCodec(address, compact = true, model = model)
-                            OutputButton(address)
-                        }
-                    }
-                    if (model.isPilotSpeaker()) {
-                        androidx.compose.material3.IconButton(onClick = { onOpen("deviceInformation") }) {
-                            Glyph("info")
-                        }
-                    }
-                }
-            }
             LaunchedEffect(active, failure) {
                 if (failure?.target in active && failure?.keep in active) manager.dismissFailure()
             }
@@ -798,7 +679,16 @@ internal fun Dashboard(
                         ActionRow("list", tr("Akku & Gerät", "Battery & device")) { onOpen("deviceInformation") }
                     }
                     TextButton(onClick = disconnect) {
-                        Text(if (demo) tr("Demo beenden", "Exit demo") else tr("Trennen", "Disconnect"))
+                        Text(
+                            if (demo) {
+                                tr(
+                                    "Demo beenden",
+                                    "Exit demo",
+                                )
+                            } else {
+                                tr("Steuerung trennen", "Disconnect controls")
+                            },
+                        )
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1069,7 +959,7 @@ internal fun Dashboard(
                         release = null
                         disconnect(id, true)
                     }) {
-                        Text(tr("Trennen", "Disconnect"))
+                        Text(tr("Steuerung trennen", "Disconnect controls"))
                     }
                 }
             },

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### OwlSwitch 3.2
+
+- Swipe across the expanded or compact Controls header to browse devices while playback stays on the selected output. The speaker opens Android’s output picker in Controls and Devices.
+- Disconnect or reconnect an individual Bluetooth device from either screen. Where Android requires system settings, OwlSwitch checks the result on return.
+- The Bluetooth codec dialog now shows the connected profiles and other known capabilities. With codec switching enabled in Lab, select an available codec in one tap and wait for confirmation from Android.
+
 ### OwlSwitch 3.1
 
 - Find the project version, bug reports, device support guidance and OpenSCQ30 credits together under More. The bundled license notices now identify each listed component. Returning from a license document keeps your place on the page.

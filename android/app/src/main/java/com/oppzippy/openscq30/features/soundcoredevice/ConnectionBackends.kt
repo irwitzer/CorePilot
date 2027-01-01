@@ -22,27 +22,34 @@ import com.oppzippy.openscq30.lib.bindings.ManualRfcommConnectionBox
 import com.oppzippy.openscq30.lib.bindings.RfcommServiceSelectionStrategy
 import com.oppzippy.openscq30.lib.wrapper.ConnectionDescriptor
 import com.oppzippy.openscq30.lib.wrapper.ConnectionStatus
+import java.io.Closeable
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal fun connectionBackends(
     context: Context,
     coroutineScope: CoroutineScope,
     trace: ConnectionTrace = ConnectionTrace(),
+    switching: Boolean = false,
 ): ManualConnectionBackends = ManualConnectionBackends(
-    rfcomm = AndroidRfcommConnectionBackendImpl(context, coroutineScope, trace),
+    rfcomm = AndroidRfcommConnectionBackendImpl(context, coroutineScope, trace, switching),
 )
 
 internal class AndroidRfcommConnectionBackendImpl(
     private val context: Context,
     private val coroutineScope: CoroutineScope,
     private val trace: ConnectionTrace = ConnectionTrace(),
+    private val switching: Boolean = false,
 ) : AndroidRfcommConnectionBackend {
     companion object {
         private const val TAG = "AndroidRfcommConnectionBackendImpl"
@@ -161,25 +168,20 @@ internal class AndroidRfcommConnectionBackendImpl(
         }
 
         val socket = try {
-            device.createRfcommSocketToServiceRecord(uuid)
-        } catch (_: IOException) {
-            trace.mark(Event.SOCKET_ERROR)
-            throw AndroidException.Other("RFCOMM socket creation failed")
-        }
-        try {
-            // BluetoothSocket.connect blocks. Closing the socket interrupts a cancelled dial.
-            withContext(Dispatchers.IO) {
-                suspendCancellableCoroutine<Unit> { continuation ->
-                    continuation.invokeOnCancellation { socket.closeQuietly() }
-                    socket.connect()
-                    continuation.resumeWith(Result.success(Unit))
+            dialControlSocket(
+                switching,
+                create = { device.createRfcommSocketToServiceRecord(uuid) },
+                onRetry = { trace.mark(Event.SOCKET_RETRY) },
+            ) { channel ->
+                // BluetoothSocket.connect blocks. Closing the socket interrupts a cancelled dial.
+                withContext(Dispatchers.IO) {
+                    suspendCancellableCoroutine<Unit> { continuation ->
+                        continuation.invokeOnCancellation { channel.closeQuietly() }
+                        continuation.resumeWith(runCatching { channel.connect() })
+                    }
                 }
             }
-        } catch (cancelled: CancellationException) {
-            socket.closeQuietly()
-            throw cancelled
         } catch (_: IOException) {
-            socket.closeQuietly()
             trace.mark(Event.SOCKET_ERROR)
             throw AndroidException.Other("RFCOMM connect failed")
         }
@@ -215,7 +217,44 @@ internal class AndroidRfcommConnectionBackendImpl(
     }
 }
 
-private fun BluetoothSocket.closeQuietly() {
+/**
+ * A cancelled RFCOMM dial can briefly occupy the Android stack. When browsing
+ * connected products, allow one fresh socket after a short cooldown. Keep the
+ * platform timeout on first connection. Never retry a write or a model command.
+ */
+internal suspend fun <T : Closeable> dialControlSocket(
+    switching: Boolean,
+    create: () -> T,
+    onRetry: () -> Unit,
+    connect: suspend (T) -> Unit,
+): T {
+    var retry = switching
+    while (true) {
+        currentCoroutineContext().ensureActive()
+        val socket = create()
+        var opened = false
+        try {
+            if (switching) {
+                withTimeoutOrNull(4000) { connect(socket) } ?: throw IOException("RFCOMM dial timed out")
+            } else {
+                connect(socket)
+            }
+            currentCoroutineContext().ensureActive()
+            opened = true
+            return socket
+        } catch (error: IOException) {
+            currentCoroutineContext().ensureActive()
+            if (!retry) throw error
+        } finally {
+            if (!opened) socket.closeQuietly()
+        }
+        retry = false
+        delay(250)
+        onRetry()
+    }
+}
+
+private fun Closeable.closeQuietly() {
     try {
         close()
     } catch (_: IOException) {

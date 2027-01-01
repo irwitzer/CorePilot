@@ -71,13 +71,20 @@ private data class Attempt(
 internal fun rememberAudioConnect(
     links: Set<String>?,
     busy: (Boolean) -> Unit = {},
+    failed: ((String) -> Unit)? = null,
     ready: (String) -> Unit,
 ): (String) -> Unit {
     val activity = LocalActivity.current!!
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val resumed by lifecycle.currentStateFlow.collectAsState()
     val onReady by rememberUpdatedState(ready)
+    val onFailed by rememberUpdatedState(failed)
     var pending by remember { mutableStateOf<Attempt?>(null) }
+    fun fail() {
+        val address = pending?.address ?: return
+        pending = null
+        onFailed?.invoke(address)
+    }
     SideEffect { busy(pending != null) }
     val permission = if (Build.VERSION.SDK_INT >=
         31
@@ -112,7 +119,7 @@ internal fun rememberAudioConnect(
         try {
             settings.launch(intent)
         } catch (_: ActivityNotFoundException) {
-            pending = null
+            fail()
             Toast.makeText(
                 activity,
                 tr("Einstellungen nicht verfügbar", "Settings unavailable"),
@@ -152,7 +159,11 @@ internal fun rememberAudioConnect(
                 delay(if (request.stage == Stage.PAIR) 60_000 else 10_000)
                 if (pending == request) {
                     request.trace.mark(Event.AUDIO_TIMEOUT)
-                    pending = request.copy(stage = Stage.TIMEOUT)
+                    if (onFailed != null && request.stage == Stage.AUDIO) {
+                        fail()
+                    } else {
+                        pending = request.copy(stage = Stage.TIMEOUT)
+                    }
                 }
             }
         }
@@ -162,9 +173,13 @@ internal fun rememberAudioConnect(
             ) {
                 return@LaunchedEffect
             }
+            if (request.returned && !linked && request.stage == Stage.CHECK) {
+                // Profile broadcasts may follow the activity result on some OEMs.
+                delay(650)
+            }
             fun fallback(afterDirect: Boolean = false) {
                 if (request.returned) {
-                    pending = null
+                    fail()
                 } else {
                     if (afterDirect) pending = request.copy(directRequested = true)
                     system()
@@ -190,7 +205,7 @@ internal fun rememberAudioConnect(
                 if (request.stage == Stage.PAIR && bond == BluetoothDevice.BOND_NONE) {
                     // A rejected bond must never relaunch the system pairing dialog.
                     if (state == BluetoothAdapter.STATE_ON) {
-                        pending = null
+                        fail()
                         Toast.makeText(
                             activity,
                             tr("Kopplung abgebrochen", "Pairing cancelled"),
@@ -202,7 +217,7 @@ internal fun rememberAudioConnect(
                 when (audioStep(granted, state, bond, linked, Build.VERSION.SDK_INT >= 37)) {
                     AudioStep.PERMISSION -> {
                         if (request.returned) {
-                            pending = null
+                            fail()
                         } else {
                             pending = request.copy(stage = Stage.PERMISSION)
                             permissionPrompt.launch(permission)
@@ -224,7 +239,7 @@ internal fun rememberAudioConnect(
 
                     AudioStep.PAIR -> {
                         if (request.returned) {
-                            pending = null
+                            fail()
                         } else if (device.createBond()) {
                             pending = request.copy(stage = Stage.PAIR)
                         } else {
@@ -235,7 +250,7 @@ internal fun rememberAudioConnect(
                     AudioStep.DIRECT -> {
                         if (request.stage == Stage.AUDIO) return@LaunchedEffect
                         if (request.directRequested) {
-                            pending = null
+                            fail()
                             return@LaunchedEffect
                         }
                         val associated = Build.VERSION.SDK_INT >= 37 &&
@@ -297,9 +312,9 @@ internal fun rememberAudioConnect(
 
             else -> null
         }
-        if (prompt != null) {
+        if (prompt != null && !(request.stage == Stage.AUDIO && onFailed != null)) {
             AlertDialog(
-                onDismissRequest = { pending = null },
+                onDismissRequest = { fail() },
                 title = { Text("Bluetooth") },
                 text = { Text(prompt) },
                 confirmButton = {
@@ -307,7 +322,7 @@ internal fun rememberAudioConnect(
                         Text(tr("Einstellungen", "Settings"))
                     }
                 },
-                dismissButton = { TextButton(onClick = { pending = null }) { Text(tr("Schließen", "Close")) } },
+                dismissButton = { TextButton(onClick = { fail() }) { Text(tr("Schließen", "Close")) } },
             )
         }
     }

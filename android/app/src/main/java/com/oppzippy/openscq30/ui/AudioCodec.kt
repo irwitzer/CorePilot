@@ -11,11 +11,24 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,20 +38,36 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.onEmpty
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 
 private fun CodecIssue.message() = when (this) {
     CodecIssue.PROFILE -> tr("A2DP-Dienst nicht verfügbar", "A2DP service unavailable")
@@ -60,12 +89,13 @@ private fun CodecIssue.message() = when (this) {
 }
 
 @Composable
-internal fun AudioCodec(address: String, compact: Boolean = false, model: String? = null) {
+internal fun AudioCodec(address: String, compact: Boolean = false) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val state by lifecycle.currentStateFlow.collectAsState()
     if (Build.VERSION.SDK_INT < 33) {
-        if (!compact) Text(tr("A2DP-Codec · Status nicht zugänglich", "A2DP codec · Status inaccessible"))
+        var open by remember(address) { mutableStateOf(false) }
+        CodecDisplay(address, compact, CodecReading(issue = CodecIssue.BLOCKED), open, { open = it })
         return
     }
     if (!state.isAtLeast(Lifecycle.State.STARTED)) return
@@ -86,17 +116,16 @@ internal fun AudioCodec(address: String, compact: Boolean = false, model: String
         onDispose { context.unregisterReceiver(receiver) }
     }
     key(address, generation) {
-        CodecPanel(context, address, compact, model)
+        CodecPanel(context, address, compact)
     }
 }
 
 @RequiresApi(33)
 @Composable
-private fun CodecPanel(context: Context, address: String, compact: Boolean, model: String?) {
+private fun CodecPanel(context: Context, address: String, compact: Boolean) {
     var access by remember { mutableStateOf<CodecAccess?>(null) }
     var reading by remember { mutableStateOf(CodecReading()) }
     var details by remember { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var request by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var result by remember { mutableStateOf<CodecChange?>(null) }
     val lab = pilotPreferences().experiment(LAB_CODEC)
@@ -114,7 +143,6 @@ private fun CodecPanel(context: Context, address: String, compact: Boolean, mode
         adapter.a2dp(context).catch { emit(null) }.onEmpty { emit(null) }.collectLatest { proxy ->
             access = null
             request = null
-            confirm = null
             result = null
             reading = CodecReading(issue = CodecIssue.PROFILE.takeIf { proxy == null })
             if (proxy == null) return@collectLatest
@@ -126,7 +154,6 @@ private fun CodecPanel(context: Context, address: String, compact: Boolean, mode
                     if (next.active != reading.active) result = null
                     reading = next
                 }
-                if (next.active != confirm?.first || confirm?.second !in next.alternatives) confirm = null
                 if (next.issue == CodecIssue.BLOCKED || next.issue == CodecIssue.DENIED) {
                     if (request == null) break
                 }
@@ -147,78 +174,140 @@ private fun CodecPanel(context: Context, address: String, compact: Boolean, mode
         reading = session.read()
         request = null
     }
+    LaunchedEffect(result) {
+        if (result != null) {
+            delay(3500)
+            result = null
+        }
+    }
+    CodecDisplay(address, compact, reading, details, { details = it }, lab, request?.second, result) { target ->
+        val active = reading.active
+        if (active != null && request == null && lab && access != null && target in reading.alternatives) {
+            result = null
+            request = active to target
+        }
+    }
+}
+
+@Composable
+private fun CodecDisplay(
+    address: String,
+    compact: Boolean,
+    reading: CodecReading,
+    open: Boolean,
+    onOpen: (Boolean) -> Unit,
+    lab: Boolean = false,
+    pending: Int? = null,
+    result: CodecChange? = null,
+    select: (Int) -> Unit = {},
+) {
     val active = reading.active?.let(reading::label)
+    val title = tr("Bluetooth-Codec", "Bluetooth codec")
     if (compact) {
-        if (active != null) {
-            androidx.compose.material3.OutlinedButton(onClick = { details = true }) {
-                Text(if (lab && reading.alternatives.isNotEmpty()) "$active  ▾" else active)
-            }
+        Box(
+            Modifier.fillMaxWidth().height(48.dp).testTag("codec-button")
+                .semantics { contentDescription = title }.clickable { onOpen(true) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(active ?: "–", color = ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     } else {
-        ActionRow("music", "A2DP", active ?: reading.issue?.message() ?: tr("Unbekannt", "Unknown")) { details = true }
+        ActionRow("music", title, active ?: "–") { onOpen(true) }
     }
-    if (!details) return
-    val selected = confirm?.second
-    fun close() {
-        confirm = null
-        details = false
+    if (open) {
+        val context = LocalContext.current
+        val profiles = LocalProfiles.current.connected(address)
+        val supported by produceState(emptySet<java.util.UUID>(), address, profiles) {
+            value = withContext(Dispatchers.IO) { cachedServices(context, address) }
+        }
+        CodecDialog(
+            reading,
+            profileLabels(profiles, supported),
+            lab,
+            pending,
+            result,
+            select,
+            close = { onOpen(false) },
+        )
     }
-    AlertDialog(
-        onDismissRequest = ::close,
-        title = { Text("Bluetooth · A2DP") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(tr("Aktiv: ", "Active: ") + (active ?: tr("Unbekannt", "Unknown")))
-                reading.issue?.let { Text(it.message()) }
-                Text(
-                    tr("Aktuell wählbar: ", "Selectable now: ") +
-                        (if (reading.selectable.size == 1) tr("nur ", "only ") else "") +
-                        reading.selectable.joinToString { reading.label(it) }.ifBlank {
-                            tr("Auswahl nicht verfügbar", "List unavailable")
-                        },
-                )
-                documentedCodecs(model)?.let {
-                    Text(tr("Herstellerangabe · ", "Manufacturer specification · ") + it)
-                }
-                if (lab && !reading.writable && reading.active != null && reading.selectable.size > 1) {
-                    Text(tr("Android stellt keinen Wechsel bereit.", "Switching unavailable on this connection."))
-                }
-                if (request != null) {
-                    Text(tr("Wechsel wird geprüft …", "Checking new codec …"))
-                } else if (lab && selected != null && selected in reading.alternatives) {
-                    Text(tr("Kurze Tonunterbrechung möglich.", "Audio may pause briefly."))
-                    TextButton(onClick = {
-                        request = confirm
-                        confirm = null
-                        result = null
-                    }) { Text(tr("Wechseln zu ", "Switch to ") + reading.label(selected)) }
-                } else if (lab) {
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        reading.active?.let { current ->
-                            (listOf(current) + reading.alternatives).forEach { id ->
-                                androidx.compose.material3.FilterChip(
-                                    selected = id == current,
-                                    onClick = { if (id != current) confirm = current to id },
-                                    label = { Text(reading.label(id)) },
-                                )
-                            }
+}
+
+@Composable
+internal fun CodecDialog(
+    reading: CodecReading,
+    profiles: List<ProfileLabel>,
+    lab: Boolean,
+    pending: Int?,
+    result: CodecChange?,
+    select: (Int) -> Unit,
+    close: () -> Unit,
+) {
+    Dialog(onDismissRequest = close) {
+        Surface(shape = RoundedCornerShape(26.dp), color = paper) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(tr("Bluetooth-Codec", "Bluetooth codec"), fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                if (reading.choices.isNotEmpty()) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    ) {
+                        reading.choices.forEach { id ->
+                            val current = id == reading.active
+                            val enabled = lab && pending == null && id in reading.alternatives
+                            FilterChip(
+                                selected = current,
+                                enabled = enabled || current,
+                                onClick = { if (enabled) select(id) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = blue,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                                label = {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(reading.label(id), Modifier.alpha(if (pending == id) 0f else 1f))
+                                        if (pending == id) {
+                                            CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+                                        }
+                                    }
+                                },
+                            )
                         }
                     }
-                    result?.let {
-                        Text(
-                            when (it) {
-                                CodecChange.STALE -> tr("Verbindung geändert", "Connection changed")
-                                CodecChange.CONFIRMED -> tr("Wechsel bestätigt", "Switch confirmed")
-                                CodecChange.TIMEOUT -> tr("Keine Bestätigung", "Timed out")
-                                CodecChange.UNAVAILABLE -> tr("Status nicht mehr lesbar", "Status unavailable")
-                                CodecChange.REJECTED -> tr("Wechsel nicht zugelassen", "Switch denied")
-                                CodecChange.REVERTED -> tr("Codec zurückgewechselt", "Codec reverted")
-                            },
-                        )
-                    }
+                } else {
+                    Text(reading.issue?.message() ?: tr("Codec wird gelesen …", "Reading codec …"), color = dim)
                 }
+                if (profiles.isNotEmpty()) {
+                    Text(
+                        buildAnnotatedString {
+                            profiles.forEachIndexed { index, profile ->
+                                if (index > 0) append(" | ")
+                                withStyle(
+                                    if (profile.connected) {
+                                        SpanStyle(color = blue, fontWeight = FontWeight.Bold)
+                                    } else {
+                                        SpanStyle(color = ink)
+                                    },
+                                ) { append(profile.name) }
+                            }
+                        },
+                        textAlign = TextAlign.Center,
+                        fontSize = 14.sp,
+                    )
+                }
+                val error = when (result) {
+                    null, CodecChange.CONFIRMED -> null
+                    CodecChange.STALE -> tr("Verbindung geändert", "Connection changed")
+                    CodecChange.TIMEOUT -> tr("Keine Bestätigung", "Timed out")
+                    CodecChange.UNAVAILABLE -> tr("Status nicht mehr lesbar", "Status unavailable")
+                    CodecChange.REJECTED -> tr("Wechsel nicht zugelassen", "Switch denied")
+                    CodecChange.REVERTED -> tr("Codec zurückgewechselt", "Codec reverted")
+                }
+                if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
             }
-        },
-        confirmButton = { TextButton(onClick = ::close) { Text(tr("Schließen", "Close")) } },
-    )
+        }
+    }
 }

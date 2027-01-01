@@ -16,7 +16,7 @@ class CodecTest {
         assertEquals(setOf(0), CodecReading(1, setOf(0, 1, 1)).alternatives)
     }
 
-    @Test fun noWritesFromDeniedOrPartialStatusOrDocumentation() {
+    @Test fun noWritesFromDeniedOrPartialStatus() {
         assertEquals(CodecIssue.DENIED, codecIssue(SecurityException()))
         assertEquals(CodecIssue.DENIED, codecIssue(java.lang.reflect.InvocationTargetException(SecurityException())))
         assertEquals(CodecIssue.BLOCKED, codecIssue(NoSuchMethodException()))
@@ -24,9 +24,6 @@ class CodecTest {
         CodecIssue.entries.forEach { issue ->
             assertTrue(CodecReading(0, setOf(0, 1), issue).alternatives.isEmpty())
         }
-        assertEquals(null, documentedCodecs("SoundcoreA3118"))
-        assertEquals(null, documentedCodecs("Sport X20"))
-        assertEquals("SBC, AAC", documentedCodecs("SoundcoreA3968"))
         assertEquals(1, CodecReading(1, emptySet()).active)
     }
 

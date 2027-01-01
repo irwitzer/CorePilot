@@ -46,12 +46,7 @@ internal fun ConnectedInspection() {
     key(current.sessionId) {
         Block {
             if (live) {
-                AudioCodec(
-                    address,
-                    model = remember(current) {
-                        runCatching { current.device.model() }.getOrNull()
-                    },
-                )
+                AudioCodec(address)
             }
         }
     }

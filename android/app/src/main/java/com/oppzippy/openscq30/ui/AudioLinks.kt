@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -52,6 +53,7 @@ internal fun observeAudioLinks(
     context: Context,
     includeCalls: Boolean = false,
     observePlayback: Boolean = false,
+    onProfiles: ((ProfileSnapshot) -> Unit)? = null,
     update: (Set<String>?) -> Unit,
 ): LinkMonitor {
     val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
@@ -65,26 +67,33 @@ internal fun observeAudioLinks(
     var disposed = false
     var previousMedia: Set<String>? = null
     fun refresh() {
-        val links = try {
+        val snapshot = try {
             if (proxies.isEmpty() || adapter?.isEnabled != true) {
-                null
+                ProfileSnapshot()
             } else {
-                proxies.values.flatMap { it.connectedDevices }.mapTo(mutableSetOf()) { it.address.uppercase() }
+                ProfileSnapshot(
+                    proxies.mapValues { (_, service) ->
+                        service.connectedDevices.mapTo(mutableSetOf()) { it.address.uppercase() }
+                    },
+                )
             }
         } catch (_: SecurityException) {
-            null
+            ProfileSnapshot()
         }
+        onProfiles?.invoke(snapshot)
+        val links = snapshot.reachable
         // A screen recreation or lost permissions do not prove a reconnection.
-        if (!includeCalls && BluetoothProfile.A2DP in proxies && links != null) {
+        val media = snapshot.media
+        if (BluetoothProfile.A2DP in proxies && media != null) {
             previousMedia?.let { previous ->
-                (previous - links).forEach {
+                (previous - media).forEach {
                     com.oppzippy.openscq30.ui.deviceselection.AudioCache(context, it).linkChanged(false)
                 }
-                (links - previous).forEach {
+                (media - previous).forEach {
                     com.oppzippy.openscq30.ui.deviceselection.AudioCache(context, it).linkChanged(true)
                 }
             }
-            previousMedia = links
+            previousMedia = media
         } else {
             previousMedia = null
         }
@@ -110,6 +119,7 @@ internal fun observeAudioLinks(
             ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_CONNECT) ==
             PackageManager.PERMISSION_GRANTED
         if (adapter == null || !granted || !adapter.isEnabled) {
+            onProfiles?.invoke(ProfileSnapshot())
             update(null)
             return
         }
@@ -119,6 +129,7 @@ internal fun observeAudioLinks(
                 if (adapter.getProfileProxy(context, listener, profile)) bound.add(profile)
             } catch (_: SecurityException) {
                 // Permission may have changed since the activity resumed.
+                onProfiles?.invoke(ProfileSnapshot())
                 update(null)
                 return
             }
@@ -152,4 +163,40 @@ internal fun observeAudioLinks(
         context.unregisterReceiver(receiver)
         proxies.toMap().forEach { (id, proxy) -> adapter?.closeProfileProxy(id, proxy) }
     }
+}
+
+// A numeric map key on every Android version. The LE profile proxy is requested only on API 33+.
+@SuppressLint("InlinedApi")
+internal const val LE_AUDIO_PROFILE = BluetoothProfile.LE_AUDIO
+
+// Keep "not observed" separate from an observed, empty profile. A newly bound
+// headset service must not accidentally confirm disconnection of the media link.
+internal data class ProfileSnapshot(val byProfile: Map<Int, Set<String>> = emptyMap()) {
+    val reachable = byProfile.values.flatten().toSet().takeIf { byProfile.isNotEmpty() }
+    val media = (byProfile[BluetoothProfile.A2DP].orEmpty() + byProfile[LE_AUDIO_PROFILE].orEmpty())
+        .takeIf { BluetoothProfile.A2DP in byProfile || it.isNotEmpty() }
+
+    fun connected(address: String) = byProfile.filterValues { address.uppercase() in it }.keys
+
+    fun lost(address: String, previous: Set<Int>): Boolean = previous.isNotEmpty() &&
+        byProfile.keys.containsAll(previous) && connected(address).isEmpty()
+}
+
+internal val LocalProfiles = staticCompositionLocalOf { ProfileSnapshot() }
+
+@Composable
+internal fun rememberProfiles(): ProfileSnapshot {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var snapshot by remember { mutableStateOf(ProfileSnapshot()) }
+    DisposableEffect(context, lifecycle) {
+        val monitor = observeAudioLinks(context, includeCalls = true, onProfiles = { snapshot = it }) {}
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) monitor.refresh() }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            monitor.stop()
+        }
+    }
+    return snapshot
 }

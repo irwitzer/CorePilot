@@ -77,7 +77,7 @@ internal fun BoomControls(manager: DeviceSettingsManager, categories: List<Strin
     val scope = rememberCoroutineScope()
     var taking by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
-    var local by remember { mutableStateOf(false) }
+    val local = !demo && linked && LocalOutput.current.equals(manager.address, true)
     var stale by remember { mutableStateOf(false) }
     LaunchedEffect(note) {
         if (note.isNotEmpty()) {
@@ -86,27 +86,11 @@ internal fun BoomControls(manager: DeviceSettingsManager, categories: List<Strin
         }
     }
     fun routed() = !demo && linked && audio.isOutput(manager.address, context)
-    if (!demo && android.os.Build.VERSION.SDK_INT >= 33) {
-        DisposableEffect(manager, context, linked) {
-            // Keep the system controller current when Android switches A2DP sinks.
-            val router = MediaRouter2.getInstance(context)
-            val callback = object : MediaRouter2.RouteCallback() {
-                override fun onRoutesUpdated(routes: List<MediaRoute2Info>) {
-                    local = routed()
-                }
-            }
-            val preference = RouteDiscoveryPreference.Builder(listOf(MediaRoute2Info.FEATURE_LIVE_AUDIO), false).build()
-            router.registerRouteCallback(context.mainExecutor, callback, preference)
-            onDispose { router.unregisterRouteCallback(callback) }
-        }
-    }
     LaunchedEffect(manager, owner, linked) {
         if (demo) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            local = routed()
             while (true) {
                 delay(2500)
-                local = routed()
                 if (!taking) stale = manager.boomState() == null
             }
         }

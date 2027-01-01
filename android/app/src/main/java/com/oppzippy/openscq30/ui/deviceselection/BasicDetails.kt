@@ -42,7 +42,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.oppzippy.openscq30.ui.DeviceCarousel
 import com.oppzippy.openscq30.ui.DeviceDots
+import com.oppzippy.openscq30.ui.LinkButton
+import com.oppzippy.openscq30.ui.LocalBluetooth
+import com.oppzippy.openscq30.ui.OutputButton
 import com.oppzippy.openscq30.ui.cycle
+import com.oppzippy.openscq30.ui.linkColor
 import com.oppzippy.openscq30.ui.pilotPreferences
 import com.oppzippy.openscq30.ui.rememberAudioConnect
 import com.oppzippy.openscq30.ui.tr
@@ -169,12 +173,11 @@ internal fun BasicDetails(
                 }
             }
             TextButton(onClick = { editing = true }) { Text(tr("Anzeigename", "Display name")) }
-            if (!live) {
-                val connect = rememberAudioConnect(emptySet()) { }
-                Button(onClick = { connect(address) }) {
-                    Text(tr("Verbinden", "Connect"))
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LinkButton(address, live, dashboard = carousel != null)
+                OutputButton(address.takeIf { live })
             }
+            LocalBluetooth.current.message(address)?.let { Text(it, color = linkColor(address)) }
             TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) {
                 Text(tr("Bluetooth-Einstellungen", "Bluetooth settings"))
             }

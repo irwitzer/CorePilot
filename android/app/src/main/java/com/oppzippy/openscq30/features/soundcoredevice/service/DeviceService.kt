@@ -376,6 +376,7 @@ class DeviceService : LifecycleService() {
     }
 
     private fun connect(address: String, demo: Boolean) {
+        val switching = requestedAddress != null && !demo
         val previous = request
         previous?.cancel()
         failure.value = null
@@ -388,7 +389,7 @@ class DeviceService : LifecycleService() {
             try {
                 previous?.join()
                 val device = session.connectWithBackends(
-                    connectionBackends(applicationContext, lifecycleScope, trace),
+                    connectionBackends(applicationContext, lifecycleScope, trace, switching),
                     address,
                 )
                 try {

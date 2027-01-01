@@ -8,6 +8,9 @@ import kotlin.time.TimeSource
 /** Debug-only, fixed vocabulary. Never record addresses, user labels or payloads. */
 internal class ConnectionTrace {
     enum class Event {
+        BROWSE,
+        HEADER_DRAWN,
+        CONTROLS_DRAWN,
         REQUEST,
         AUDIO_REQUEST,
         AUDIO_SETTINGS,
@@ -23,6 +26,7 @@ internal class ConnectionTrace {
         NO_SERVICE,
         SOCKET_OPEN,
         SOCKET_ERROR,
+        SOCKET_RETRY,
         READ_ERROR,
         WRITE_ERROR,
         END_OF_STREAM,

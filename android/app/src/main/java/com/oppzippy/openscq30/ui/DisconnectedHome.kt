@@ -53,6 +53,7 @@ internal fun DisconnectedHome(
     demo: () -> Unit,
     audio: Set<String> = emptySet(),
     failed: String? = null,
+    reachable: Set<String> = audio,
 ) {
     val prefs = pilotPreferences()
     val saved = savedAudio(devices.orEmpty(), prefs.getString("last", null))
@@ -124,9 +125,18 @@ internal fun DisconnectedHome(
                 val duplicate = counts.getValue(device.model) > 1
                 val subtitle = when {
                     failed == device.macAddress -> tr("Steuerung fehlgeschlagen", "Controls unavailable")
+
                     device.macAddress.uppercase() in audio -> tr("Audio verbunden", "Audio connected")
+
+                    device.macAddress.uppercase() in reachable -> tr(
+                        "Nur für Anrufe verbunden",
+                        "Connected for calls only",
+                    )
+
                     duplicate -> model + " · •• " + device.macAddress.takeLast(5)
+
                     alias != null -> model
+
                     else -> "Soundcore"
                 }
                 Row(
@@ -167,12 +177,12 @@ internal fun DisconnectedHome(
                     }
                     Text(
                         when {
-                            failed == device.macAddress && device.macAddress.uppercase() in audio -> tr(
+                            failed == device.macAddress && device.macAddress.uppercase() in reachable -> tr(
                                 "Basisansicht",
                                 "Basic view",
                             )
 
-                            device.macAddress.uppercase() in audio -> tr("Steuern", "Controls")
+                            device.macAddress.uppercase() in reachable -> tr("Steuern", "Controls")
 
                             else -> tr("Verbinden", "Connect")
                         },

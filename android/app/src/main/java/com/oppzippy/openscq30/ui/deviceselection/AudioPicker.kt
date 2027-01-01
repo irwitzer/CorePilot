@@ -108,7 +108,7 @@ internal fun AudioRow(entry: AudioEntry, live: Boolean, saved: Boolean, click: (
                 color = if (entry.model == null) dim else blue,
                 fontSize = 12.sp,
             )
-            Text("•• " + entry.address.takeLast(5), color = dim, fontSize = 11.sp)
+            if (!saved) Text("•• " + entry.address.takeLast(5), color = dim, fontSize = 11.sp)
         }
         if (live) Text("●", color = mint)
         Glyph("next", dim, 16)

@@ -31,8 +31,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oppzippy.openscq30.R
-import com.oppzippy.openscq30.ui.OutputButton
+import com.oppzippy.openscq30.ui.LinkButton
+import com.oppzippy.openscq30.ui.LocalBluetooth
+import com.oppzippy.openscq30.ui.OutputLabel
 import com.oppzippy.openscq30.ui.dim
+import com.oppzippy.openscq30.ui.linkColor
 import com.oppzippy.openscq30.ui.mint
 import com.oppzippy.openscq30.ui.paper
 import com.oppzippy.openscq30.ui.pilotPreferences
@@ -74,25 +77,36 @@ fun ConnectToDeviceCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (connected) {
-                    Text(
-                        if (callsOnly) tr("● Telefonie", "● Calls") else tr("● Verbunden", "● Connected"),
-                        color = mint,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                    )
-                }
+                val message = LocalBluetooth.current.message(macAddress)
+                Text(
+                    message ?: when {
+                        callsOnly -> tr("● Telefonie", "● Calls")
+                        connected -> tr("● Verbunden", "● Connected")
+                        else -> tr("Getrennt", "Disconnected")
+                    },
+                    modifier = Modifier.weight(1f),
+                    color = if (message != null || connected) linkColor(macAddress) else dim,
+                    fontSize = 12.sp,
+                    maxLines = if (message == null) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (details != null) {
                     androidx.compose.material3.TextButton(onClick = details) {
                         Text(tr("Geräteinfo", "Device info"), fontSize = 13.sp, maxLines = 1)
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("•• " + macAddress.takeLast(5), Modifier.weight(1f), fontSize = 11.sp, color = dim)
-                if (connected && !callsOnly) OutputButton(macAddress)
-            }
+            DeviceLinkRow(macAddress, connected, callsOnly)
         }
+    }
+}
+
+@Composable
+internal fun DeviceLinkRow(address: String, connected: Boolean, callsOnly: Boolean) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("•• " + address.takeLast(5), Modifier.weight(1f), fontSize = 11.sp, color = dim, maxLines = 1)
+        if (connected && !callsOnly) OutputLabel(address)
+        LinkButton(address, connected)
     }
 }
 

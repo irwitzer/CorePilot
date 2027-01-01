@@ -82,12 +82,6 @@ private fun Settings(
     ) {
         Block {
             Text(tr("Verbindung", "Connection"), fontWeight = FontWeight.Bold)
-            var follow by remember { mutableStateOf(prefs.getBoolean("follow-output", true)) }
-            PilotToggle(tr("Audioausgabe beim Wischen wechseln", "Switch output on swipe"), follow) {
-                follow = it
-                prefs.edit().putBoolean("follow-output", it).apply()
-            }
-            Text(tr("Bei Bedarf öffnet sich die Android-Auswahl.", "Android’s output picker opens when required."))
             PilotToggle(tr("Automatisch verbinden", "Auto-connect"), autoConnect) {
                 onAutoConnectChange(it)
                 if (!it) {

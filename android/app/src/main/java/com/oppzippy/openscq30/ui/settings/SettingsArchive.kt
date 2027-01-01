@@ -71,7 +71,6 @@ class SettingsArchive @Inject constructor(
 
         key in setOf(
             "show-demo",
-            "follow-output",
             "boot",
             "rings",
             "violet",
@@ -131,6 +130,8 @@ class SettingsArchive @Inject constructor(
         prefs.all.keys.filter { kind(group, it) != null }.forEach { edit.remove(it) }
         val values = data.getJSONObject(group)
         for (key in values.keys()) {
+            // Previous versions could transfer audio on swipe. Never revive that preference.
+            if (group == "pilot" && key == "follow-output") continue
             val value = values.get(key)
             when (kind(group, key)) {
                 "string" -> {

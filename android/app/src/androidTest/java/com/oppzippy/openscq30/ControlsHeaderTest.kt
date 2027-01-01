@@ -1,0 +1,212 @@
+package com.oppzippy.openscq30
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
+import com.oppzippy.openscq30.ui.Accent
+import com.oppzippy.openscq30.ui.BluetoothActions
+import com.oppzippy.openscq30.ui.Charge
+import com.oppzippy.openscq30.ui.CodecDialog
+import com.oppzippy.openscq30.ui.CodecReading
+import com.oppzippy.openscq30.ui.ControlsLayout
+import com.oppzippy.openscq30.ui.ControlsPreview
+import com.oppzippy.openscq30.ui.ControlsScroll
+import com.oppzippy.openscq30.ui.DeviceCarousel
+import com.oppzippy.openscq30.ui.LocalBluetooth
+import com.oppzippy.openscq30.ui.LocalControlsScroll
+import com.oppzippy.openscq30.ui.PilotColors
+import com.oppzippy.openscq30.ui.ProfileLabel
+import com.oppzippy.openscq30.ui.rememberPreview
+import com.oppzippy.openscq30.ui.swipeHost
+import dagger.hilt.android.testing.HiltAndroidTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@HiltAndroidTest
+class ControlsHeaderTest : EmptyActivityTestBase() {
+    @Test
+    fun compactHeaderCyclesFromTheLinkButtonAndRestoresEachList() {
+        val scroll = ControlsScroll()
+        val taps = mutableListOf<String>()
+        val devices = listOf("Speaker", "Earbuds")
+        var device by mutableStateOf(devices.first())
+        composeRule.setContent {
+            PilotColors(true, Accent.Petrol) {
+                CompositionLocalProvider(
+                    LocalControlsScroll provides scroll,
+                    LocalBluetooth provides BluetoothActions { address, _, _ -> taps.add(address) },
+                ) {
+                    Box(Modifier.safeDrawingPadding().width(320.dp).height(510.dp).swipeHost(scroll)) {
+                        key(device) {
+                            ControlsLayout(
+                                address = device,
+                                title = device,
+                                status = "Disconnected",
+                                picture = null,
+                                carousel = DeviceCarousel(devices, device) { device = it },
+                                info = { taps.add("info") },
+                                linked = false,
+                            ) {
+                                repeat(18) { Text("Item $it", Modifier.height(60.dp)) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val header = composeRule.onNodeWithTag("controls-header")
+        val expanded = header.getUnclippedBoundsInRoot().let { it.bottom - it.top }
+        val cards = composeRule.onNodeWithTag("controls-cards")
+        cards.performTouchInput { swipeUp(durationMillis = 550) }
+        val collapsed = header.getUnclippedBoundsInRoot().let { it.bottom - it.top }
+        assertTrue(collapsed < expanded)
+        cards.performTouchInput { swipeUp(durationMillis = 550) }
+        val first = composeRule.onNodeWithText("Item 0")
+        val original = first.getUnclippedBoundsInRoot().top
+        val link = composeRule.onNodeWithTag("bluetooth-link")
+        link.performTouchInput { swipe(center, center + Offset(width * 2f, 0f), 400) }
+        composeRule.onNodeWithText("Earbuds").assertExists()
+        assertTrue(taps.isEmpty())
+        assertEquals(collapsed, header.getUnclippedBoundsInRoot().let { it.bottom - it.top })
+        assertTrue(first.getUnclippedBoundsInRoot().top > original)
+        header.performTouchInput { swipe(center, Offset(1f, center.y), 400) }
+        composeRule.onNodeWithText("Speaker").assertExists()
+        assertEquals(original, first.getUnclippedBoundsInRoot().top)
+        header.performTouchInput { swipeDown(durationMillis = 600) }
+        assertTrue(header.getUnclippedBoundsInRoot().let { it.bottom - it.top } > collapsed)
+        link.performClick()
+        assertEquals(listOf("Speaker"), taps)
+    }
+
+    @Test
+    fun replacingThePreviewDuringASwipePreservesTheGestureAndIgnoresCardDrags() {
+        val scroll = ControlsScroll()
+        val steps = mutableListOf<String>()
+        var opening by mutableStateOf(true)
+        composeRule.setContent {
+            PilotColors(true, Accent.Petrol) {
+                CompositionLocalProvider(LocalControlsScroll provides scroll) {
+                    Box(Modifier.safeDrawingPadding().width(320.dp).height(510.dp).swipeHost(scroll)) {
+                        key(opening) {
+                            ControlsLayout(
+                                address = "A",
+                                title = "A",
+                                status = if (opening) "Opening" else "Ready",
+                                picture = null,
+                                carousel = DeviceCarousel(listOf("A", "B", "C"), "A") { steps.add(it) },
+                                info = {},
+                                linked = false,
+                                opening = opening,
+                            ) {
+                                Text("Content")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val header = composeRule.onNodeWithTag("controls-header")
+        header.performTouchInput {
+            down(center)
+            moveTo(Offset(width * .36f, center.y))
+        }
+        composeRule.runOnIdle { opening = false }
+        composeRule.onNodeWithText("Ready").assertExists()
+        header.performTouchInput {
+            moveTo(Offset(1f, center.y))
+            up()
+        }
+        composeRule.onNodeWithTag("controls-cards").performTouchInput {
+            swipe(center, Offset(width - 1f, center.y), 300)
+        }
+        composeRule.runOnIdle { assertEquals(listOf("B"), steps) }
+    }
+
+    @Test
+    fun identicalProductsShareArtworkButNeverShareReadingsAfterDisconnection() {
+        var devices by mutableStateOf(listOf("left", "right"))
+        lateinit var preview: ControlsPreview
+        composeRule.setContent {
+            preview = rememberPreview(devices, devices.map { R.drawable.generic_earbuds })
+        }
+        composeRule.waitUntil(5000) { preview.photos.isNotEmpty() }
+        composeRule.runOnIdle {
+            assertEquals(1, preview.photos.size)
+            for ((index, id) in devices.withIndex()) {
+                preview.titles[id] = "Pair $index"
+                preview.readings[id] = listOf(Charge("L", 70 + index, ""))
+            }
+            devices = listOf("right")
+        }
+        composeRule.runOnIdle {
+            assertEquals(mapOf("right" to "Pair 1"), preview.titles)
+            assertEquals(setOf("right"), preview.readings.keys)
+            assertEquals(71, preview.readings.getValue("right").single().percent)
+            devices = emptyList()
+        }
+        composeRule.runOnIdle {
+            assertTrue(preview.photos.isEmpty())
+            assertTrue(preview.readings.isEmpty())
+            assertTrue(preview.titles.isEmpty())
+        }
+    }
+
+    @Test
+    fun codecButtonsStayPutAndWaitForReadback() {
+        var active by mutableStateOf(1)
+        var pending by mutableStateOf<Int?>(null)
+        val requests = mutableListOf<Int>()
+        composeRule.setContent {
+            PilotColors(false, Accent.Petrol) {
+                CodecDialog(
+                    CodecReading(active, setOf(0, 1)),
+                    listOf(ProfileLabel("A2DP", true), ProfileLabel("AVRCP", false)),
+                    true,
+                    pending,
+                    null,
+                    {
+                        requests.add(it)
+                        pending = it
+                    },
+                    {},
+                )
+            }
+        }
+        val aac = composeRule.onNodeWithText("AAC")
+        val sbc = composeRule.onNodeWithText("SBC")
+        composeRule.onNodeWithText("A2DP | AVRCP").assertExists()
+        val before = aac.getUnclippedBoundsInRoot().left
+        sbc.performClick()
+        aac.assertIsSelected()
+        sbc.assertIsNotEnabled()
+        composeRule.runOnIdle {
+            assertEquals(listOf(0), requests)
+            active = 0
+            pending = null
+        }
+        sbc.assertIsSelected()
+        assertEquals(before, aac.getUnclippedBoundsInRoot().left)
+    }
+}

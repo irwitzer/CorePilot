@@ -23,13 +23,6 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-// Manufacturer capability notes are never inputs to negotiation, selection or verification.
-internal fun documentedCodecs(model: String?) = when (model) {
-    "SoundcoreA3968" -> "SBC, AAC"
-    "SoundcoreA31B1" -> "SBC, MPEG-2 AAC-LC"
-    else -> null
-}
-
 internal enum class CodecIssue { PROFILE, UNLINKED, LE, PERMISSION, DENIED, BLOCKED, EMPTY }
 
 internal fun codecIssue(error: Exception): CodecIssue = when {
@@ -49,6 +42,9 @@ internal data class CodecReading(
     } else {
         selectable - active
     }
+
+    // Stable across renegotiation. Android may reorder its capability list after a switch.
+    val choices get() = (selectable + listOfNotNull(active)).sortedBy { label(it) }
 
     fun label(id: Int) = names[id] ?: when (id) {
         0 -> "SBC"

@@ -138,8 +138,9 @@ private fun DeviceSelectionContent(
         )
         onDispose { context.unregisterReceiver(receiver) }
     }
-    val live = com.oppzippy.openscq30.ui.audioLinks(includeCalls = true).orEmpty()
-    val media = com.oppzippy.openscq30.ui.audioLinks()
+    val profiles = com.oppzippy.openscq30.ui.LocalProfiles.current
+    val live = profiles.reachable.orEmpty()
+    val media = profiles.media
     val paired by viewModel.pairedDevices.collectAsState()
     val saved = paired.orEmpty().filterNot { it.isDemo }.map { it.macAddress }.toSet()
     val entries by androidx.compose.runtime.produceState(emptyList<AudioEntry>(), refresh, live) {

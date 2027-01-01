@@ -39,17 +39,22 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.wrapper.PairedDevice
 import com.oppzippy.openscq30.ui.ActionRow
 import com.oppzippy.openscq30.ui.Block
 import com.oppzippy.openscq30.ui.Glyph
+import com.oppzippy.openscq30.ui.LocalBluetooth
+import com.oppzippy.openscq30.ui.OutputButton
 import com.oppzippy.openscq30.ui.PeerDrag
 import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
 import com.oppzippy.openscq30.ui.deviceselection.AudioRow
 import com.oppzippy.openscq30.ui.deviceselection.components.ConnectToDeviceCard
+import com.oppzippy.openscq30.ui.deviceselection.components.DeviceLinkRow
 import com.oppzippy.openscq30.ui.dim
+import com.oppzippy.openscq30.ui.linkColor
 import com.oppzippy.openscq30.ui.orderedDevices
 import com.oppzippy.openscq30.ui.reorderSubset
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
@@ -83,21 +88,20 @@ internal fun DeviceListingScreen(
                 actions = {
                     if (disconnect != null) {
                         val label = tr("Steuerung trennen", "Disconnect controls")
-                        val density = LocalDensity.current
-                        val width = LocalWindowInfo.current.containerSize.width
-                        if (width < with(density) { 350.dp.roundToPx() } || density.fontScale > 1.15f) {
+                        if (LocalWindowInfo.current.containerSize.width >=
+                            with(LocalDensity.current) { 480.dp.roundToPx() }
+                        ) {
+                            TextButton(onClick = disconnect) { Text(label) }
+                        } else {
                             IconButton(
                                 onClick = disconnect,
                                 modifier = Modifier.semantics { contentDescription = label },
                             ) {
                                 Glyph("unlink")
                             }
-                        } else {
-                            androidx.compose.material3.TextButton(onClick = disconnect) {
-                                Text(label, maxLines = 1)
-                            }
                         }
                     }
+                    OutputButton()
                     IconButton(onClick = onSettingsClick) {
                         Icon(
                             painter = painterResource(R.drawable.settings_24px),
@@ -234,7 +238,7 @@ private fun DeviceList(
                 val entry = basics.find { it.address == id }
                 val move = drag.handle(id, scroll, false, {}) { to ->
                     order = reorderSubset(order, order, id, to)
-                    prefs.edit().putString("devices-order", order.joinToString(",")).apply()
+                    prefs.edit { putString("devices-order", order.joinToString(",")) }
                 }
                 Box(Modifier.then(drag.item(id, scroll, false, order = order)).then(move).padding(bottom = 12.dp)) {
                     if (device != null) {
@@ -251,7 +255,11 @@ private fun DeviceList(
                         )
                     } else if (entry != null) {
                         val title = prefs.getString("name-$id", null) ?: entry.alias
-                        Block { AudioRow(entry.copy(alias = title), id in live, true) { details = entry } }
+                        Block {
+                            AudioRow(entry.copy(alias = title), id in live, true) { details = entry }
+                            LocalBluetooth.current.message(id)?.let { Text(it, color = linkColor(id)) }
+                            DeviceLinkRow(id, id in live, media != null && id in live && id !in media)
+                        }
                     }
                 }
             }
