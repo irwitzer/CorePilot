@@ -285,7 +285,14 @@ internal fun TabBar(current: PilotTab, onSelect: (PilotTab) -> Unit) {
                 ) {
                     Glyph(tab.icon, color)
                 }
-                Text(tab.title, color = color, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                Text(
+                    tab.title,
+                    color = color,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

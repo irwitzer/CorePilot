@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,6 +29,30 @@ import org.junit.Test
 
 @HiltAndroidTest
 class DeviceNavigationTest : EmptyActivityTestBase() {
+    @Test
+    fun controlsTabReturnsToTheSameBasicDevice() {
+        val tab = DeviceTab()
+        val entry = AudioEntry(id, "ACTON", "ACTON", null)
+        val carousel = com.oppzippy.openscq30.ui.DeviceCarousel(listOf(id), id) {}
+        composeRule.setContent {
+            PilotColors(false, Accent.Amber) {
+                CompositionLocalProvider(LocalDeviceTab provides tab) {
+                    Column {
+                        Box(Modifier.weight(1f)) {
+                            com.oppzippy.openscq30.ui.LimitedControls(entry, carousel, false, null) {}
+                        }
+                        TabBar(PilotTab.Home) { if (it == PilotTab.Home) tab.reselect() }
+                    }
+                }
+            }
+        }
+        composeRule.onNodeWithContentDescription(tr("Geräteinfo", "Device info")).performClick()
+        composeRule.onNodeWithText(tr("‹ Zurück", "‹ Back")).assertExists()
+        composeRule.onNodeWithTag("tab-Home").performClick()
+        composeRule.onNodeWithTag("controls-header").assertExists()
+        composeRule.onNodeWithText("ACTON").assertExists()
+    }
+
     private val id = "11:22:33:44:55:66"
 
     @Test

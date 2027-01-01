@@ -72,7 +72,7 @@ internal fun Appearance(dark: Boolean, accent: Accent, onAccent: (Accent) -> Uni
     val prefs = pilotPreferences()
     var sky by remember { mutableStateOf(prefs.option("sky", Sky.Ocean)) }
     var art by remember { mutableStateOf(prefs.graphic()) }
-    Box(Modifier.fillMaxWidth().height(80.dp).background(sky.gradient(dark)).artwork(art, dark))
+    Box(Modifier.fillMaxWidth().height(80.dp).background(sky.gradient(dark)).artwork(art, dark, sky))
     Picker(
         tr("Akzentfarbe", "Accent"),
         listOf("Petrol", tr("Violett", "Violet"), tr("Bernstein", "Amber")),
@@ -119,11 +119,12 @@ private fun Picker(title: String, labels: List<String>, index: Int, select: (Int
 }
 
 // Cache geometry across changes in codec, battery and connection state.
-internal fun Modifier.artwork(style: Artwork, dark: Boolean) = drawWithCache {
+internal fun Modifier.artwork(style: Artwork, dark: Boolean, sky: Sky) = drawWithCache {
     val w = size.width
     val h = size.height
     val stroke = Stroke(1.dp.toPx())
-    val white = Color.White.copy(alpha = if (dark) .20f else .68f)
+    val pigment = if (dark) Color.White else Color(sky.middle)
+    val line = pigment.copy(alpha = if (dark) .20f else .16f)
     val wave = if (style == Artwork.Wave || style == Artwork.Aurora) {
         List(16) {
             val f = it / 16f
@@ -145,21 +146,21 @@ internal fun Modifier.artwork(style: Artwork, dark: Boolean) = drawWithCache {
             Color.Transparent,
         ),
         center = Offset(w / 2, h / 2),
-        radius = h * 1.12f,
+        radius = (h * 1.12f).coerceAtLeast(1f),
     )
     onDrawBehind {
         if (style != Artwork.None) drawRect(light)
         when (style) {
             Artwork.None -> Unit
 
-            Artwork.Wave, Artwork.Aurora -> wave.forEach { drawPath(it, white, style = stroke) }
+            Artwork.Wave, Artwork.Aurora -> wave.forEach { drawPath(it, line, style = stroke) }
 
             Artwork.Halo -> rotate(-14f) {
                 repeat(4) { i ->
                     val x = h * (.81f + .18f * i)
                     val y = h * (.26f + .095f * i)
                     drawOval(
-                        Color.White.copy(alpha = (if (dark) .32f else .92f) / (1 + i * .42f)),
+                        pigment.copy(alpha = (if (dark) .32f else .26f) / (1 + i * .42f)),
                         center - Offset(x, y),
                         androidx.compose.ui.geometry.Size(x * 2, y * 2),
                         style = Stroke((1.6f - i * .28f).dp.toPx()),
@@ -168,19 +169,19 @@ internal fun Modifier.artwork(style: Artwork, dark: Boolean) = drawWithCache {
             }
 
             Artwork.Echo -> repeat(12) {
-                drawCircle(white, h * (.21f + it * .119f), center = center, style = stroke)
+                drawCircle(line, h * (.21f + it * .119f), center = center, style = stroke)
             }
 
             Artwork.Stars -> repeat(106) { n ->
                 val x = w * ((n * 67) % 107) / 107f
                 val y = h * (.48f + .18f * sin(n * .42f) + .21f * cos(n * 2.34f))
-                drawCircle(white, (1 + n % 3).dp.toPx() * .64f, Offset(x, y))
+                drawCircle(line, (1 + n % 3).dp.toPx() * .64f, Offset(x, y))
             }
 
             Artwork.Spectrum -> repeat(57) {
                 val x = (it + .5f) * w / 57f
                 val dy = h * (.04f + .3f * kotlin.math.abs(sin(it * .28f) * cos(it * .54f)))
-                drawLine(white, Offset(x, center.y - dy), Offset(x, center.y + dy), 2.dp.toPx(), StrokeCap.Round)
+                drawLine(line, Offset(x, center.y - dy), Offset(x, center.y + dy), 2.dp.toPx(), StrokeCap.Round)
             }
         }
     }

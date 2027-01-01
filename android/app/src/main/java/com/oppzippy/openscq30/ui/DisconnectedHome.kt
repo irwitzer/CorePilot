@@ -74,7 +74,7 @@ internal fun DisconnectedHome(
         ) {
             Text(owlSwitchLabel, color = ink, fontWeight = FontWeight.Bold, fontSize = 26.sp)
             Box(Modifier.fillMaxWidth().height(162.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.fillMaxWidth().height(142.dp).artwork(art, dark))
+                Box(Modifier.fillMaxWidth().height(142.dp).artwork(art, dark, sky))
                 Box(
                     Modifier.size(118.dp).background(blue.copy(alpha = .14f), CircleShape),
                     contentAlignment = Alignment.Center,

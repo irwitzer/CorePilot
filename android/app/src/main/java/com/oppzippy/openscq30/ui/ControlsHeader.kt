@@ -147,6 +147,7 @@ internal fun ControlsLayout(
 ) {
     val prefs = pilotPreferences()
     val dark = paper.luminance() < .5f
+    val sky = prefs.option("sky", Sky.Ocean)
     val preview = LocalPreview.current
     if (modelReady && linked) SideEffect { preview.titles[address] = title }
     val scroll = LocalControlsScroll.current
@@ -166,7 +167,7 @@ internal fun ControlsLayout(
     }
     Column(Modifier.fillMaxSize().nestedScroll(scroll)) {
         Box(
-            Modifier.fillMaxWidth().background(prefs.option("sky", Sky.Ocean).gradient(dark))
+            Modifier.fillMaxWidth().background(sky.gradient(dark))
                 .drawWithContent {
                     drawContent()
                     preview.drawn(address, modelReady, opening)
@@ -175,7 +176,7 @@ internal fun ControlsLayout(
                 .onGloballyPositioned { target.coordinates = it }
                 .draggable(drag, Orientation.Vertical),
         ) {
-            Box(Modifier.matchParentSize().clipToBounds().artwork(prefs.graphic(), dark))
+            Box(Modifier.matchParentSize().clipToBounds().artwork(prefs.graphic(), dark, sky))
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -303,7 +304,7 @@ internal fun LimitedControls(
     retryFailed: Boolean = false,
     back: () -> Unit,
 ) {
-    var details by remember { mutableStateOf(false) }
+    var details by remember(LocalDeviceTab.current.revision) { mutableStateOf(false) }
     val address = entry.address
     if (details) {
         BasicDetails(entry, live, { details = false }, registered = entry.model != null, carousel = carousel)

@@ -59,7 +59,7 @@ class VisualScenariosTest : IsolatedUiTest() {
                             for (style in Artwork.entries) {
                                 Box(
                                     Modifier.weight(1f).height(42.dp).clipToBounds()
-                                        .background(sky.gradient(dark)).artwork(style, dark),
+                                        .background(sky.gradient(dark)).artwork(style, dark, sky),
                                 )
                             }
                         }

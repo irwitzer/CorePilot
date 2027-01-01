@@ -608,7 +608,9 @@ internal fun PilotRoot(
                         }
                         adding = false
                         detail = null
-                        if (next == PilotTab.Devices && tab == next) deviceTab.reselect()
+                        if (tab == next && (next == PilotTab.Devices || next == PilotTab.Home)) {
+                            deviceTab.reselect()
+                        }
                         tab = next
                         if (jump && !working) {
                             val audio = activity.getSystemService(android.media.AudioManager::class.java)

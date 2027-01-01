@@ -67,3 +67,7 @@ On a linked device, release controls and request them again. While waiting, the 
 - Open Battery & device on two Sport X20 pairs separately with controls connected. Keep one off the media profile. Both should offer Find device with the correct pair label. Only the media-linked pair needs codec controls. EarbudFinderTest uses injected callbacks without producing sound. Hardware playback requires a separate hearing-safe setup.
 - A disappearing output target gets a short grace period for discovery. A confirmed transfer wins over disappearance. A target that stays absent should release the selection lock and leave the system picker accessible.
 - Compare the Quick Settings tile and the chooser with the [driver setting matrix](driver-settings.md). A3947 reads peer data internally but its current driver exposes no source-list control. The active session takes precedence over a previously cached state.
+
+## Background and navigation checks (3.4.14)
+
+VisualScenariosTest renders every artwork and sky combination in both themes. Pass the instrumentation argument `-e preview true` to save the grid as `files/backgrounds.png` in the test target. Check the tinted strokes on pale backgrounds and verify the corresponding preview, welcome view and controls header. In basic controls, open Device info and reselect Controls. The same product should remain selected.
