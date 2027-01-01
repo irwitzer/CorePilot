@@ -101,6 +101,44 @@ class ControlsHeaderTest : EmptyActivityTestBase() {
     }
 
     @Test
+    fun draggingCardsReturnsToFirstItemBeforeExpandingThePicture() {
+        val scroll = ControlsScroll()
+        composeRule.setContent {
+            PilotColors(true, Accent.Petrol) {
+                CompositionLocalProvider(LocalControlsScroll provides scroll) {
+                    Box(Modifier.safeDrawingPadding().width(320.dp).height(510.dp).swipeHost(scroll)) {
+                        ControlsLayout("A", "A", "Ready", null, null, {}, linked = false) {
+                            repeat(9) { Text("Item $it", Modifier.height(60.dp)) }
+                        }
+                    }
+                }
+            }
+        }
+        val header = composeRule.onNodeWithTag("controls-header")
+        val cards = composeRule.onNodeWithTag("controls-cards")
+        val first = composeRule.onNodeWithText("Item 0")
+        fun headerBottom() = header.getUnclippedBoundsInRoot().bottom
+        fun firstOffset() = first.getUnclippedBoundsInRoot().top - headerBottom()
+
+        val top = firstOffset()
+        repeat(2) { cards.performTouchInput { swipeUp(durationMillis = 600) } }
+        val collapsed = headerBottom()
+        val scrolled = firstOffset()
+        assertTrue(scrolled < top)
+        cards.performTouchInput {
+            swipe(Offset(center.x, height * .15f), Offset(center.x, height * .4f), 700)
+        }
+        assertEquals(collapsed, headerBottom())
+        assertTrue(firstOffset() > scrolled)
+        assertTrue(firstOffset() < top)
+
+        // The remainder of this same drag must reveal the picture.
+        cards.performTouchInput { swipeDown(durationMillis = 700) }
+        assertTrue(headerBottom() > collapsed)
+        assertTrue(kotlin.math.abs((firstOffset() - top).value) < 1f)
+    }
+
+    @Test
     fun replacingThePreviewDuringASwipePreservesTheGestureAndIgnoresCardDrags() {
         val scroll = ControlsScroll()
         val steps = mutableListOf<String>()

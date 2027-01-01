@@ -10,7 +10,7 @@ OwlSwitch updates existing installations with the same package and signing key. 
 
 Choose **Controls**, **Sound** or **Devices** as the start tab. Add a paired product under **Devices**. Long-press to reorder the list. The demo disappears when you add a real product and can be enabled again in app settings. Two products of the same model have independent names, dashboards, presets and EQ profiles. Removing a product deletes its local settings. Its Android pairing remains.
 
-Swipe left or right anywhere on the **Controls** header to browse connected devices without changing audio output. Scroll up to collapse the product picture. The compact header keeps the device name, connection status, position dots, available battery readings and actions visible. Each device remembers its own card position while you browse.
+Swipe left or right anywhere on the **Controls** header to browse connected devices without changing audio output. Scroll up to collapse the product picture. Pull down on the cards to return to the first card before the picture expands. Drag the colored header directly to show or hide the picture at any scroll position. The compact header keeps the device name, connection status, position dots, available battery readings and actions visible. Each device remembers its own card position while you browse.
 
 Tap the speaker in **Controls** or **Devices** for Android’s media output picker. A check mark identifies a confirmed route. On systems without the picker, OwlSwitch opens Bluetooth settings. Tap the codec to see the negotiated choices and Bluetooth profiles. Highlighted profiles are connected. Other labels indicate known support only.
 

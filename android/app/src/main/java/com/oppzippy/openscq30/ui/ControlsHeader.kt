@@ -74,7 +74,13 @@ internal class ControlsScroll : NestedScrollConnection {
         return (old - fraction) * range
     }
 
-    override fun onPreScroll(available: Offset, source: NestedScrollSource) = Offset(0f, move(available.y))
+    // Collapse before the cards scroll up. On the way back, only consume the
+    // distance the cards could not use after reaching their first item.
+    override fun onPreScroll(available: Offset, source: NestedScrollSource) =
+        if (available.y < 0f) Offset(0f, move(available.y)) else Offset.Zero
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) =
+        if (available.y > 0f) Offset(0f, move(available.y)) else Offset.Zero
 }
 
 internal class HeaderTarget {
@@ -165,12 +171,7 @@ internal fun ControlsLayout(
                 .onGloballyPositioned { target.coordinates = it }
                 .draggable(drag, Orientation.Vertical),
         ) {
-            Box(
-                Modifier.matchParentSize().clipToBounds(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(Modifier.fillMaxWidth().height(222.dp).artwork(prefs.graphic(), dark))
-            }
+            Box(Modifier.matchParentSize().clipToBounds().artwork(prefs.graphic(), dark))
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

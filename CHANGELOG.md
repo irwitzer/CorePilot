@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### OwlSwitch 3.3
+
+- Pulling down on the Controls cards now returns to the first card before expanding the picture. Dragging the header still adjusts the picture directly.
+- Header artwork now extends behind the entire action row.
+
 ### OwlSwitch 3.2
 
 - Swipe across the expanded or compact Controls header to browse devices while playback stays on the selected output. The speaker opens Android’s output picker in Controls and Devices.
