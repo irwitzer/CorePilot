@@ -1,6 +1,5 @@
 package com.oppzippy.openscq30.features.soundcoredevice.service
 
-import android.app.ActivityManager
 import android.content.Context
 import android.media.AudioManager
 import com.oppzippy.openscq30.ui.deviceselection.isOutput
@@ -47,9 +46,4 @@ internal class ActionTarget(private val context: Context, private val activeStre
     fun select(current: String, chosen: String?) = playback.select(current, chosen, activeStreams()) {
         if (audio.isMusicActive) playback.links.singleOrNull { audio.isOutput(it, context) } else null
     }
-
-    // Do not tear down the model that the user is currently editing in the foreground.
-    fun canFollow() = ActivityManager.RunningAppProcessInfo().also {
-        ActivityManager.getMyMemoryState(it)
-    }.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
 }

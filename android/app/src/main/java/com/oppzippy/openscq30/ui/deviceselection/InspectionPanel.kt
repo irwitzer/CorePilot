@@ -53,7 +53,6 @@ internal fun ConnectedInspection() {
                     },
                 )
             }
-            CapabilityPanel(address, live, label = androidName(address).orEmpty())
         }
     }
 }

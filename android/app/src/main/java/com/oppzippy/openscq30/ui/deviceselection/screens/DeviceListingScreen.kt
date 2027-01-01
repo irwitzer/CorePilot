@@ -203,6 +203,7 @@ private fun DeviceList(
             entries.find { it.address == entry.address } ?: entry,
             entry.address in live,
             ::close,
+            registered = registered,
             upgrade = if (registered) {
                 null
             } else {

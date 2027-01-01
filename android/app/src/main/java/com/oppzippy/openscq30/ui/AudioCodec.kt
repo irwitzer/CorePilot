@@ -149,7 +149,11 @@ private fun CodecPanel(context: Context, address: String, compact: Boolean, mode
     }
     val active = reading.active?.let(reading::label)
     if (compact) {
-        if (active != null) TextButton(onClick = { details = true }) { Text(active) }
+        if (active != null) {
+            androidx.compose.material3.OutlinedButton(onClick = { details = true }) {
+                Text(if (lab && reading.alternatives.isNotEmpty()) "$active  ▾" else active)
+            }
+        }
     } else {
         ActionRow("music", "A2DP", active ?: reading.issue?.message() ?: tr("Unbekannt", "Unknown")) { details = true }
     }
@@ -189,8 +193,16 @@ private fun CodecPanel(context: Context, address: String, compact: Boolean, mode
                         result = null
                     }) { Text(tr("Wechseln zu ", "Switch to ") + reading.label(selected)) }
                 } else if (lab) {
-                    reading.alternatives.forEach { id ->
-                        TextButton(onClick = { confirm = reading.active?.let { it to id } }) { Text(reading.label(id)) }
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        reading.active?.let { current ->
+                            (listOf(current) + reading.alternatives).forEach { id ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = id == current,
+                                    onClick = { if (id != current) confirm = current to id },
+                                    label = { Text(reading.label(id)) },
+                                )
+                            }
+                        }
                     }
                     result?.let {
                         Text(

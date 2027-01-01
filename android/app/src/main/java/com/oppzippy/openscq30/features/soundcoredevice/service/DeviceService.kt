@@ -326,19 +326,7 @@ class DeviceService : LifecycleService() {
                     previous = choice
                     sendNotification()
                 }
-                if (choice == null || choice == manager.address.uppercase() ||
-                    !target.canFollow() || manager.switchLock.isLocked
-                ) {
-                    continue
-                }
-                val selected = session.pairedDevices().firstOrNull {
-                    !it.isDemo && it.macAddress.equals(choice, true)
-                } ?: continue
-                if (manager === active && target.canFollow() && !manager.switchLock.isLocked &&
-                    target.select(manager.address, preferences.getString("last", null)) == choice
-                ) {
-                    connect(selected.macAddress, false)
-                }
+                // Playback can select a notification target, never release a control session.
             }
         }
     }

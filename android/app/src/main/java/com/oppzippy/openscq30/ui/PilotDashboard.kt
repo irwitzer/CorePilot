@@ -114,6 +114,8 @@ private class DragTargets {
 @Composable
 internal fun Dashboard(
     audioLinked: Boolean?,
+    callsOnly: Boolean,
+    carousel: DeviceCarousel?,
     manager: DeviceSettingsManager,
     demo: Boolean,
     showPeers: Boolean,
@@ -317,6 +319,11 @@ internal fun Dashboard(
                                     "●  Audio and controls connected",
                                 )
 
+                                callsOnly -> tr(
+                                    "●  Telefonie und Steuerung verbunden",
+                                    "●  Calls and controls connected",
+                                )
+
                                 audioLinked == false -> tr(
                                     "Nur Steuerung · Kein Audio vom Handy",
                                     "Controls only · No phone audio",
@@ -340,7 +347,7 @@ internal fun Dashboard(
                         },
                     ) { Glyph("gear") }
                 }
-                Box(Modifier.fillMaxWidth().height(153.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(153.dp).cycle(carousel), contentAlignment = Alignment.Center) {
                     val rings = prefs.getBoolean("rings", true)
                     val glow = blue
                     val haloOpacity = if (dark) .32f else .92f
@@ -400,7 +407,7 @@ internal fun Dashboard(
                     }
                     val product = Modifier.fillMaxHeight().padding(
                         vertical = 9.dp,
-                    ).testTag("product").then(if (enabled) drag.source(::route) else Modifier)
+                    ).testTag("product")
                     val picture = productImage(model)
                     if (picture != null) {
                         Image(painterResource(picture), title, product)
@@ -472,7 +479,13 @@ internal fun Dashboard(
                             }
                         }
                     }
-                    if (!demo && audioLinked == true) AudioCodec(address, compact = true, model = model)
+                    DeviceDots(carousel)
+                    if (!demo && audioLinked == true) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AudioCodec(address, compact = true, model = model)
+                            OutputButton(address)
+                        }
+                    }
                     if (model.isPilotSpeaker()) {
                         androidx.compose.material3.IconButton(onClick = { onOpen("deviceInformation") }) {
                             Glyph("info")
@@ -721,8 +734,8 @@ internal fun Dashboard(
                                         visible.isEmpty() -> tr("Quellen einblenden", "Show sources")
 
                                         else -> tr(
-                                            "Kopfhörer ziehen oder Ziel antippen",
-                                            "Drag the headphones or tap a device",
+                                            "Quelle ziehen oder Ziel antippen",
+                                            "Drag a source or tap a device",
                                         )
                                     },
                                     Modifier.clickable {

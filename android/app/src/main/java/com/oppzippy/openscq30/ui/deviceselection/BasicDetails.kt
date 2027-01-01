@@ -39,6 +39,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.oppzippy.openscq30.ui.DeviceCarousel
+import com.oppzippy.openscq30.ui.DeviceDots
+import com.oppzippy.openscq30.ui.cycle
 import com.oppzippy.openscq30.ui.pilotPreferences
 import com.oppzippy.openscq30.ui.rememberAudioConnect
 import com.oppzippy.openscq30.ui.tr
@@ -55,6 +58,8 @@ internal fun BasicDetails(
     live: Boolean,
     close: () -> Unit,
     upgrade: (() -> Unit)? = null,
+    registered: Boolean = false,
+    carousel: DeviceCarousel? = null,
     retry: (() -> Unit)? = null,
     remove: (() -> Unit)? = null,
 ) {
@@ -90,9 +95,19 @@ internal fun BasicDetails(
                 TextButton(onClick = close, modifier = Modifier.align(Alignment.Start)) {
                     Text(tr("‹ Zurück", "‹ Back"))
                 }
-                Image(painterResource(entry.artwork()), null, Modifier.fillMaxWidth().height(126.dp))
+                Image(painterResource(entry.artwork()), null, Modifier.fillMaxWidth().height(126.dp).cycle(carousel))
+                DeviceDots(carousel)
                 Text(name ?: entry.alias, style = MaterialTheme.typography.headlineSmall)
-                Text(if (live) tr("Audio verbunden", "Audio connected") else tr("Nicht verbunden", "Disconnected"))
+                Text(
+                    if (live) {
+                        tr(
+                            "Bluetooth verbunden",
+                            "Bluetooth connected",
+                        )
+                    } else {
+                        tr("Nicht verbunden", "Disconnected")
+                    },
+                )
                 Text(tr("Basismodus · Android verwaltet die Kopplung.", "Basic mode · Android manages pairing."))
                 if (retry != null) {
                     Text(
@@ -116,7 +131,7 @@ internal fun BasicDetails(
                     }
                     com.oppzippy.openscq30.ui.AudioCodec(address)
                 }
-                CapabilityPanel(address, live, label = entry.name)
+                if (!registered) CapabilityPanel(address, live, label = entry.name)
                 HorizontalDivider()
                 Text(
                     if (output) {

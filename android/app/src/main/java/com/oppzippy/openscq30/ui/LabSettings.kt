@@ -56,8 +56,8 @@ internal fun LabSettings() {
                     }
                     Text(
                         tr(
-                            "Codec-Wechsel und Analyse findest du in der Geräteinfo.",
-                            "Find codec switching and analysis in Device info.",
+                            "Codec-Wechsel unter Steuerung und Akku & Gerät. Analyse in der Geräteinfo unbekannter Geräte.",
+                            "Change codecs under Controls or Battery & device. Inspect unknown devices in Device info.",
                         ),
                     )
                 }

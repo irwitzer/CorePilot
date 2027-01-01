@@ -80,6 +80,7 @@ internal fun PilotRoot(
     val activity = LocalActivity.current!!
 
     val links = audioLinks()
+    val reachable = audioLinks(includeCalls = true).orEmpty()
     val automatic by settings.autoConnect.collectAsState()
     var attempted by rememberSaveable { mutableStateOf<String?>(null) }
     val resumed by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
@@ -133,15 +134,29 @@ internal fun PilotRoot(
     }
     var fallback by rememberSaveable { mutableStateOf<String?>(null) }
     fun select(device: PairedDevice) {
-        if (!device.isDemo && failedAddress == device.macAddress && device.macAddress.uppercase() in links.orEmpty()) {
+        if (!device.isDemo && failedAddress == device.macAddress && device.macAddress.uppercase() in reachable) {
             fallback = device.macAddress
             return
         }
-        if (device.isDemo || device.macAddress.uppercase() in links.orEmpty()) {
+        if (device.isDemo || device.macAddress.uppercase() in reachable) {
             choose(device)
         } else {
             selected = device
             requestAudio(device.macAddress)
+        }
+    }
+    val devices = paired.orEmpty().filter { !it.isDemo && it.macAddress.uppercase() in reachable }
+    val basics = prefs.getStringSet("basic", null).orEmpty().filter { it.uppercase() in reachable }
+    val available = devices.map { it.macAddress } + basics
+    val cycleOrder = orderedDevices(available, prefs.getString("devices-order", null))
+    var basicScreen by rememberSaveable { mutableStateOf<String?>(null) }
+    fun carousel(address: String) = DeviceCarousel(cycleOrder, address) { target ->
+        fallback = null
+        val next = devices.find { it.macAddress == target }
+        basicScreen = if (next == null) target else null
+        if (next != null) select(next)
+        if (target.uppercase() in links.orEmpty() && prefs.getBoolean("follow-output", true)) {
+            scope.launch { requestOutput(activity, target) }
         }
     }
     fun disconnect() {
@@ -172,17 +187,30 @@ internal fun PilotRoot(
         fallback = failedAddress?.takeIf { it == attempted && tab == PilotTab.Home }
     }
     PilotColors(dark, violet) {
+        basicScreen?.let { address ->
+            val alias = prefs.getString("basic-$address", null) ?: "Bluetooth"
+            androidx.compose.runtime.key(address) {
+                com.oppzippy.openscq30.ui.deviceselection.BasicDetails(
+                    entry = com.oppzippy.openscq30.ui.deviceselection.AudioEntry(address, alias, alias, null),
+                    live = address in reachable,
+                    close = { basicScreen = null },
+                    carousel = carousel(address),
+                )
+            }
+        }
         paired.orEmpty().firstOrNull { !it.isDemo && it.macAddress == fallback }?.let { device ->
             val address = device.macAddress
             val model = com.oppzippy.openscq30.lib.bindings.translateDeviceModel(device.model)
             val alias = com.oppzippy.openscq30.ui.deviceselection.androidName(address) ?: model
             com.oppzippy.openscq30.ui.deviceselection.BasicDetails(
                 entry = com.oppzippy.openscq30.ui.deviceselection.AudioEntry(address, model, alias, device.model),
-                live = address.uppercase() in links.orEmpty(),
+                live = address.uppercase() in reachable,
+                registered = true,
+                carousel = carousel(address),
                 close = { fallback = null },
                 retry = {
                     fallback = null
-                    if (address.uppercase() in links.orEmpty()) choose(device) else select(device)
+                    if (address.uppercase() in reachable) choose(device) else select(device)
                 },
             )
         }
@@ -352,6 +380,10 @@ internal fun PilotRoot(
                                     demo = paired.orEmpty().any {
                                         it.macAddress == current.address && it.isDemo
                                     },
+                                    callsOnly =
+                                        current.address.uppercase() in reachable &&
+                                            current.address.uppercase() !in links.orEmpty(),
+                                    carousel = carousel(current.address),
                                     audioLinked = links?.contains(current.address.uppercase()),
                                     showPeers = openPeers,
                                     onPeersOpened = { openPeers = false },
