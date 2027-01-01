@@ -15,7 +15,7 @@ internal fun eligibleFields(preset: QuickPreset): Set<String> {
     return fields.keys.filterTo(mutableSetOf()) { id ->
         if (id in equalizer && activeEq.any { it != id }) return@filterTo false
         when (id) {
-            "dualConnections", "dualConnectionsDevices", "autoPowerOff", "powerOff",
+            "volume", "dualConnections", "dualConnectionsDevices", "autoPowerOff", "powerOff",
             "boomPlayback", "boomRefresh",
             -> false
 
@@ -32,7 +32,7 @@ internal fun eligibleFields(preset: QuickPreset): Set<String> {
                 value !is Value.OptionalStringValue || value.value != null
             }
 
-            else -> !id.endsWith("InCycle")
+            else -> !id.endsWith("InCycle") && !id.endsWith("Volume")
         }
     }
 }

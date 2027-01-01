@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -226,7 +227,21 @@ internal fun PilotRoot(
                             Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Text(tr("Mehr", "More"), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    tr("Mehr", "More"),
+                                    Modifier.weight(1f),
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                val version = com.oppzippy.openscq30.BuildConfig.VERSION_NAME.removeSuffix(".0")
+                                Text(
+                                    "OwlSwitch $version",
+                                    Modifier.testTag("app-version"),
+                                    color = mint,
+                                    fontSize = 14.sp,
+                                )
+                            }
                             Block {
                                 Text(tr("Startansicht", "Start screen"), fontWeight = FontWeight.Bold, fontSize = 18.sp)
                                 Strip(startTabs.map { it.title }, startTabs.indexOf(start)) { n ->
@@ -241,6 +256,7 @@ internal fun PilotRoot(
                             }
                             if (current != null) {
                                 val categories by current.categoryIdsFlow.collectAsState(emptyList())
+                                DashboardEditor(current, categories)
                                 Block {
                                     if ("dualConnections" in
                                         categories

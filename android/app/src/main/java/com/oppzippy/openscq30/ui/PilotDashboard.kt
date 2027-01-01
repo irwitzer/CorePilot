@@ -494,8 +494,7 @@ internal fun Dashboard(
             LaunchedEffect(active, failure) {
                 if (failure?.target in active && failure?.keep in active) manager.dismissFailure()
             }
-            if (model.isPilotSpeaker()) BoomControls(manager, categories, demo, audioLinked == true)
-            if ("dualConnections" in categories) {
+            val multipointCard: @Composable () -> Unit = {
                 Block(Modifier.padding(horizontal = 15.dp)) {
                     Heading("Multipoint", if (enabled) "${active.size} / 2" else tr("Aus", "Off")) { panel = "peers" }
                     if (enabled && ids.isNotEmpty()) {
@@ -752,13 +751,28 @@ internal fun Dashboard(
                     }
                 }
             }
-            if ("soundModes" in categories) ModeCard(manager) { onOpen("soundModes") }
-            PowerOffCard(manager, categories) { onOpen("miscellaneous") }
-            QuickProfiles(manager, demo) { onOpen("profiles") }
-            if ("buttonConfiguration" in categories) {
-                Block(Modifier.padding(horizontal = 15.dp)) {
-                    ActionRow("tap", tr("Tastenbelegung", "Button controls")) {
-                        onOpen("buttonConfiguration")
+            val layout = remember(address) { DashboardLayout.read(prefs, address) }
+            val cards = manager.cards(categories)
+            layout.visible(cards).forEach { card ->
+                key(card) {
+                    when (card) {
+                        CardId.PEERS -> multipointCard()
+
+                        CardId.NOISE -> ModeCard(manager) { onOpen("soundModes") }
+
+                        CardId.BASS -> BassCard(manager, categories)
+
+                        CardId.EXPERIMENT -> BoomControls(manager, categories, demo, audioLinked == true)
+
+                        CardId.TIMER -> PowerOffCard(manager, categories, demo) { onOpen("miscellaneous") }
+
+                        CardId.PRESETS -> QuickProfiles(manager, demo) { onOpen("profiles") }
+
+                        CardId.PROMPT -> PromptCard(manager, categories)
+
+                        CardId.BUTTONS -> Block(Modifier.padding(horizontal = 15.dp)) {
+                            ActionRow("tap", card.title) { onOpen("buttonConfiguration") }
+                        }
                     }
                 }
             }

@@ -5,6 +5,16 @@ use tokio::task::JoinHandle;
 
 use crate::serializable;
 
+// Keep playback level out of all Android surfaces, including widgets and restored presets.
+// EQ band gains (VolumeAdjustments) and hardware key assignments are independent settings.
+pub(crate) fn app_setting(id: &openscq30_lib::settings::SettingId) -> bool {
+    use openscq30_lib::settings::SettingId::*;
+    !matches!(
+        id,
+        Volume | Alarm1Volume | Alarm2Volume | Alarm3Volume | Alarm4Volume | Alarm5Volume
+    )
+}
+
 #[derive(uniffi::Object)]
 pub struct OpenSCQ30Device {
     pub inner: Arc<dyn LibOpenSCQ30Device + Send + Sync>,
@@ -99,6 +109,7 @@ impl OpenSCQ30Device {
         self.inner
             .settings_in_category(&category_id.0)
             .into_iter()
+            .filter(app_setting)
             .map(serializable::SettingId)
             .collect()
     }
@@ -113,6 +124,7 @@ impl OpenSCQ30Device {
         categories
             .into_iter()
             .flat_map(|id| self.inner.settings_in_category(&id))
+            .filter(app_setting)
             .filter_map(|id| {
                 self.inner.setting(&id).map(|value| SettingEntry {
                     id: serializable::SettingId(id),
@@ -123,6 +135,9 @@ impl OpenSCQ30Device {
     }
 
     pub fn setting(&self, setting_id: serializable::SettingId) -> Option<serializable::Setting> {
+        if !app_setting(&setting_id.0) {
+            return None;
+        }
         self.inner.setting(&setting_id.0).map(serializable::Setting)
     }
 
@@ -134,6 +149,7 @@ impl OpenSCQ30Device {
             .set_setting_values(
                 setting_values
                     .into_iter()
+                    .filter(|pair| app_setting(&pair.setting.0))
                     .map(|pair| (pair.setting.0, pair.value.0))
                     .collect(),
             )

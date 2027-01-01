@@ -73,8 +73,6 @@ internal fun BoomControls(manager: DeviceSettingsManager, categories: List<Strin
     val owner = LocalLifecycleOwner.current
     val audio = remember { context.getSystemService(AudioManager::class.java)!! }
     val misc = manager.group("miscellaneous", categories)
-    val sound = manager.group("equalizer", categories)
-    val volume = (misc["volume"] as? Setting.I32RangeSetting)?.value ?: return
     val playing = (misc["boomPlayback"] as? Setting.ToggleSetting)?.value == true
     val scope = rememberCoroutineScope()
     var taking by remember { mutableStateOf(false) }
@@ -110,43 +108,6 @@ internal fun BoomControls(manager: DeviceSettingsManager, categories: List<Strin
                 delay(2500)
                 local = routed()
                 if (!taking) stale = manager.boomState() == null
-            }
-        }
-    }
-    Block(Modifier.padding(horizontal = 15.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(tr("Lautstärke", "Volume"), fontWeight = FontWeight.Bold)
-            Text("$volume / 31", color = blue)
-        }
-        var level by remember(volume) { mutableFloatStateOf(volume.toFloat()) }
-        Slider(
-            value = level,
-            onValueChange = { level = it },
-            valueRange = 0f..31f,
-            steps = 30,
-            onValueChangeFinished = { manager.setSettingValues(listOf("volume" to level.roundToInt().toValue())) },
-        )
-        val bass = sound["bassUp"] as? Setting.ToggleSetting
-        if (bass != null) {
-            PilotToggle("BassUp", bass.value) { manager.setSettingValues(listOf("bassUp" to it.toValue())) }
-        } else if (manager.model == "SoundcoreA3118" && sound.isNotEmpty()) {
-            Text(
-                tr("BassUp ist mit eigener EQ-Kurve nicht verfügbar.", "BassUp is unavailable with custom EQ."),
-                color = dim,
-            )
-        }
-        (misc["voicePrompt"] as? Setting.ToggleSetting)?.let { voice ->
-            PilotToggle(
-                if (manager.model ==
-                    "SoundcoreA31B1"
-                ) {
-                    tr("Hinweiston", "Prompt tone")
-                } else {
-                    tr("Sprachausgabe", "Voice prompts")
-                },
-                voice.value,
-            ) {
-                manager.setSettingValues(listOf("voicePrompt" to it.toValue()))
             }
         }
     }
@@ -260,11 +221,6 @@ internal fun BoomControls(manager: DeviceSettingsManager, categories: List<Strin
         }
         if (!demo) OtherSource(manager, taking, { taking = it }, { note = it })
         if (note.isNotEmpty()) Text(note, fontSize = 13.sp, color = dim)
-        if (!demo &&
-            manager.model == "SoundcoreA3118"
-        ) {
-            ConfirmSpeakerOff { manager.setSettingValues(listOf("powerOff" to true.toValue())) }
-        }
     }
 }
 
@@ -295,5 +251,31 @@ internal fun ConfirmSpeakerOff(execute: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { open = false }) { Text(tr("Abbrechen", "Cancel")) } },
         )
+    }
+}
+
+@Composable
+internal fun BassCard(manager: DeviceSettingsManager, categories: List<String>) {
+    val sound = manager.group("equalizer", categories)
+    Block(Modifier.padding(horizontal = 15.dp)) {
+        val bass = sound["bassUp"] as? Setting.ToggleSetting
+        if (bass != null) {
+            PilotToggle("BassUp", bass.value) { manager.setSettingValues(listOf("bassUp" to it.toValue())) }
+        } else if (manager.model == "SoundcoreA3118" && sound.isNotEmpty()) {
+            Text(
+                tr("BassUp ist mit eigener EQ-Kurve nicht verfügbar.", "BassUp is unavailable with custom EQ."),
+                color = dim,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun PromptCard(manager: DeviceSettingsManager, categories: List<String>) {
+    val prompt = manager.group("miscellaneous", categories)["voicePrompt"] as? Setting.ToggleSetting ?: return
+    Block(Modifier.padding(horizontal = 15.dp)) {
+        PilotToggle(tr("Hinweiston", "Prompt tone"), prompt.value) {
+            manager.setSettingValues(listOf("voicePrompt" to it.toValue()))
+        }
     }
 }

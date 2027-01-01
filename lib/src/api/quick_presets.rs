@@ -92,6 +92,16 @@ impl QuickPresetsHandler {
         device: &(dyn OpenSCQ30Device + Send + Sync),
         name: impl Into<String>,
     ) -> device::Result<()> {
+        self.activate_filtered(device, name, |_| true).await
+    }
+
+    /// Enforce platform restrictions on the actual stored fields, including older backups.
+    pub async fn activate_filtered(
+        &self,
+        device: &(dyn OpenSCQ30Device + Send + Sync),
+        name: impl Into<String>,
+        allowed: impl Fn(&SettingId) -> bool,
+    ) -> device::Result<()> {
         let quick_preset = self
             .database
             .fetch_quick_preset(device.model(), name.into())
@@ -99,8 +109,12 @@ impl QuickPresetsHandler {
         let settings = quick_preset
             .fields
             .into_iter()
-            .filter_map(|field| field.is_enabled.then_some((field.setting_id, field.value)))
+            .filter(|field| field.is_enabled && allowed(&field.setting_id))
+            .map(|field| (field.setting_id, field.value))
             .collect::<Vec<_>>();
+        if settings.is_empty() {
+            return Ok(());
+        }
         device.set_setting_values(settings).await
     }
 

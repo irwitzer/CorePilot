@@ -260,16 +260,6 @@ internal fun startTab(value: String?) = startTabs.find { it.name == value } ?: P
 internal fun TabBar(current: PilotTab, onSelect: (PilotTab) -> Unit) {
     Row(Modifier.fillMaxWidth().background(paper).padding(vertical = 8.dp)) {
         PilotTab.entries.forEach { tab ->
-            if (tab == PilotTab.Devices) {
-                val version = com.oppzippy.openscq30.BuildConfig.VERSION_NAME.removeSuffix(".0")
-                Text(
-                    version,
-                    Modifier.align(Alignment.CenterVertically).testTag("app-version"),
-                    color = dim,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                )
-            }
             val active = tab == current
             val color = if (active) blue else dim
             Column(

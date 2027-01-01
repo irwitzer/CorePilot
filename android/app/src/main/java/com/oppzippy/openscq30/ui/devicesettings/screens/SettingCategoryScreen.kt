@@ -180,7 +180,7 @@ private fun FallbackSettingCategoryScreen(
                 1
             }
         }.forEach { (settingId, setting) ->
-            if (settingId in merged) return@forEach
+            if (settingId in merged || settingId == "boomPlayback" || settingId == "boomRefresh") return@forEach
             if (category == "miscellaneous" && settingId == "surroundSound") return@forEach
             if (sided && settingId.startsWith(if (side == 1) "left" else "right")) return@forEach
             if (category == "buttonConfiguration" && settingId.endsWith("ModeInCycle") &&

@@ -136,18 +136,6 @@ internal fun BasicDetails(
                         },
                     )
                     Row {
-                        fun volume(direction: Int) {
-                            if (live && audio.isOutput(address, context) && !audio.isVolumeFixed) {
-                                runCatching {
-                                    audio.adjustStreamVolume(
-                                        AudioManager.STREAM_MUSIC,
-                                        direction,
-                                        AudioManager.FLAG_SHOW_UI,
-                                    )
-                                }
-                            }
-                        }
-                        TextButton(enabled = !audio.isVolumeFixed, onClick = { volume(-1) }) { Text("−") }
                         OutlinedButton(onClick = {
                             if (live && audio.isOutput(address, context)) {
                                 runCatching {
@@ -157,7 +145,6 @@ internal fun BasicDetails(
                                 }
                             }
                         }) { Text("Play / Pause") }
-                        TextButton(enabled = !audio.isVolumeFixed, onClick = { volume(1) }) { Text("+") }
                     }
                 }
                 TextButton(onClick = { editing = true }) { Text(tr("Anzeigename", "Display name")) }

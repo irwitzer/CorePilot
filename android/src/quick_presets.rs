@@ -11,7 +11,12 @@ impl QuickPresetsHandler {
         &self,
         device: &OpenSCQ30Device,
     ) -> Result<Vec<serializable::QuickPreset>, crate::OpenSCQ30Error> {
-        let quick_presets = self.inner.quick_presets(device.inner.as_ref()).await?;
+        let mut quick_presets = self.inner.quick_presets(device.inner.as_ref()).await?;
+        for preset in &mut quick_presets {
+            preset
+                .fields
+                .retain(|field| preset_setting(&field.setting_id));
+        }
         Ok(quick_presets
             .into_iter()
             .map(serializable::QuickPreset)
@@ -48,7 +53,7 @@ impl QuickPresetsHandler {
         name: &str,
     ) -> Result<(), crate::OpenSCQ30Error> {
         self.inner
-            .activate(device.inner.as_ref(), name)
+            .activate_filtered(device.inner.as_ref(), name, preset_setting)
             .await
             .map_err(Into::into)
     }
@@ -63,4 +68,19 @@ impl QuickPresetsHandler {
             .await
             .map_err(Into::into)
     }
+}
+
+fn preset_setting(id: &openscq30_lib::settings::SettingId) -> bool {
+    use openscq30_lib::settings::SettingId::*;
+    crate::device::app_setting(id)
+        && !matches!(
+            id,
+            PowerOff
+                | BoomPlayback
+                | BoomRefresh
+                | DualConnections
+                | DualConnectionsDevices
+                | ImportCustomEqualizerProfiles
+                | ExportCustomEqualizerProfiles
+        )
 }

@@ -94,7 +94,7 @@ class SettingsArchive @Inject constructor(
         key.startsWith("peer-scroll-") && key.endsWith("-offset") -> "float"
 
         key in setOf("language", "start", "last") ||
-            listOf("name-", "icon-", "basic-", "speaker-source-", "pin-", "order-", "peer-scroll-").any {
+            listOf("cards-", "name-", "icon-", "basic-", "speaker-source-", "pin-", "order-", "peer-scroll-").any {
                 key.startsWith(it)
             } -> "string"
 

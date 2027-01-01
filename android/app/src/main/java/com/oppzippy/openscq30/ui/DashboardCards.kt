@@ -28,7 +28,7 @@ import com.oppzippy.openscq30.lib.wrapper.Setting
 import com.oppzippy.openscq30.lib.wrapper.toValue
 
 @Composable
-internal fun PowerOffCard(manager: DeviceSettingsManager, categories: List<String>, open: () -> Unit) {
+internal fun PowerOffCard(manager: DeviceSettingsManager, categories: List<String>, demo: Boolean, open: () -> Unit) {
     val timer = manager.group("miscellaneous", categories)["autoPowerOff"] as? Setting.SelectSetting
     if (timer != null && timer.setting.options.isNotEmpty()) {
         Block(Modifier.padding(horizontal = 15.dp)) {
@@ -55,6 +55,9 @@ internal fun PowerOffCard(manager: DeviceSettingsManager, categories: List<Strin
                         }
                     }
                 }
+            }
+            if (!demo && manager.model == "SoundcoreA3118") {
+                ConfirmSpeakerOff { manager.setSettingValues(listOf("powerOff" to true.toValue())) }
             }
         }
     }

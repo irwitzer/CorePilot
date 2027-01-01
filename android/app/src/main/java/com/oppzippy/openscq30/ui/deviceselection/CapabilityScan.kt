@@ -169,6 +169,7 @@ private suspend fun inspectGatt(
         suspend fun emit() = publish(ids, values.toList(), unread)
         emit()
         for (field in AudioField.entries) {
+            if (field == AudioField.VOLUME) continue
             for (service in services.filter { it.uuid == field.serviceId }) {
                 val characteristic = service.getCharacteristic(field.characteristicId) ?: continue
                 if (device.bondState != BluetoothDevice.BOND_BONDED) return false
