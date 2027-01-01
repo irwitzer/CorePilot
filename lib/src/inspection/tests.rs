@@ -247,20 +247,6 @@ fn t22_t23_t24_t25_never_infer_a_source_list() {
 }
 
 #[test]
-fn t26_matching_response_id_does_not_identify_variant() {
-    // Synthetic decoded field IDs. No serializer or transport for either profile.
-    let portable = [0x42, 0x44, 0x4d];
-    let party = [0x31, 0x33, 0x41];
-    let accepts = |required: &[u8], reply: u8, tags: &[u8]| {
-        reply == 0x12 && required.iter().all(|tag| tags.contains(tag))
-    };
-    for (ours, foreign) in [(portable, party), (party, portable)] {
-        assert!(accepts(&ours, 0x12, &ours));
-        assert!(!accepts(&ours, 0x12, &foreign));
-    }
-}
-
-#[test]
 fn t30_audibility_is_not_proof_of_sync() {
     let independent = vec![vec![7]; 7];
     assert!(compare(&independent, true).is_empty());

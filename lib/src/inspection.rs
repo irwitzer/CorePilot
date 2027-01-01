@@ -261,4 +261,6 @@ pub fn compare(samples: &[Vec<i32>], same_route: bool) -> Vec<usize> {
 }
 
 #[cfg(test)]
+mod jbl;
+#[cfg(test)]
 mod tests;

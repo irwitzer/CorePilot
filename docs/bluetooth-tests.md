@@ -1,5 +1,14 @@
 # Bluetooth-Tests und Sniffing
 
+## OwlSwitch 2.20.0
+
+- Auf dem Galaxy Tab S6 Lite mit Android 14 den Sport X20 und die Select 4 Go bei gleichzeitig aktiven Medienverbindungen prüfen. Bei pausiertem X20 blieb die letzte bestätigte Ausgabe erhalten. Während eines digitalen Nullsignals zur Select verschwanden die X20-Aktionen. Beim anschließenden Stream zum X20 kamen sie zurück. Der minimale Dienststatus blieb unabhängig. Die [Codec-Messungen](android-codecs.md) unterscheiden ausgehandelte Werte, Auswahl und Wechsel.
+- Am X20 mit Firmware 01.65 lieferte die manuelle Abfrage fünf gespeicherte und zwei verbundene Quellen. Bei der Select mit 4.3.6 wurde der Gesamtstatus über die aktive Steuerung bestätigt. Die Übersicht zeigte den separaten Android-Akkuwert von 40 Prozent. Die Rohstufe blieb in der Geräteinfo. Die Motion Boom war beim späteren Test des neuen Lesers nicht mehr erreichbar.
+- Bei ACTON BLUETOOTH lieferte SDP Audioempfang und AVRCP. Der LE-Versuch blieb unvollständig. Die Philips TAT1209 meldeten außerdem HFP und SPP. Die gespeicherten Listen wurden nach dem Verbindungsverlust als Cache angezeigt. Diese Beobachtungen stützen die [Standardprofile](adding-devices.md). Sie geben keine Herstellerbefehle frei.
+- Im Lab am X20 sieben Proben mit zwei lautlosen Wiedergabephasen erfassen. Bei paralleler Select-Verbindung muss jeweils nur der X20 spielen. Die App erkannte die Folge und verlangte die Gegenprobe nach Wiederverbindung. Der zweite Durchlauf nach physischer Trennung ist offen. Die Zustandsübergänge beim Wiederverbinden und bei geänderter Firmware sind automatisiert geprüft.
+- Im Android-17-Emulator mit 332 dp Breite die Multipoint-Zeilen, Profilbearbeitung und Mehr überprüfen. Auf dem Moto G Pro mit Android 12 die Demo nutzen. Die RemoteViews waren im eingeklappten und aufgeklappten Zustand bedienbar. Beim Wechsel zum mittleren Ziel behielten die anderen beiden Symbole ihre Plätze. Normal und ANC ließen sich gezielt wählen. Demo beenden und optionale Schalter zurückstellen.
+- Für reale Folgeprüfungen fehlen zwei oder drei gleichzeitig verbundene Audiogeräte mit vollständiger Quellensteuerung, ein reines LE-Audiogerät und ein passendes Fremdgerät mit bestätigten herstellerspezifischen Frames. Vor jeder Freigabe Firmware und Antwortformat abgleichen. Keine echten Kopplungen für Negativtests löschen.
+
 ## OwlSwitch 2.18.0
 
 Die Debug-Ereignisse `AUDIO_REQUEST`, `AUDIO_SETTINGS`, `AUDIO_READY` und `AUDIO_TIMEOUT` messen ab der manuellen Gerätewahl. Zeit in den Systemeinstellungen zählt mit. Der anschließende Steuerungsaufbau verwendet eine eigene Messung von `REQUEST` bis `CONNECTED`. Beide Messungen enthalten weder Gerätenamen noch Adressen.

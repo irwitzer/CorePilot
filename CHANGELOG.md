@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### OwlSwitch 2.20.0
+
+- Customize the dashboard per device. Move the version to More, keep prompt tones last by default and show verified battery readings or device info.
+- Remove Android media volume controls, including old profile actions. Keep equalizer gains and hardware key assignments. Preview and edit explicit quick preset values.
+- Separate active, selectable and documented A2DP codecs. Add an opt-in switch test with status confirmation and a delayed recheck.
+- Offer only eligible Multipoint destinations in the tile and action notifications. Follow a single confirmed playback device. Require explicit removal and reject incomplete source lists.
+- Explain standard Bluetooth service evidence, add guided observations, guarded status reads and an optional report preview. Keep experimental features in OwlSwitch Lab.
+- Fix the CLI Neutral snapshots, Android lint errors and Kotlin formatting checks.
+
 ### OwlSwitch 2.19.0
 
 - Rename the app, Quick Settings tile, notifications, prototype and backup files. Preserve existing settings, Android identities and archive imports.

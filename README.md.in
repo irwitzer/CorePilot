@@ -4,7 +4,11 @@ OwlSwitch is an Android development fork of [OpenSCQ30](https://github.com/Oppzi
 
 ### Android controls
 
-OwlSwitch 2.19 updates the existing CorePilot installation in place. The Android package, tile component and notification channel IDs remain stable. Existing `.corepilot` backups can still be imported. New backups use `.owlswitch`.
+OwlSwitch 2.20 updates the existing CorePilot installation in place. The Android package, tile component and notification channel IDs remain stable. Existing `.corepilot` backups can still be imported. New backups use `.owlswitch`.
+
+Open **Mehr → Übersicht anpassen** while a device is selected to reorder or hide its cards. Use the arrows or drag a row. Stored layouts are included in app backups. **Schnellprofile** starts with every setting unchanged. Choose explicit values or load the current device state, review the preview and save. Only applying the preset sends those settings. Adjust media volume on Android or the product itself.
+
+**Mehr → App-Einstellungen → OwlSwitch Lab** enables optional experiments. Multipoint Beta, manual A2DP codec selection and guided checks each have a separate switch. See the [A2DP observations and limits](docs/android-codecs.md). The regular tile and source notifications require a controllable source list. The notification offers up to three visible, disconnected destinations. Noise controls and the minimal service indicator have independent Android notification categories.
 
 Long-press the OwlSwitch tile to open the app on systems that honor the tile preferences action. Under **Geräte**, choose **Geräteinfo** to inspect Bluetooth services even after setting up model controls. If a speaker stops responding while audio is connected, close its controls on the other phone or tablet, then choose **Steuerung erneut versuchen**. Leave Bluetooth pairing intact.
 
@@ -18,7 +22,7 @@ Choose **Mehr → Startansicht** to open **Übersicht** (default), **Klang** or 
 
 On **Keine Verbindung**, tap a saved device to reconnect or **Gerät hinzufügen** to review connected and paired audio devices. The most recently chosen physical device appears first. **Geräte** manages all entries. **Demo starten** runs a simulated Sport X20 with illustrative battery gauges. Choose **Mehr → Demo beenden** to return to the disconnected view. A fresh launch no longer starts a previous simulation automatically.
 
-**Geräte → Hinzufügen** separates Android audio entries from verified control profiles. Choose **Speichern und prüfen** to check up to 32 service identifiers and eight standard fields. The check starts with an active audio link while the page is open. It can be cancelled or repeated. Cached services are marked. Android playback and media volume require one matching output on Android 13 or later. These controls affect the local media session. A service UUID alone does not establish support for headset controls.
+**Geräte → Hinzufügen** separates Android audio entries from verified control profiles. Choose **Speichern und prüfen** to check up to 32 service identifiers and seven standard fields. The check starts with an active audio link while the page is open. It can be cancelled or repeated. Cached services are marked. Play and pause require one matching media output on Android 13 or later. They affect the local media session. A service UUID alone does not establish support for headset controls.
 
 Tap a disconnected source or drag the headset or active secondary source to it. Tap a connected source to disconnect without forgetting the bond. Hold a tile to sort, then drag onto the pen to edit or the bin to review removal. Disconnect before removal. In **Multipoint**, tap the active pin to release it, hide a tile with the eye, drag the label vertically or use **Reihenfolge** for arrows. Hidden sources still occupy slots. If neither source is pinned and playback history is unknown, select which connection should stay. **Neue Quelle koppeln** can free a slot on request and watch for a new connection. Activate pairing on the headphones.
 
@@ -26,11 +30,11 @@ Tap a disconnected source or drag the headset or active secondary source to it. 
 
 OwlSwitch checks the complete source list before changing a connection. With recovery enabled, it tries to restore the previous source if the slot remains vacant and allows one delayed retry. A new selection supersedes pending recovery. Headset sounds are independent. The dashboard also exposes the device’s power-off options when available.
 
-Add the **OwlSwitch** tile in Android Quick Settings. Android 13 and later also offer a shortcut under **Mehr → App-Einstellungen**. Open the tile to choose a visible Multipoint source. Without a control session you can choose a saved device. On Android 17 and later OwlSwitch attempts a direct media connection for an eligible companion association. Other devices use Android Bluetooth settings. A pairing prompt requires an explicit tap.
+Add the **OwlSwitch** tile in Android Quick Settings. Android 13 and later also offer a shortcut under **Mehr → App-Einstellungen**. The tile opens the source list of the sole eligible audio device. When several devices qualify, first choose the one to control. For a disconnected device use the app. On Android 17 and later OwlSwitch attempts a direct media connection for an eligible companion association. Other devices use Android Bluetooth settings. A pairing prompt requires an explicit tap.
 
 **App-Einstellungen** offers independent Android categories for Multipoint switching, noise control and a minimal service notification. All three are optional by default. Android requires the service notification in background mode. Quick actions require an active session and the corresponding controls. Up to three inactive, visible sources appear in saved order. If both slots are occupied and neither source is pinned, choose which one to keep. Tap a source label in the Multipoint list to toggle its connection. You can disable the warning before disconnecting the last source.
 
-**Mehr** switches German and English, light and dark mode, accent and the halo or wave backdrop. Use **Klang** for the equalizer and 3D sound. **Schnellprofile** stores a snapshot. Select which values to apply before activating a preset. Hidden legacy transfer tools remain in the codebase.
+**Mehr** switches German and English, light and dark mode, accent and the halo or wave backdrop. Use **Klang** for the equalizer and 3D sound. A quick preset only applies the settings you chose in its editor. Hidden legacy transfer tools remain in the codebase.
 
 OwlSwitch checks Android media links separately from device controls. Automatic controls are enabled by default for saved audio devices when the app is open. See [Bluetooth test cases](docs/bluetooth-tests.md) for the physical verification plan.
 
