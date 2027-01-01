@@ -216,6 +216,9 @@ internal fun Dashboard(
         book.observe(address, rawNames)
         revision++
     }
+    LaunchedEffect(book, address, enabled, active, ids) {
+        if (enabled && ids.containsAll(active)) book.rememberLinks(address, active.toList())
+    }
     fun source(id: String): String = book.label(id, rawNames[id].orEmpty())
     fun symbol(id: String) = sourceIcon(source(id), book.icon(id))
     fun connect(id: String, retained: String?) {

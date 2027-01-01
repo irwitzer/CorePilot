@@ -14,7 +14,9 @@ import android.content.Context
 import java.io.DataInputStream
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -106,25 +108,26 @@ internal class BoomTwo(context: Context, private val address: String) {
     }
 
     // The serial channel carries a one-byte length followed by a big-endian command and its payload.
-    private suspend fun <T> serial(block: suspend (BluetoothSocket, DataInputStream) -> T): T? = request {
-        val socket = paired().createRfcommSocketToServiceRecord(standard("1101"))
-        withContext(Dispatchers.IO) {
-            // Closing the socket interrupts blocking RFCOMM connect/read on cancellation.
-            val watchdog = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+    private suspend fun <T> serial(timeoutMs: Long = 6500, block: suspend (BluetoothSocket, DataInputStream) -> T): T? =
+        request {
+            val socket = paired().createRfcommSocketToServiceRecord(standard("1101"))
+            withContext(Dispatchers.IO) {
+                // Closing the socket interrupts blocking RFCOMM connect/read on cancellation.
+                val watchdog = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                    try {
+                        delay(timeoutMs)
+                    } finally {
+                        runCatching { socket.close() }
+                    }
+                }
                 try {
-                    delay(6500)
+                    socket.connect()
+                    block(socket, DataInputStream(socket.inputStream))
                 } finally {
-                    runCatching { socket.close() }
+                    watchdog.cancel()
                 }
             }
-            try {
-                socket.connect()
-                block(socket, DataInputStream(socket.inputStream))
-            } finally {
-                watchdog.cancel()
-            }
         }
-    }
 
     private fun DataInputStream.response(expected: Int, sub: Int? = null): ByteArray {
         repeat(12) {
@@ -154,21 +157,97 @@ internal class BoomTwo(context: Context, private val address: String) {
         }
     }
 
-    // Return the estimated wall-clock time, zero when off. Never overwrite another controller's change.
-    suspend fun alarm(target: Long? = null, expected: Long? = null): Long? = serial { socket, input ->
-        fun query(): Long {
-            socket.outputStream.write(byteArrayOf(3, 1, 126, 1))
-            val remaining = BoomAlarm.remaining(input.response(383, 1))
-            return if (remaining == 0L) 0L else System.currentTimeMillis() + remaining
+    private class AlarmPort(val socket: BluetoothSocket, val input: DataInputStream) {
+        fun send(code: Int, vararg bytes: Int) {
+            socket.outputStream.write(
+                byteArrayOf((bytes.size + 2).toByte(), (code shr 8).toByte(), code.toByte()) +
+                    ByteArray(bytes.size) { bytes[it].toByte() },
+            )
         }
-        val current = query()
-        if (target == null) return@serial current
-        check(expected != null && BoomAlarm.matches(expected, current))
-        socket.outputStream.write(byteArrayOf(3, 1, 126, 7))
-        check(input.response(383, 7).contentEquals(byteArrayOf(7, 0, 0)))
-        val millis = if (target == 0L) 0L else target - System.currentTimeMillis()
-        socket.outputStream.write(BoomAlarm.command(millis.also { check(target == 0L || it > 0) }))
-        check(input.response(0).contentEquals(byteArrayOf(1, -128, 0)))
-        query().also { check(BoomAlarm.matches(target, it)) }
+    }
+
+    private suspend fun AlarmPort.query(): SpeakerAlarm {
+        suspend fun field(id: Int): ByteArray {
+            send(382, id)
+            val result = input.response(383, id)
+            send(0, 1, 127, 0)
+            // Firmware 2.4.7 can drop a request sent immediately after the response ACK.
+            delay(180)
+            return result
+        }
+        val repeat = field(7)
+        val volume = field(10)
+        val time = field(1)
+        return BoomAlarm.decode(time, repeat, volume, System.currentTimeMillis())
+    }
+
+    private suspend fun AlarmPort.confirm(code: Int) {
+        check(input.response(0).contentEquals(byteArrayOf((code shr 8).toByte(), code.toByte(), 0)))
+        delay(80)
+    }
+
+    suspend fun alarm(target: SpeakerAlarm? = null, expected: SpeakerAlarm? = null): SpeakerAlarm? =
+        serial { socket, input ->
+            with(AlarmPort(socket, input)) {
+                val current = query()
+                if (target == null) return@serial current
+                check(expected != null && expected.matches(current))
+                require(target.mask in listOf(0, 31, 127) && target.index in 0..6)
+                require(target.at == 0L || target.at - System.currentTimeMillis() in 65000L..BoomAlarm.DAY * 4)
+                if (current.volume != target.volume) {
+                    require(target.volume in 1..31)
+                    send(384, 10, target.volume)
+                    confirm(384)
+                }
+                if (current.mask != target.mask || current.index != target.index) {
+                    send(384, 7, target.mask, target.index)
+                    confirm(384)
+                }
+                if (!BoomAlarm.matches(current.at, target.at)) {
+                    val millis = if (target.at == 0L) 0L else target.at - System.currentTimeMillis()
+                    check(target.at == 0L || millis > 0L)
+                    socket.outputStream.write(BoomAlarm.command(millis))
+                    confirm(384)
+                }
+                query().also { check(target.matches(it)) }
+            }
+        }
+
+    suspend fun preview(level: Int, stop: Deferred<Unit>): Boolean? = serial(10500) { socket, input ->
+        require(level in 1..31)
+        val audio = app.getSystemService(android.media.AudioManager::class.java)
+        check(!audio.isMusicActive && audio.mode == android.media.AudioManager.MODE_NORMAL)
+        with(AlarmPort(socket, input)) {
+            send(398)
+            val previous = input.response(399).single().toInt()
+            require(previous in 0..31)
+            delay(100)
+            var started = false
+            try {
+                if (stop.isCompleted) return@serial true
+                send(397, level)
+                confirm(397)
+                if (!stop.isCompleted && !audio.isMusicActive) {
+                    started = true
+                    send(391, 1)
+                    confirm(391)
+                    withTimeoutOrNull(6000) { stop.await() }
+                }
+            } finally {
+                withContext(NonCancellable) {
+                    try {
+                        if (started) {
+                            send(391, 2)
+                            confirm(391)
+                            delay(300)
+                        }
+                    } finally {
+                        send(397, previous)
+                        confirm(397)
+                    }
+                }
+            }
+            true
+        }
     }
 }

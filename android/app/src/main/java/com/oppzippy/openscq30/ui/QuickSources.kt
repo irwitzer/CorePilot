@@ -107,6 +107,7 @@ internal fun DeviceConnectionManager.sources(prefs: SharedPreferences): QuickSou
     val book = SourceBook(prefs, demo)
     val raw = ids.zip(peers.setting.localizedOptions).toMap()
     book.observe(address, raw)
+    book.rememberLinks(address, active.toList())
     val visible = book.order - book.hidden - book.removed
     val names = (visible + ids).distinct().associateWith { book.label(it, raw[it].orEmpty()) }
     return QuickSources(visible.filter(ids::contains), active, names, pin, raw, visible)

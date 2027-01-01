@@ -53,6 +53,28 @@ internal class SourceBook(private val prefs: SharedPreferences, private val demo
         }
     }
 
+    // Transient observations stay local to this installation and outside settings archives.
+    fun rememberLinks(address: String, active: List<String>) {
+        if (demo || active.size !in 1..2 || active.distinct().size != active.size) return
+        val key = "recent-links-$address"
+        val now = System.currentTimeMillis()
+        val value = active.joinToString(",")
+        if (prefs.getString(key, null) == value && now - prefs.getLong("$key-at", 0L) in 0..30000) return
+        prefs.edit {
+            putString(key, value)
+            putLong("$key-at", now)
+        }
+    }
+
+    fun recentLinks(address: String): Pair<Long, List<String>>? {
+        val key = "recent-links-$address"
+        val at = prefs.getLong("$key-at", 0L)
+        if (demo || at <= 0L || at > System.currentTimeMillis()) return null
+        val ids = prefs.getString(key, null)?.split(",") ?: return null
+        if (ids.any { it in removed || it in hidden || it.isBlank() }) return null
+        return at to ids.map { label(it, "") }
+    }
+
     fun include(id: String, include: Boolean) = synchronized(lock) {
         prefs.edit {
             putStringSet(removedKey, if (include) removed - id else removed + id)

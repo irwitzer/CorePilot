@@ -119,6 +119,21 @@ class RestorePlanTest {
     }
 
     @Test
+    fun recentSourcesAreLocalToEachProductAndRespectRemovals() {
+        val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("history-test", 0)
+        prefs.edit().clear().commit()
+        val book = com.oppzippy.openscq30.ui.SourceBook(prefs, false)
+        val id = "11:22:33:44:55:66"
+        book.observe("first", mapOf(id to "Tablet"))
+        book.rememberLinks("first", listOf(id))
+        assertEquals(listOf("Tablet"), book.recentLinks("first")?.second)
+        assertTrue(book.recentLinks("second") == null)
+        book.include(id, false)
+        assertTrue(book.recentLinks("first") == null)
+        prefs.edit().clear().commit()
+    }
+
+    @Test
     fun unnamedSourcesStayDistinctAndRemovedSourcesStayRemoved() {
         val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("unnamed-test", 0)
         val a = "AA:BB:CC:00:00:01"

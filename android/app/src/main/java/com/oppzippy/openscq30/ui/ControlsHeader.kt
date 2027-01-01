@@ -342,6 +342,26 @@ internal fun LimitedControls(
             }
         },
     ) {
+        if (live && !opening && retry != null) {
+            val recent = SourceBook(pilotPreferences(), false).recentLinks(address)
+            if (recent != null) {
+                val stamp = java.text.DateFormat.getDateTimeInstance(
+                    java.text.DateFormat.SHORT,
+                    java.text.DateFormat.SHORT,
+                ).format(java.util.Date(recent.first))
+                Block(Modifier.padding(horizontal = 15.dp)) {
+                    Text(tr("Quellen zuletzt gesehen", "Last known sources") + " · " + stamp)
+                    Text(recent.second.joinToString(" · "), color = mint)
+                    Text(
+                        tr(
+                            "Aktuelle Verbindungen und Steuerung unbekannt.",
+                            "Current connections and controller unknown.",
+                        ),
+                        color = dim,
+                    )
+                }
+            }
+        }
         if (live && released && retry != null) {
             Block(Modifier.padding(horizontal = 15.dp)) {
                 Button(enabled = !retrying && LocalBluetooth.current.pending == null, onClick = retry) {

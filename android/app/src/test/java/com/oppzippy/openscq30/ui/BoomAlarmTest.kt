@@ -20,7 +20,7 @@ class BoomAlarmTest {
         for (bad in listOf(ByteArray(7), ByteArray(8), byteArrayOf(1, 0, -1, -1, -1, -1, 0, 0))) {
             assertTrue(runCatching { BoomAlarm.remaining(bad) }.isFailure)
         }
-        for (bad in listOf(-1L, 59000L, BoomAlarm.DAY + 1)) {
+        for (bad in listOf(-1L, 59000L, BoomAlarm.DAY * 4 + 1)) {
             assertTrue(runCatching { BoomAlarm.command(bad) }.isFailure)
         }
         assertFalse(BoomAlarm.matches(0, 1200))
@@ -32,5 +32,26 @@ class BoomAlarmTest {
     fun midnightAndClockChange() {
         val now = ZonedDateTime.parse("2027-03-27T23:30:00+01:00[Europe/Berlin]")
         assertEquals(9000000L, BoomAlarm.next(now, 3, 0) - now.toInstant().toEpochMilli())
+    }
+
+    @Test
+    fun weekdaysSkipWeekendAndPreserveLocalTime() {
+        val friday = ZonedDateTime.parse("2027-01-01T10:00:00+01:00[Europe/Berlin]")
+        val monday = friday.plusDays(3).withHour(7)
+        for (now in listOf(friday, friday.plusDays(1), friday.plusDays(2))) {
+            assertEquals(monday.toInstant().toEpochMilli(), BoomAlarm.next(now, 7, 0, 31))
+        }
+        assertEquals(friday.plusDays(1).withHour(7).toInstant().toEpochMilli(), BoomAlarm.next(friday, 7, 0, 127))
+    }
+
+    @Test
+    fun repeatAndVolumeAreCheckedBeforeWriting() {
+        val clock = byteArrayOf(1, 0, 0, 0, 0, 0, 0, 0)
+        val current = BoomAlarm.decode(clock, byteArrayOf(7, 31, 4), byteArrayOf(10, 2), 0)
+        assertEquals(SpeakerAlarm(0, 31, 4, 2), current)
+        assertTrue(runCatching { BoomAlarm.decode(clock, byteArrayOf(7, 0, 0), byteArrayOf(10, 32), 0) }.isFailure)
+        assertFalse(current.matches(current.copy(volume = 3)))
+        assertFalse(current.matches(current.copy(index = 1)))
+        assertTrue(runCatching { BoomAlarm.decode(clock, byteArrayOf(7, 127, 7), byteArrayOf(10, 2), 0) }.isFailure)
     }
 }
