@@ -16,20 +16,31 @@ use super::{
 
 pub struct OpenSCQ30Session {
     database: Arc<OpenSCQ30Database>,
+    individual_profiles: bool,
 }
 
 impl OpenSCQ30Session {
+    pub async fn with_device_profiles(mut self) -> device::Result<Self> {
+        self.database.scope_legacy_profiles().await?;
+        self.individual_profiles = true;
+        Ok(self)
+    }
+
     pub async fn export_settings(&self) -> device::Result<String> {
         Ok(self.database.export_settings().await?)
     }
     pub async fn restore_settings(&self, data: String, apply: bool) -> device::Result<()> {
-        Ok(self.database.restore_settings(data, apply).await?)
+        Ok(self
+            .database
+            .restore_profiles(data, apply, self.individual_profiles)
+            .await?)
     }
 
     /// Creates a session with an sqlite database at the specified path. The database will be created if it does not
     /// exist.
     pub async fn new(db_path: PathBuf) -> device::Result<Self> {
         Ok(Self {
+            individual_profiles: false,
             database: Arc::new(OpenSCQ30Database::new_file(db_path).await?),
         })
     }
@@ -38,6 +49,7 @@ impl OpenSCQ30Session {
     /// Creates a session with an in memory database that will not be persisted. Used for tests.
     pub async fn new_with_in_memory_db() -> device::Result<Self> {
         Ok(Self {
+            individual_profiles: false,
             database: Arc::new(OpenSCQ30Database::new_in_memory().await?),
         })
     }
@@ -124,15 +136,17 @@ impl OpenSCQ30Session {
         mac_address: MacAddr6,
     ) -> device::Result<Arc<dyn OpenSCQ30Device + Send + Sync>> {
         if let Some(paired_device) = self.database.fetch_paired_device(mac_address).await? {
+            let profiles = if self.individual_profiles {
+                self.database.for_device(mac_address)
+            } else {
+                self.database.clone()
+            };
             let registry = if paired_device.is_demo {
-                paired_device
-                    .model
-                    .demo_device_registry(self.database.clone())
-                    .await?
+                paired_device.model.demo_device_registry(profiles).await?
             } else {
                 paired_device
                     .model
-                    .device_registry(backends, self.database.clone())
+                    .device_registry(backends, profiles)
                     .await?
             };
             registry.connect(mac_address).await

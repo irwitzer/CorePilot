@@ -26,6 +26,7 @@ pub(crate) fn app_setting(id: &openscq30_lib::settings::SettingId) -> bool {
 
 #[derive(uniffi::Object)]
 pub struct OpenSCQ30Device {
+    pub(crate) address: macaddr::MacAddr6,
     pub inner: Arc<dyn LibOpenSCQ30Device + Send + Sync>,
     connection_status_callback: Arc<Mutex<Option<Arc<dyn ConnectionStatusCallback>>>>,
     connection_status_handle: JoinHandle<()>,
@@ -41,7 +42,10 @@ impl Drop for OpenSCQ30Device {
 }
 
 impl OpenSCQ30Device {
-    pub async fn new(inner: Arc<dyn LibOpenSCQ30Device + Send + Sync>) -> Self {
+    pub async fn new(
+        inner: Arc<dyn LibOpenSCQ30Device + Send + Sync>,
+        address: macaddr::MacAddr6,
+    ) -> Self {
         let connection_status_callback: Arc<Mutex<Option<Arc<dyn ConnectionStatusCallback>>>> =
             Default::default();
         let connection_status_handle = {
@@ -81,6 +85,7 @@ impl OpenSCQ30Device {
         };
         Self {
             inner,
+            address,
             connection_status_callback,
             connection_status_handle,
             watch_for_changes_callback,

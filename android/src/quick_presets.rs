@@ -11,7 +11,11 @@ impl QuickPresetsHandler {
         &self,
         device: &OpenSCQ30Device,
     ) -> Result<Vec<serializable::QuickPreset>, crate::OpenSCQ30Error> {
-        let mut quick_presets = self.inner.quick_presets(device.inner.as_ref()).await?;
+        let mut quick_presets = self
+            .inner
+            .for_device(device.address)
+            .quick_presets(device.inner.as_ref())
+            .await?;
         for preset in &mut quick_presets {
             preset
                 .fields
@@ -48,6 +52,7 @@ impl QuickPresetsHandler {
             return Ok(false);
         }
         self.inner
+            .for_device(device.address)
             .save_selection(device.inner.as_ref(), preset)
             .await?;
         Ok(true)
@@ -59,6 +64,7 @@ impl QuickPresetsHandler {
         name: &str,
     ) -> Result<(), crate::OpenSCQ30Error> {
         self.inner
+            .for_device(device.address)
             .activate_filtered(device.inner.as_ref(), name, preset_setting)
             .await
             .map_err(Into::into)
@@ -70,6 +76,7 @@ impl QuickPresetsHandler {
         name: String,
     ) -> Result<(), crate::OpenSCQ30Error> {
         self.inner
+            .for_device(device.address)
             .delete(device.inner.as_ref(), name)
             .await
             .map_err(Into::into)

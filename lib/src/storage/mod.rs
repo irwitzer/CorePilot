@@ -30,6 +30,12 @@ pub use quick_preset::{QuickPreset, QuickPresetField};
 // that owns the connection and communicate with it over a channel.
 #[derive(Debug)]
 pub struct OpenSCQ30Database {
+    worker: Arc<DatabaseWorker>,
+    owner: String,
+}
+
+#[derive(Debug)]
+struct DatabaseWorker {
     command_sender: mpsc::Sender<Command>,
     closed: Arc<Semaphore>,
 }
@@ -148,13 +154,25 @@ impl OpenSCQ30Database {
             return Err(err.into());
         };
         Ok(Self {
-            command_sender,
-            closed,
+            worker: Arc::new(DatabaseWorker {
+                command_sender,
+                closed,
+            }),
+            owner: String::new(),
+        })
+    }
+
+    /// The scope belongs to the handle, never to the shared connection. Interleaved
+    /// commands for two identical headsets cannot change one another's owner.
+    pub(crate) fn for_device(&self, address: MacAddr6) -> Arc<Self> {
+        Arc::new(Self {
+            worker: self.worker.clone(),
+            owner: address.to_string(),
         })
     }
 }
 
-impl Drop for OpenSCQ30Database {
+impl Drop for DatabaseWorker {
     fn drop(&mut self) {
         // in order to drop the sender, we need something to replace it with
         let (temp_sender, _) = mpsc::channel();
@@ -169,13 +187,13 @@ impl Drop for OpenSCQ30Database {
 
 macro_rules! commands {
     (
-        $($handler:path => fn $fn_name:ident($($arg:ident: $arg_type:ty$(,)?)*) -> $return:ty;)*
+        $($handler:path $([$owner:ident])? => fn $fn_name:ident($($arg:ident: $arg_type:ty$(,)?)*) -> $return:ty;)*
     ) => {
         #[allow(non_camel_case_types)]
         enum Command {
             $(
                 $fn_name {
-                    $($arg: $arg_type,)*
+                    $($owner: String,)? $($arg: $arg_type,)*
                     result_sender: ::tokio::sync::oneshot::Sender<$return>,
                 },
             )*
@@ -187,8 +205,8 @@ macro_rules! commands {
             fn handle_command(connection: &mut ::rusqlite::Connection, command: Command) {
                 match command {
                     $(
-                        Command::$fn_name { $($arg,)* result_sender } => {
-                            let _ = result_sender.send($handler(connection, $($arg,)*));
+                        Command::$fn_name { $($owner,)? $($arg,)* result_sender } => {
+                            let _ = result_sender.send($handler(connection, $(&$owner,)? $($arg,)*));
                         }
                     )*
                 }
@@ -199,8 +217,8 @@ macro_rules! commands {
                     &self, $($arg: $arg_type,)*
                 ) -> $return {
                     let (result_sender, result_receiver) = ::tokio::sync::oneshot::channel();
-                    self.command_sender
-                        .send(Command::$fn_name { $($arg,)* result_sender })
+                    self.worker.command_sender
+                        .send(Command::$fn_name { $($owner: self.$owner.clone(),)? $($arg,)* result_sender })
                         .expect("receiver shouldn't be dropped until self is dropped");
                     result_receiver.await.expect("abort should be impossible")
                 }
@@ -210,46 +228,48 @@ macro_rules! commands {
 }
 
 commands!(
+    snapshot::scope_legacy => fn scope_legacy_profiles() -> Result<()>;
     snapshot::export => fn export_settings() -> Result<String>;
+    snapshot::restore_impl => fn restore_profiles(data: String, apply: bool, individual: bool) -> Result<()>;
     snapshot::restore => fn restore_settings(data: String, apply: bool) -> Result<()>;
     paired_device::fetch_all => fn fetch_all_paired_devices() -> Result<Vec<PairedDevice>>;
     paired_device::fetch => fn fetch_paired_device(mac_address: MacAddr6) -> Result<Option<PairedDevice>>;
     paired_device::insert => fn insert_paired_device(paired_device: PairedDevice) -> Result<()>;
     paired_device::upsert => fn upsert_paired_device(paired_device: PairedDevice) -> Result<()>;
     paired_device::delete => fn delete_paired_device(mac_address: MacAddr6) -> Result<()>;
-    quick_preset::fetch => fn fetch_quick_preset(
+    quick_preset::fetch [owner] => fn fetch_quick_preset(
         model: DeviceModel,
         name: String,
     ) -> Result<QuickPreset>;
-    quick_preset::fetch_all => fn fetch_all_quick_presets(
+    quick_preset::fetch_all [owner] => fn fetch_all_quick_presets(
         model: DeviceModel,
     ) -> Result<Vec<QuickPreset>>;
-    quick_preset::upsert => fn upsert_quick_preset(
+    quick_preset::upsert [owner] => fn upsert_quick_preset(
         model: DeviceModel,
         quick_preset: QuickPreset,
     ) -> Result<()>;
-    quick_preset::toggle_field => fn toggle_quick_preset_field(
+    quick_preset::toggle_field [owner] => fn toggle_quick_preset_field(
         model: DeviceModel,
         name: String,
         setting_id: SettingId,
         is_enabled: bool,
     ) -> Result<()>;
-    quick_preset::delete => fn delete_quick_preset(model: DeviceModel, name: String) -> Result<()>;
-    equalizer_profile::fetch => fn fetch_equalizer_profile(
+    quick_preset::delete [owner] => fn delete_quick_preset(model: DeviceModel, name: String) -> Result<()>;
+    equalizer_profile::fetch [owner] => fn fetch_equalizer_profile(
         model: DeviceModel,
         name: String,
     ) -> Result<Vec<i16>>;
-    equalizer_profile::fetch_all => fn fetch_all_equalizer_profiles(
+    equalizer_profile::fetch_all [owner] => fn fetch_all_equalizer_profiles(
         model: DeviceModel,
     ) -> Result<Vec<(String, Vec<i16>)>>;
-    equalizer_profile::upsert => fn upsert_equalizer_profile(
+    equalizer_profile::upsert [owner] => fn upsert_equalizer_profile(
         model: DeviceModel,
         name: String,
         volume_adjustments: Vec<i16>,
     ) -> Result<()>;
-    equalizer_profile::bulk_upsert => fn upsert_equalizer_profiles(
+    equalizer_profile::bulk_upsert [owner] => fn upsert_equalizer_profiles(
         model: DeviceModel,
         name: Vec<(String, Vec<i16>)>,
     ) -> Result<()>;
-    equalizer_profile::delete => fn delete_equalizer_profile(model: DeviceModel, name: String) -> Result<()>;
+    equalizer_profile::delete [owner] => fn delete_equalizer_profile(model: DeviceModel, name: String) -> Result<()>;
 );

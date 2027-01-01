@@ -23,6 +23,10 @@ pub struct QuickPresetsHandler {
 }
 
 impl QuickPresetsHandler {
+    pub fn for_device(&self, address: macaddr::MacAddr6) -> Self {
+        Self::new(self.database.for_device(address))
+    }
+
     pub fn new(database: Arc<OpenSCQ30Database>) -> Self {
         Self { database }
     }

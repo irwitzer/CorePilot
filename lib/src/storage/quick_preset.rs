@@ -27,13 +27,15 @@ pub struct QuickPresetField {
 
 pub fn fetch(
     connection: &Connection,
+    owner: &str,
     model: DeviceModel,
     name: String,
 ) -> Result<QuickPreset, Error> {
-    let mut query = connection
-        .prepare_cached(r#"SELECT 1 FROM quick_preset WHERE device_model = ?1 AND name = ?2"#)?;
+    let mut query = connection.prepare_cached(
+        r#"SELECT 1 FROM quick_preset WHERE owner = ?1 AND device_model = ?2 AND name = ?3"#,
+    )?;
     if query
-        .query((SqliteDeviceModel(model), &name))?
+        .query((owner, SqliteDeviceModel(model), &name))?
         .next()?
         .is_none()
     {
@@ -43,10 +45,10 @@ pub fn fetch(
     }
 
     let mut query = connection.prepare_cached(
-        r#"SELECT json(value) FROM quick_preset, json_each(fields) WHERE device_model = ?1 AND name = ?2"#,
+        r#"SELECT json(value) FROM quick_preset, json_each(fields) WHERE owner = ?1 AND device_model = ?2 AND name = ?3"#,
     )?;
     let fields = query
-        .query_map((SqliteDeviceModel(model), &name), |row| {
+        .query_map((owner, SqliteDeviceModel(model), &name), |row| {
             let json = row.get_ref(0)?.as_str()?;
             match serde_json::from_str::<QuickPresetField>(json).map_err(Error::from) {
                 Ok(field) => Ok(Some(field)),
@@ -70,12 +72,16 @@ pub fn fetch(
 }
 
 #[tracing::instrument]
-pub fn fetch_all(connection: &Connection, model: DeviceModel) -> Result<Vec<QuickPreset>, Error> {
+pub fn fetch_all(
+    connection: &Connection,
+    owner: &str,
+    model: DeviceModel,
+) -> Result<Vec<QuickPreset>, Error> {
     // The LEFT JOIN ensures that we still get the names of quick presets with no fields
     let mut query = connection.prepare_cached(
-        r#"SELECT name, json(value) as fields FROM quick_preset LEFT JOIN json_each(fields) WHERE device_model = ?1 ORDER BY name"#,
+        r#"SELECT name, json(value) as fields FROM quick_preset LEFT JOIN json_each(fields) WHERE owner = ?1 AND device_model = ?2 ORDER BY name"#,
     )?;
-    let mut rows = query.query([SqliteDeviceModel(model)])?;
+    let mut rows = query.query((owner, SqliteDeviceModel(model)))?;
 
     let mut quick_presets = Vec::new();
     let mut preset_name: Option<String> = None;
@@ -133,12 +139,13 @@ pub fn fetch_all(connection: &Connection, model: DeviceModel) -> Result<Vec<Quic
 /// If it does exist, the fields will be replaced while retaining whether or not each field is enabled.
 pub fn upsert(
     connection: &mut Connection,
+    owner: &str,
     model: DeviceModel,
     mut quick_preset: QuickPreset,
 ) -> Result<(), Error> {
     // Ensure that the currently enabled fields can't change between when we read them and write them back
     let tx = connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-    let enabled_fields = enabled_fields(&tx, model, &quick_preset.name)?;
+    let enabled_fields = enabled_fields(&tx, owner, model, &quick_preset.name)?;
 
     for field in &mut quick_preset.fields {
         if enabled_fields
@@ -152,11 +159,16 @@ pub fn upsert(
     let fields_json = serde_json::to_string(&quick_preset.fields)?;
 
     tx.execute(
-        r#"INSERT INTO quick_preset (device_model, name, fields)
-                VALUES (?1, ?2, jsonb(?3))
-            ON CONFLICT(device_model, name) DO UPDATE SET
+        r#"INSERT INTO quick_preset (owner, device_model, name, fields)
+                VALUES (?1, ?2, ?3, jsonb(?4))
+            ON CONFLICT(owner, device_model, name) DO UPDATE SET
                 fields = excluded.fields"#,
-        (SqliteDeviceModel(model), quick_preset.name, fields_json),
+        (
+            owner,
+            SqliteDeviceModel(model),
+            quick_preset.name,
+            fields_json,
+        ),
     )?;
     tx.commit()?;
     Ok(())
@@ -164,6 +176,7 @@ pub fn upsert(
 
 fn enabled_fields(
     connection: &Connection,
+    owner: &str,
     model: DeviceModel,
     name: &str,
 ) -> Result<HashMap<SettingId, bool>, Error> {
@@ -174,11 +187,11 @@ fn enabled_fields(
             FROM
                 quick_preset, json_each(quick_preset.fields)
             WHERE
-                device_model = ?1 AND name = ?2"#,
+                owner = ?1 AND device_model = ?2 AND name = ?3"#,
     )?;
     statement
         .query_and_then(
-            (SqliteDeviceModel(model), name),
+            (owner, SqliteDeviceModel(model), name),
             |row: &rusqlite::Row| -> Result<_, Error> {
                 let setting_id = SettingId::from_str(row.get_ref(0)?.as_str()?)?;
                 let is_enabled: bool = row.get(1)?;
@@ -190,6 +203,7 @@ fn enabled_fields(
 
 pub fn toggle_field(
     connection: &Connection,
+    owner: &str,
     model: DeviceModel,
     name: String,
     setting_id: SettingId,
@@ -204,16 +218,16 @@ pub fn toggle_field(
             FROM
                 quick_preset, json_each(quick_preset.fields)
             WHERE
-                device_model = ?1 AND name = ?2 AND
-                value ->> 'settingId' = ?3
+                owner = ?1 AND device_model = ?2 AND name = ?3 AND
+                value ->> 'settingId' = ?4
         )
         UPDATE quick_preset
         SET
-            fields = jsonb_replace(fields, '$[' || (SELECT key FROM target_field_index) || '].isEnabled', json(?4))
+            fields = jsonb_replace(fields, '$[' || (SELECT key FROM target_field_index) || '].isEnabled', json(?5))
         WHERE
-            device_model = ?1 AND name = ?2 AND (SELECT COUNT(*) FROM target_field_index) = 1"#,
+            owner = ?1 AND device_model = ?2 AND name = ?3 AND (SELECT COUNT(*) FROM target_field_index) = 1"#,
         (
-            SqliteDeviceModel(model),
+            owner, SqliteDeviceModel(model),
             name,
             <SettingId as Into<&'static str>>::into(setting_id),
             if is_enabled { "true" } else { "false" },
@@ -230,10 +244,15 @@ pub fn toggle_field(
     }
 }
 
-pub fn delete(connection: &Connection, model: DeviceModel, name: String) -> Result<(), Error> {
+pub fn delete(
+    connection: &Connection,
+    owner: &str,
+    model: DeviceModel,
+    name: String,
+) -> Result<(), Error> {
     connection.execute(
-        r#"DELETE FROM quick_preset WHERE device_model = ?1 AND name = ?2"#,
-        (SqliteDeviceModel(model), name),
+        r#"DELETE FROM quick_preset WHERE owner = ?1 AND device_model = ?2 AND name = ?3"#,
+        (owner, SqliteDeviceModel(model), name),
     )?;
     Ok(())
 }

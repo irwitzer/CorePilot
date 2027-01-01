@@ -16,7 +16,7 @@ pub struct OpenSCQ30Session {
 pub async fn new_session(db_path: String) -> Result<OpenSCQ30Session, crate::OpenSCQ30Error> {
     let inner_session = LibSession::new(PathBuf::from(db_path)).await?;
     Ok(OpenSCQ30Session {
-        inner: inner_session,
+        inner: inner_session.with_device_profiles().await?,
     })
 }
 
@@ -26,7 +26,7 @@ pub async fn new_session_with_in_memory_db() -> Result<OpenSCQ30Session, crate::
         debug_assertions => {
             let inner_session = LibSession::new_with_in_memory_db().await?;
             Ok(OpenSCQ30Session {
-                inner: inner_session,
+                inner: inner_session.with_device_profiles().await?,
             })
         }
         _ => {
@@ -109,7 +109,7 @@ impl OpenSCQ30Session {
             .inner
             .connect_with_backends(backends.as_ref(), mac_address.0)
             .await?;
-        let wrapped_device = OpenSCQ30Device::new(device).await;
+        let wrapped_device = OpenSCQ30Device::new(device, mac_address.0).await;
         Ok(Arc::new(wrapped_device))
     }
 
