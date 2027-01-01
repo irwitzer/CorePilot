@@ -10,6 +10,10 @@ Each device has its own dashboard. Choose which controls appear, arrange them in
 2. Pair your device in Android, then select it under **Devices → Add device**.
 3. Swipe across the **Controls** header to browse devices. Tap the speaker to change Android’s media output.
 
+For Sport X20, open **Battery & device → Find device**. Remove both earbuds and keep them away from ears before confirming a one-second tone on the left or right. Wait for silence before putting them back in.
+
+If Android cannot disconnect directly, the chain button can ask the currently controlled headset to release this phone or tablet. This requires an enabled Multipoint source list with a unique match for the local Bluetooth name. The pairing stays saved.
+
 The Multipoint tile opens the headset currently playing media when Android identifies it. Use **Back** to select another headset without rerouting audio.
 
 Under **More → App settings → Audio output**, choose Android (default) or OwlSwitch for the speaker button. The separate **Audio output** Quick Settings tile always opens the OwlSwitch picker. A row marked **Select in Android** opens the system chooser or Bluetooth settings. Android decides which routes an app can switch directly.

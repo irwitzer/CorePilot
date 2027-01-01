@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Locate either Sport X20 earbud with a short, confirmed tone under Battery & device.
+- Disconnect this Android device through the current headset’s Multipoint list when Android cannot do it directly. Offer Bluetooth settings when the local source cannot be identified.
+
 - Add an optional OwlSwitch media output picker and a separate Quick Settings tile. Keep the system picker as the default.
 - Open the current output in the Multipoint tile and mark it in the device list. Back returns to the list.
 - Match companion device addresses regardless of letter case for Android 17 reconnects. Clear pending state on return from Bluetooth settings.

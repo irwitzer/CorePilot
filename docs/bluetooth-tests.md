@@ -26,6 +26,12 @@ Use the [debug build](build-android.md) on test devices you control. Record the 
 
 A rating covers the tested functions and firmware. Other drivers remain unrated until a hardware result is available.
 
+## Device actions
+
+- **Sport X20, firmware 01.65.** The locator command `10 89` takes three flags for left, right and case. A write returned an empty acknowledgement. Reading `10 09` showed `01 00 00` and `00 01 00` during independent left and right tests, then `00 00 00` after stop. The Android test on a Galaxy Tab S6 Lite also confirmed the left pulse and stop. These are device reports, not acoustic measurements. The app checks idle first, never requests the case, never retries a start and sends stop even after an uncertain start. Loss of the control link can prevent confirmation. Never test while worn.
+- **Disconnect on Android 14.** With an X20 connected to both tablet and phone, tapping the header chain on the tablet removed the tablet from the active connections. The phone remained connected and Android retained the bond. The fallback uses the current device session and the unedited Bluetooth name. The existing driver validates the connection snapshot before sending `0B 81`. It never uses the forget command. Check duplicate and missing names, which must offer Android settings instead.
+- **Speaker pairing investigation.** Both speakers answered their model-specific status request. Neither supplied a source list in response to `0B 01`. Select 4 Go returned `00` for `0B 85` and Motion Boom gave no matching response. Neither appeared during the test scan on a third phone. This is inconclusive, especially with both multipoint slots in use. No speaker pairing or stereo command is exposed.
+
 ## Collecting evidence
 
 For a debug build, run `python -I -B tools/android_trace.py --serial SERIAL ../trace.csv` with a new private output path before restarting the app. Use `--port` for a dedicated ADB server. Compare `BROWSE`, `HEADER_DRAWN` and `CONTROLS_DRAWN` for view changes. Confirm connection results independently.

@@ -12,6 +12,25 @@ import org.junit.Test
 
 class QuickSourcesTest {
     @Test
+    fun disconnectRequiresOneActiveOriginalNameEvenIfPinned() {
+        val peers = QuickSources(
+            listOf("a", "b"),
+            listOf("a", "b"),
+            mapOf("b" to "Tablet"),
+            "b",
+            mapOf(
+                "a" to "Tablet",
+                "b" to "Phone",
+            ),
+        )
+        assertEquals("a", peers.localPeer("tablet"))
+        assertNull(peers.localPeer(null))
+        assertNull(peers.copy(active = listOf("b")).localPeer("Tablet"))
+        assertNull(peers.copy(rawNames = mapOf("a" to "Tablet", "b" to "Tablet")).localPeer("Tablet"))
+        assertNull(peers.copy(active = listOf("a")).localPeer("Other"))
+    }
+
+    @Test
     fun onlyRouteToUniqueBluetoothNames() {
         val entries = listOf(AudioEntry("A", "X20", "Old", null), AudioEntry("B", "X20", "New", null))
         assertEquals("B", routeOwner(entries, "New"))
