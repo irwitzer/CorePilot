@@ -10,6 +10,8 @@ Each device has its own dashboard. Choose which controls appear, arrange them in
 2. Pair your device in Android, then select it under **Devices → Add device**.
 3. Swipe across the **Controls** header to browse devices. Tap the speaker to change Android’s media output.
 
+Tap the **i** in **Controls**. Drag the sheet up or tap **Battery & device** to see the charge levels your device reports. On a media connection, tap **Details** beside the Bluetooth codec to inspect it. When codec switching is available, the button reads **Change**.
+
 For Sport X20, open **Battery & device → Find device**. Remove both earbuds and keep them away from ears. Tap **Left** or **Right** once to start a loud search tone. Tap **Stop** and wait for silence before putting either earbud back in. Leaving the screen or pausing the app also requests a stop. A lost connection or terminated app may prevent it. Keep the earbuds out until they are silent, even if the screen has closed.
 
 In **Devices** and **Controls**, the chain manages this Android device’s Bluetooth connection. On compatible devices, the cross beside it releases or takes the control session without changing media output. Teal means OwlSwitch has control. On supported models, release control on one device before taking it on another. Automatic reconnection skips a released device while the app process stays alive.

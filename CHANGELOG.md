@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### OwlSwitch 3.65
+
+- Drag the Controls info sheet up or tap **Battery & device**. The title moves into the header as the sheet opens. Left and right earbuds appear side by side, with the case below. Devices that report one battery get a single gauge.
+- The Bluetooth codec row shows **Change** when switching is available and **Details** otherwise. Device information is grouped below the available controls.
+- Refresh translated device values when the app language changes during a connection.
+
 ### OwlSwitch 3.61
 
 - Keep separate control sessions for multiple devices, including two headsets of the same model. Release them individually, when leaving OwlSwitch or after a configurable idle period. The Multipoint tile can use an existing control session without a local media link.

@@ -1,7 +1,10 @@
 package com.oppzippy.openscq30.ui.deviceselection
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -15,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,6 +36,7 @@ import com.oppzippy.openscq30.ui.FinderRequest
 import com.oppzippy.openscq30.ui.LAB_LEARN
 import com.oppzippy.openscq30.ui.LocalProfiles
 import com.oppzippy.openscq30.ui.experiment
+import com.oppzippy.openscq30.ui.paper
 import com.oppzippy.openscq30.ui.pilotPreferences
 import com.oppzippy.openscq30.ui.tr
 import kotlinx.coroutines.CancellationException
@@ -54,7 +59,11 @@ internal fun ConnectedInspection(current: DeviceConnectionManager, model: String
 // Codec controls need a media link. The finder uses the model's control session.
 @Composable
 internal fun DeviceTools(model: String, address: String, media: Boolean, locate: suspend (FinderRequest) -> Boolean?) {
-    if (media) Block { AudioCodec(address) }
+    if (media) {
+        Column(Modifier.background(paper, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 7.dp)) {
+            AudioCodec(address)
+        }
+    }
     if (model == "SoundcoreA3968") {
         key(address) {
             val label = pilotPreferences().getString("name-$address", null)?.takeIf(String::isNotBlank)

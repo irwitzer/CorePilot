@@ -1,6 +1,7 @@
 package com.oppzippy.openscq30.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -12,9 +13,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -57,14 +60,21 @@ internal fun EarbudFinder(name: String, locate: suspend (FinderRequest) -> Boole
         }
     }
     Block {
-        Text(tr("Gerät finden", "Find device"), fontWeight = FontWeight.Bold)
-        Text(name, color = dim)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Glyph("focus", blue, 21)
+            Column(Modifier.weight(1f)) {
+                Text(tr("Gerät finden", "Find device"), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(name, color = dim, fontSize = 12.sp)
+            }
+        }
         Text(
             tr(
                 "Lauter Suchton. Beide Hörer herausnehmen und Abstand halten.",
                 "Loud tone. Remove both earbuds and keep your distance.",
             ),
             color = MaterialTheme.colorScheme.error,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (isRight in listOf(false, true)) {
@@ -115,9 +125,12 @@ internal fun EarbudFinder(name: String, locate: suspend (FinderRequest) -> Boole
                         }
                     },
                     enabled = resumed && (search == null || (selected && search?.stopping == false)),
-                    modifier = Modifier.weight(
-                        1f,
+                    modifier = Modifier.weight(1f),
+                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (selected) MaterialTheme.colorScheme.errorContainer else tint,
+                        contentColor = if (selected) MaterialTheme.colorScheme.onErrorContainer else blue,
                     ),
+                    border = null,
                 ) {
                     Text(
                         if (selected) {

@@ -663,10 +663,10 @@ internal fun Dashboard(
         DeviceInfoSheet(
             manager = manager,
             connection = connection,
-            expandable = "deviceInformation" in categories,
+            information = if ("deviceInformation" in categories) info else null,
             demo = demo,
             dismiss = { panel = "" },
-        ) { expand ->
+        ) { batteryAction ->
             val config = androidx.compose.ui.platform.LocalConfiguration.current
             if (config.screenHeightDp >= 800 && config.fontScale <= 1.3f) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -681,11 +681,7 @@ internal fun Dashboard(
                 overflow = TextOverflow.Ellipsis,
             )
             ActionRow("edit", tr("Gerätename", "Device name"), title) { editing = "device" }
-            if ("deviceInformation" in
-                categories
-            ) {
-                ActionRow("list", tr("Akku & Gerät", "Battery & device")) { expand() }
-            }
+            if ("deviceInformation" in categories) batteryAction()
             if (!demo && model.isPilotSpeaker()) {
                 val actions = LocalBluetooth.current
                 androidx.compose.material3.Button(

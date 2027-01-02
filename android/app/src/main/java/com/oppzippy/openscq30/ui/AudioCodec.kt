@@ -11,13 +11,16 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -212,10 +215,7 @@ private fun CodecDisplay(
             Text(active ?: "–", color = ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     } else {
-        Column(Modifier.fillMaxWidth().clickable { onOpen(true) }.padding(vertical = 8.dp)) {
-            Text(title, color = ink, fontWeight = FontWeight.SemiBold)
-            Text(active ?: "–", color = dim, fontSize = 14.sp)
-        }
+        CodecAction(active, lab && reading.alternatives.isNotEmpty()) { onOpen(true) }
     }
     if (open) {
         val context = LocalContext.current
@@ -311,6 +311,32 @@ internal fun CodecDialog(
                 }
                 if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
             }
+        }
+    }
+}
+
+@Composable
+internal fun CodecAction(active: String?, editable: Boolean, open: () -> Unit) {
+    val action = if (editable) tr("Ändern", "Change") else tr("Details", "Details")
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = action, onClick = open)
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph("bt", blue, 21)
+        Column(Modifier.weight(1f)) {
+            Text(tr("Bluetooth-Codec", "Bluetooth codec"), color = dim, fontSize = 13.sp)
+            Text(active ?: "–", color = ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        }
+        Row(
+            Modifier.background(tint, RoundedCornerShape(24.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(action, color = blue, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Glyph("next", blue, 16)
         }
     }
 }
