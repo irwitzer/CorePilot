@@ -78,7 +78,13 @@ internal fun ConnectToDeviceCard(
         } else {
             com.oppzippy.openscq30.lib.bindings.translateDeviceModel(model)
         }
-        DeviceTitle(title, macAddress, connected && !callsOnly && !isDemo)
+        DeviceTitle(
+            title,
+            macAddress,
+            connected && !callsOnly && !isDemo,
+            remotePower = !isDemo && com.oppzippy.openscq30.ui.isBoomTwo(basic?.name),
+            connected = connected,
+        )
         if (!isDemo && !label.equals(title, true)) {
             Text(label, fontSize = 13.sp, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -91,17 +97,23 @@ internal fun ConnectToDeviceCard(
                 details,
                 callsOnly,
                 basic == null,
-                remotePower = com.oppzippy.openscq30.ui.isBoomTwo(basic?.name),
             )
         }
     }
 }
 
 @Composable
-internal fun DeviceTitle(title: String, address: String, media: Boolean) {
+internal fun DeviceTitle(
+    title: String,
+    address: String,
+    media: Boolean,
+    remotePower: Boolean = false,
+    connected: Boolean = false,
+) {
     Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (media) OutputLabel(address)
+        if (remotePower) com.oppzippy.openscq30.ui.PowerLink(address, connected)
     }
 }
 
@@ -112,7 +124,6 @@ internal fun DeviceLinkRow(
     details: (() -> Unit)?,
     callsOnly: Boolean,
     controls: Boolean,
-    remotePower: Boolean = false,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (details != null) {
@@ -131,7 +142,6 @@ internal fun DeviceLinkRow(
             color = dim,
             maxLines = 1,
         )
-        if (remotePower) com.oppzippy.openscq30.ui.PowerLink(address, connected)
         if (controls) com.oppzippy.openscq30.ui.LocalCardControls.current(address)
         LinkButton(address, connected, callsOnly = callsOnly)
     }

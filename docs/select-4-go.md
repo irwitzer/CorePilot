@@ -27,7 +27,7 @@ Bluetooth Classic mit RFCOMM über den Dienst `0cf12d31-fac3-4553-bd80-d6832e7b3
 | Offset ab null | Bedeutung                                                                            |
 | -------------- | ------------------------------------------------------------------------------------ |
 | 0              | Lautstärke, 17 bis 19 im Versuch. App-Skala bis 31 aus der Reglerstellung abgeleitet |
-| 1              | Akkustufe 3, auch über 0103 gelesen. Keine gesicherte Umrechnung in Prozent          |
+| 1              | Akkustufe, auch über 0103 gelesen. Anzeige in fünf Segmenten          |
 | 2              | 00, Bedeutung offen                                                                  |
 | 3              | Wiedergabe 0 oder 1, mit VLC geprüft                                                 |
 | 4              | Hinweiston aus oder ein                                                              |
@@ -64,6 +64,12 @@ Die Box bestätigte Änderungen mit dem jeweiligen Code ohne Nutzdaten. Empfange
 Signature aktiv, ursprüngliche eigene Kurve erhalten, Lautstärke 19, Hinweiston aus, automatische Abschaltung aktiv bei 60 Minuten. Tablet-Ausgabe wieder Select 4 Go. Temporäre Test-App, Hörprobe, Tunnel und lokale Rohmitschnitte entfernt. Die vorher eingerichtete vollständige HCI-Protokollierung auf dem Tablet blieb aktiv.
 
 Nicht verifiziert sind andere Firmwarestände, Akkuskala beim Laden, ein direkter Quellenwechsel anhand einer Gerätekennung, die zweite Kopplung der Select 4 Go, Stereo mit zweiter Box und ein Ausschaltbefehl. Die App bietet für dieses Modell keinen ungetesteten Ausschaltbefehl an.
+
+## Anzeige in OwlSwitch
+
+Beim Vergleich auf dem Tablet lieferte die Box mit Firmware 4.3.6 dreimal die Stufe 5. Die Soundcore-App zeigte fünf gefüllte Segmente und Android meldete 100 %. OwlSwitch verwendet den Android-Prozentwert, sofern er verfügbar ist. Sonst erscheint die gemeldete Stufe auf einer Skala mit fünf Segmenten in der Akkuanzeige und unter Akku & Details. Die Schwellen für Zwischenstufen sind nicht vermessen.
+
+Unter Klang sind die vier festen Profile und die eigene Neunbandkurve verfügbar. Die Hersteller-App zeigte ein Einschaltsymbol auf der Seite der verbundenen Box. Im Menü „Weitere Einstellungen“ erschien keine Liste von Quellengeräten. Das Symbol allein bestätigt weder einen Befehl für OwlSwitch noch Fernstart aus dem ausgeschalteten Zustand.
 
 ## Kopplungsmodus
 

@@ -66,6 +66,46 @@ private fun Section(text: String) {
 }
 
 @Composable
+internal fun SelectedProduct(entry: AudioEntry, carousel: DeviceCarousel?, status: String, tag: String) {
+    Column(
+        Modifier.fillMaxWidth().background(tint.copy(alpha = .46f), RoundedCornerShape(17.dp))
+            .cycle(carousel).testTag(tag).padding(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Crossfade(
+                entry to status,
+                animationSpec = tween(155),
+                modifier = Modifier.weight(1f),
+            ) { (device, description) ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ProductArt(device.artwork(), Modifier.width(78.dp).height(66.dp), thumbnail = true)
+                    Column {
+                        Text(device.alias, color = ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(
+                            description,
+                            color = blue,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+            }
+            DeviceDots(carousel)
+        }
+    }
+}
+
+internal fun productStatus(demo: Boolean, media: Boolean, controls: Boolean) = when {
+    demo -> "Demo"
+    media && controls -> tr("Audio und Steuerung", "Audio and controls")
+    media -> tr("Audio verbunden", "Audio connected")
+    controls -> tr("Steuerung verbunden", "Controls connected")
+    else -> tr("Nicht verbunden", "Disconnected")
+}
+
+@Composable
 internal fun MoreHome(
     scroll: ScrollState,
     entry: AudioEntry?,
@@ -97,35 +137,7 @@ internal fun MoreHome(
         if (entry != null) {
             Section(tr("Geräteeinstellungen", "Device settings"))
             Block {
-                Column(
-                    Modifier.fillMaxWidth().background(tint.copy(alpha = .46f), RoundedCornerShape(17.dp))
-                        .cycle(carousel).testTag("more-device").padding(12.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Crossfade(entry, animationSpec = tween(155), modifier = Modifier.weight(1f)) { device ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                ProductArt(device.artwork(), Modifier.width(78.dp).height(66.dp), thumbnail = true)
-                                Column {
-                                    Text(device.alias, color = ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                    Text(
-                                        when {
-                                            demo -> "Demo"
-                                            media && manager != null -> tr("Audio und Steuerung", "Audio and controls")
-                                            media -> tr("Audio verbunden", "Audio connected")
-                                            else -> tr("Steuerung verbunden", "Controls connected")
-                                        },
-                                        color = blue,
-                                        fontSize = 12.sp,
-                                    )
-                                }
-                            }
-                        }
-                        DeviceDots(carousel)
-                    }
-                }
+                SelectedProduct(entry, carousel, productStatus(demo, media, manager != null), "more-device")
                 if (manager != null) {
                     val categories by manager.categoryIdsFlow.collectSettings()
                     if (manager.cards(categories).isNotEmpty()) item("tune", "cards")

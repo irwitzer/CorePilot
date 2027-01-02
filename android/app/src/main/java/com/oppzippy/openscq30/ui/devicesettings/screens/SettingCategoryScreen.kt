@@ -139,7 +139,8 @@ private fun FallbackSettingCategoryScreen(
             } else {
                 null
             }
-            val readings = remember(settings, demo, system) { deviceReadings(settings, demo, system) }
+            val readings =
+                remember(settings, demo, system, deviceModel) { deviceReadings(settings, demo, system, deviceModel) }
             ChargeSummary(deviceModel, readings.cells)
             com.oppzippy.openscq30.ui.deviceselection.ConnectedInspection(manager, deviceModel)
             DeviceFacts(readings.facts)

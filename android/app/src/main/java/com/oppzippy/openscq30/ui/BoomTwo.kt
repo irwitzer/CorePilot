@@ -48,6 +48,9 @@ internal class BoomTwo(context: Context, private val address: String) {
 
     private companion object {
         val powerLock = kotlinx.coroutines.sync.Mutex()
+
+        // Controls and Sound can overlap briefly during the tab animation.
+        val serialLock = kotlinx.coroutines.sync.Mutex()
     }
 
     suspend fun changePower(target: Boolean?): BoomReading? = powerLock.withLock {
@@ -124,22 +127,24 @@ internal class BoomTwo(context: Context, private val address: String) {
 
     // The serial channel carries a one-byte length followed by a big-endian command and its payload.
     private suspend fun <T> serial(timeoutMs: Long = 6500, block: suspend (BluetoothSocket, DataInputStream) -> T): T? =
-        request {
-            val socket = paired().createRfcommSocketToServiceRecord(standard("1101"))
-            withContext(Dispatchers.IO) {
-                // Closing the socket interrupts blocking RFCOMM connect/read on cancellation.
-                val watchdog = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-                    try {
-                        delay(timeoutMs)
-                    } finally {
-                        runCatching { socket.close() }
+        serialLock.withLock {
+            request {
+                val socket = paired().createRfcommSocketToServiceRecord(standard("1101"))
+                withContext(Dispatchers.IO) {
+                    // Closing the socket interrupts blocking RFCOMM connect/read on cancellation.
+                    val watchdog = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                        try {
+                            delay(timeoutMs)
+                        } finally {
+                            runCatching { socket.close() }
+                        }
                     }
-                }
-                try {
-                    socket.connect()
-                    block(socket, DataInputStream(socket.inputStream))
-                } finally {
-                    watchdog.cancel()
+                    try {
+                        socket.connect()
+                        block(socket, DataInputStream(socket.inputStream))
+                    } finally {
+                        watchdog.cancel()
+                    }
                 }
             }
         }

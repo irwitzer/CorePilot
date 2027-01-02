@@ -47,8 +47,13 @@ class DeviceNavigationTest : EmptyActivityTestBase() {
             }
         }
         composeRule.onNodeWithContentDescription(tr("Geräteinfo", "Device info")).performClick()
-        composeRule.onNodeWithText(tr("‹ Zurück", "‹ Back")).assertExists()
-        composeRule.onNodeWithTag("tab-Home").performClick()
+        val details = composeRule.onNodeWithText(tr("Akku & Details", "Battery & details"))
+        details.performClick()
+        composeRule.onNodeWithContentDescription(tr("Zurück", "Back")).performClick()
+        composeRule.onNodeWithText(tr("Gerätename", "Device name")).assertExists()
+        // The modal sheet covers the tab bar. Deliver the same reselect event directly.
+        composeRule.runOnIdle { tab.reselect() }
+        details.assertDoesNotExist()
         composeRule.onNodeWithTag("controls-header").assertExists()
         composeRule.onNodeWithText("ACTON").assertExists()
     }
@@ -80,7 +85,8 @@ class DeviceNavigationTest : EmptyActivityTestBase() {
         val info = composeRule.onNodeWithText(tr("Geräteinfo", "Device info"))
         repeat(2) {
             info.performClick()
-            composeRule.onNodeWithText(tr("‹ Zurück", "‹ Back")).assertExists()
+            composeRule.onNodeWithText(tr("Akku & Details", "Battery & details")).assertExists()
+            composeRule.onNodeWithContentDescription(tr("Zurück", "Back")).assertExists()
             composeRule.onNodeWithTag("tab-Devices").performClick()
             info.assertExists()
         }

@@ -80,7 +80,35 @@ internal fun DeviceInfoSheet(
     dismiss: () -> Unit,
     menu: @Composable (@Composable () -> Unit) -> Unit,
 ) {
-    val expandable = information != null
+    ProductInfoSheet(
+        information != null,
+        productImage(manager.model),
+        !demo && manager.model.isPilotSpeaker(),
+        dismiss,
+        menu,
+    ) {
+        val settings = remember(information) { information.orEmpty().toList() }
+        CompositionLocalProvider(LocalDemoX20 provides (demo && manager.model == "SoundcoreA3968")) {
+            SettingCategoryScreen(
+                connection.deviceManager,
+                manager.model,
+                "deviceInformation",
+                settings,
+                manager::setSettingValues,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun ProductInfoSheet(
+    expandable: Boolean,
+    artwork: Int?,
+    speakerActions: Boolean,
+    dismiss: () -> Unit,
+    menu: @Composable (@Composable () -> Unit) -> Unit,
+    details: @Composable () -> Unit,
+) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = !expandable)
     val scope = rememberCoroutineScope()
     var geometry by remember { mutableStateOf(SheetGeometry(0, 0)) }
@@ -115,7 +143,6 @@ internal fun DeviceInfoSheet(
         }
         Box(sheetSize.fillMaxWidth().onGloballyPositioned { parent = it }) {
             if (showing) {
-                val settings = remember(information) { information.orEmpty().toList() }
                 Column(
                     Modifier.fillMaxWidth().graphicsLayer {
                         val reveal = progress.value.phase(.24f, .88f)
@@ -135,16 +162,8 @@ internal fun DeviceInfoSheet(
                             },
                         ) { Glyph("back") }
                     }
-                    CompositionLocalProvider(LocalDemoX20 provides (demo && manager.model == "SoundcoreA3968")) {
-                        Box(Modifier.fillMaxSize().background(base).padding(horizontal = 10.dp, vertical = 10.dp)) {
-                            SettingCategoryScreen(
-                                connection.deviceManager,
-                                manager.model,
-                                "deviceInformation",
-                                settings,
-                                manager::setSettingValues,
-                            )
-                        }
+                    Box(Modifier.fillMaxSize().background(base).padding(horizontal = 10.dp, vertical = 10.dp)) {
+                        details()
                     }
                 }
             }
@@ -156,7 +175,7 @@ internal fun DeviceInfoSheet(
                 val height = sheetArtHeight(
                     visible.value.toInt(),
                     config.fontScale,
-                    !demo && manager.model.isPilotSpeaker(),
+                    speakerActions,
                 )
                 Column(
                     limit.fillMaxWidth().graphicsLayer { alpha = 1f - progress.value.phase(0f, .34f) }
@@ -166,7 +185,7 @@ internal fun DeviceInfoSheet(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (expandable && height > 0) {
-                        productImage(manager.model)?.let { ProductArt(it, Modifier.fillMaxWidth().height(height.dp)) }
+                        artwork?.let { ProductArt(it, Modifier.fillMaxWidth().height(height.dp)) }
                     }
                     menu {
                         Row(

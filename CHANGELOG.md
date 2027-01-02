@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### OwlSwitch 3.71
+
+- Swipe between devices in **Sound**, **Controls** and **More** with the same selection. Sound shows noise control, effects, presets and EQ in that order where supported. Released controls can be reacquired directly.
+- Choose BOOM 2 presets in Sound or Controls. The app checks the selected preset with the speaker.
+- Preview actual preset curves, expand long lists, and save, rename or delete custom curves. Large text and narrow screens use adaptive controls.
+- Find remote power beside the device name. Basic devices now open the same expandable info sheet. Select 4 Go can display battery segments when Android has no percentage.
+
 ### OwlSwitch 3.68
 
 - Browse connected devices in **More** and **Controls** with one shared selection. Reach app settings, appearance, backups and the shared source list without a device.

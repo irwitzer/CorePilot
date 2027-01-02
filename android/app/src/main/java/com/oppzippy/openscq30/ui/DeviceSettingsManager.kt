@@ -85,6 +85,45 @@ class DeviceSettingsManager(
         }
     }
 
+    // Add copies the active curve. Verify that the copy is present before removing the old name.
+    internal fun renameCurve(current: String, replacement: String) {
+        val id = "customEqualizerProfile"
+        fun profiles() = device.readSettings("equalizer").firstOrNull {
+            it.id == id
+        }?.value as? Setting.ModifiableSelectSetting
+        coroutineScope.launch {
+            try {
+                deviceManager.writing {
+                    val before = profiles()
+                    if (before?.value != current || current !in before.setting.options ||
+                        replacement.isBlank() || replacement in before.setting.options
+                    ) {
+                        return@writing
+                    }
+                    device.setSettingValues(
+                        listOf(SettingIdValuePair(id, ModifiableSelectCommandInner.Add(replacement).toValue())),
+                    )
+                    val saved = profiles()
+                    if (saved != null && replacement in saved.setting.options &&
+                        saved.value in listOf(current, replacement)
+                    ) {
+                        device.setSettingValues(
+                            listOf(SettingIdValuePair(id, ModifiableSelectCommandInner.Remove(current).toValue())),
+                        )
+                    } else {
+                        toastHandler.add(R.string.error_changing_settings, Toast.LENGTH_SHORT)
+                    }
+                }
+            } catch (_: OpenScq30Exception) {
+                toastHandler.add(R.string.error_changing_settings, Toast.LENGTH_SHORT)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: IllegalStateException) {
+                Log.w(TAG, "Device closed while renaming curve")
+            }
+        }
+    }
+
     internal suspend fun boomState(pause: Boolean = false): Boolean? {
         check(model.isPilotSpeaker())
         try {

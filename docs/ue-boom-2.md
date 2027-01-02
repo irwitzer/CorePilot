@@ -6,9 +6,10 @@ On a Galaxy Tab running Android 14 we tested a speaker with firmware 2.4.7 on ex
 
 ## Using the controls
 
-- In **Devices**, use the power button on the BOOM 2 card or open **Controls**. Teal means the speaker reported that it was on. White means standby or unknown. A ring marks a pending request and a brief red indicator means the change was unconfirmed. The button works over Bluetooth LE even without a media connection. After a confirmed wake, OwlSwitch waits for the media profile and requests a connection on Android 17 or later with a companion association. If the media link remains absent, tap the chain to connect manually. OwlSwitch leaves media routing to Android.
+- In **Devices**, use the power button at the right of the BOOM 2 name or open **Controls**. Teal means the speaker reported that it was on. White means standby or unknown. A ring marks a pending request and a brief red indicator means the change was unconfirmed. The button works over Bluetooth LE even without a media connection. After a confirmed wake, OwlSwitch waits for the media profile and requests a connection on Android 17 or later with a companion association. If the media link remains absent, tap the chain to connect manually. OwlSwitch leaves media routing to Android.
 - For remote power, leave Bluetooth standby enabled. If the box is unreachable, switch it on manually and refresh. Complete power loss prevents remote start.
 - Wait several seconds for a power change. The speaker can drop Bluetooth LE while changing state. OwlSwitch repeats the status read without repeating the command.
+- In **Sound** choose Signature, Podcast / Vocals, Intimate or Bass boost. The speaker confirms the active profile. The optional profile shortcut in **Controls** uses the same four settings. Opening **Sound** only reads the profile.
 - If sound profiles are unavailable, close other controllers and refresh. They may be using the serial connection.
 - The speaker reported 20% while Android estimated 30%. OwlSwitch displays the speaker reading.
 

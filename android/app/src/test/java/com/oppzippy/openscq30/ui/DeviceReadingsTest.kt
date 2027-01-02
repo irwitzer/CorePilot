@@ -35,6 +35,22 @@ class DeviceReadingsTest {
     private fun reading(key: String, raw: String, label: String = raw) = key to Setting.InformationSetting(raw, label)
 
     @Test
+    fun selectShowsSegmentsOnlyWhenNoAndroidPercentageIsAvailable() {
+        fun read(step: String, system: Int? = null, model: String = "SoundcoreA31B1") =
+            deviceReadings(listOf(reading("batteryLevel", step)), false, system, model).cells.singleOrNull()
+        for (step in 0..5) {
+            assertEquals(step, read("$step")?.segments)
+            assertNull(read("$step")?.percent)
+        }
+        assertEquals("5 / 5", read("5")?.label)
+        assertNull(read("6"))
+        assertNull(read("5", model = "other"))
+        assertEquals(91, read("5", 91)?.percent)
+        assertNull(read("5", 91)?.segments)
+        assertEquals(60, read("3/5", 91)?.percent)
+    }
+
+    @Test
     fun leftAndRightStayPairedWithTheirOwnStatus() {
         val result = deviceReadings(
             listOf(

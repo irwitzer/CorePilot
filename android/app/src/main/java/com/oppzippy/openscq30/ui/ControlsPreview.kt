@@ -33,7 +33,7 @@ import com.oppzippy.openscq30.features.soundcoredevice.ConnectionTrace
 import com.oppzippy.openscq30.features.soundcoredevice.ConnectionTrace.Event
 import com.oppzippy.openscq30.lib.wrapper.Setting
 
-internal data class Charge(val name: String, val percent: Int?, val label: String)
+internal data class Charge(val name: String, val percent: Int?, val label: String, val segments: Int? = null)
 
 /** Only presentation data is shared across swipes. Never reuse controls or open
  * another product's Bluetooth socket speculatively. Drop readings on link loss.
@@ -92,14 +92,14 @@ internal fun BatteryRow(address: String, model: String, demo: Boolean, linked: B
     val preview = LocalPreview.current
     val speaker = model.isPilotSpeaker()
     val system = if (speaker && !demo && linked) systemBattery(address) else null
-    val badges = deviceReadings(info.toList(), demo && model == "SoundcoreA3968", system).cells.map { cell ->
+    val badges = deviceReadings(info.toList(), demo && model == "SoundcoreA3968", system, model).cells.map { cell ->
         val label = when (cell.id) {
             "batteryLevelLeft" -> "L"
             "batteryLevelRight" -> "R"
             "caseBatteryLevel" -> "Case"
             else -> tr("Akku", "Battery")
         }
-        Charge(label, cell.percent, cell.label)
+        Charge(label, cell.percent, cell.label, cell.segments)
     }
     if (!demo && linked && badges.isNotEmpty()) SideEffect { preview.readings[address] = badges }
     ChargeBadges(if (linked && badges.isEmpty() && info.isEmpty()) preview.readings[address].orEmpty() else badges)
@@ -127,6 +127,24 @@ internal fun ChargeBadges(charges: List<Charge>) {
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 if (charge.name == "Case") Glyph("case", ink, 16) else Text(charge.name, fontSize = 12.sp)
+                charge.segments?.let { count ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                        repeat(5) { index ->
+                            Box(
+                                Modifier.size(3.dp, 9.dp).background(
+                                    if (index <
+                                        count
+                                    ) {
+                                        mint
+                                    } else {
+                                        dim.copy(alpha = .4f)
+                                    },
+                                    RoundedCornerShape(1.dp),
+                                ),
+                            )
+                        }
+                    }
+                }
                 charge.percent?.let { percent ->
                     Box(Modifier.size(18.dp, 10.dp).border(1.dp, dim, RoundedCornerShape(3.dp)).padding(2.dp)) {
                         Box(

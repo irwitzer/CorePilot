@@ -229,7 +229,7 @@ internal fun PilotRoot(
         if (!device.isDemo && !held && (DeviceService.lastFailure.value == device.macAddress || releasedHere) &&
             device.macAddress.uppercase() in reachable
         ) {
-            if (tab != PilotTab.More) tab = PilotTab.Home
+            if (tab != PilotTab.More && tab != PilotTab.Sound) tab = PilotTab.Home
             basicScreen = null
             fallback = device.macAddress
             return
@@ -328,7 +328,7 @@ internal fun PilotRoot(
             previousControls = connected.deviceManager.address
         }
         if (status == ConnectionStatus.Disconnected && hadConnection) {
-            if (tab == PilotTab.Home && retained == null && fallback == null && basicScreen == null) {
+            if (tab != PilotTab.Devices && retained == null && fallback == null && basicScreen == null) {
                 retained = (failedAddress ?: previousControls)?.takeIf { id ->
                     id.uppercase() in reachable && paired.orEmpty().any { !it.isDemo && it.macAddress == id }
                 }
@@ -357,7 +357,7 @@ internal fun PilotRoot(
     // Keep the registered model intact. Only the view falls back to Android audio.
     LaunchedEffect(failedAddress) {
         fallback = failedAddress?.takeIf {
-            it == attempted && tab == PilotTab.Home && retained == null && it in reachable
+            it == attempted && tab != PilotTab.Devices && basicScreen == null && retained == null && it in reachable
         }
     }
     val opening = (status as? ConnectionStatus.Connecting)?.macAddress
@@ -503,13 +503,18 @@ internal fun PilotRoot(
                                 detail = it
                             }
 
-                            screen == PilotTab.Sound && limited != null -> {
-                                val entry = entryFor(limited)
-                                com.oppzippy.openscq30.ui.deviceselection.BasicDetails(
-                                    entry,
-                                    limited.uppercase() in reachable,
-                                    close = { tab = PilotTab.Home },
-                                    registered = entry.model != null,
+                            screen == PilotTab.Sound && focused != null -> {
+                                val target = devices.find { it.macAddress == focused }
+                                SoundPage(
+                                    entry = entryFor(focused),
+                                    manager = selectedManager,
+                                    carousel = focused.takeUnless { demoSession }?.let(::carousel),
+                                    demo = demoSession,
+                                    media = focused.uppercase() in links.orEmpty(),
+                                    connecting = opening == focused || (retrying && retained == focused),
+                                    released = focused.uppercase() in released,
+                                    retry = target?.let { { choose(it, takeover = true) } },
+                                    onOpen = { detail = it },
                                 )
                             }
 
@@ -547,26 +552,22 @@ internal fun PilotRoot(
 
                             status is ConnectionStatus.Connecting || (connected != null && current == null) -> Loading()
 
-                            current != null -> key(current, screen) {
-                                if (screen == PilotTab.Sound) {
-                                    PilotSound(current) { detail = it }
-                                } else {
-                                    val demo = paired.orEmpty().any {
-                                        it.macAddress == current.address && it.isDemo
-                                    }
-                                    Dashboard(
-                                        manager = current,
-                                        connection = requireNotNull(connected),
-                                        demo = demo,
-                                        callsOnly =
-                                            current.address.uppercase() in reachable &&
-                                                current.address.uppercase() !in links.orEmpty(),
-                                        carousel = if (demo) null else carousel(current.address),
-                                        audioLinked = links?.contains(current.address.uppercase()),
-                                        onOpen = { detail = it },
-                                        disconnect = ::disconnect,
-                                    )
+                            current != null && screen == PilotTab.Home -> key(current, screen) {
+                                val demo = paired.orEmpty().any {
+                                    it.macAddress == current.address && it.isDemo
                                 }
+                                Dashboard(
+                                    manager = current,
+                                    connection = requireNotNull(connected),
+                                    demo = demo,
+                                    callsOnly =
+                                        current.address.uppercase() in reachable &&
+                                            current.address.uppercase() !in links.orEmpty(),
+                                    carousel = if (demo) null else carousel(current.address),
+                                    audioLinked = links?.contains(current.address.uppercase()),
+                                    onOpen = { detail = it },
+                                    disconnect = ::disconnect,
+                                )
                             }
 
                             else -> DisconnectedHome(

@@ -40,10 +40,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@Composable
-internal fun BoomProfiles(manager: DeviceSettingsManager, preset: Setting.SelectSetting) {
-    Text(tr("Klangprofil", "Sound profile"), fontWeight = FontWeight.Bold)
-    val labels = if (manager.model == "SoundcoreA31B1") {
+internal fun speakerProfiles(model: String, preset: Setting.SelectSetting): List<String> {
+    val labels = if (model == "SoundcoreA31B1") {
         listOf(
             preset.setting.localizedOptions.first(),
             tr("Ausgewogen", "Balanced"),
@@ -60,11 +58,7 @@ internal fun BoomProfiles(manager: DeviceSettingsManager, preset: Setting.Select
             tr("Eigen", "Custom"),
         )
     }
-    preset.setting.options.indices.chunked(3).forEach { group ->
-        Strip(group.map { labels[it] }, group.indexOf(preset.setting.options.indexOf(preset.value))) {
-            manager.setSettingValues(listOf("boomPreset" to preset.setting.options[group[it]].toValue()))
-        }
-    }
+    return preset.setting.options.indices.map { labels.getOrNull(it) ?: preset.setting.localizedOptions[it] }
 }
 
 @Composable

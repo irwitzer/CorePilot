@@ -261,6 +261,37 @@ class SettingTest : OpenSCQ30RootTestBase() {
     }
 
     @Test
+    fun soundOnSportOffersNoiseThenPresetsThenEqualizer() {
+        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3968"), openCategories = false)
+        awaitText("Multipoint")
+        composeRule.onNodeWithTag("tab-Sound").performClick()
+        awaitText("Noise control")
+        val top = composeRule.onNodeWithTag("sound-device").fetchSemanticsNode().positionInRoot.y
+        val noise = composeRule.onNodeWithText("Noise control").fetchSemanticsNode().positionInRoot.y
+        val profiles = composeRule.onNodeWithTag("sound-profiles").fetchSemanticsNode().positionInRoot.y
+        val eq = composeRule.onNodeWithTag("sound-equalizer").fetchSemanticsNode().positionInRoot.y
+        org.junit.Assert.assertTrue(top < noise && noise < profiles && profiles < eq)
+        composeRule.onNodeWithText("Equalizer").performScrollTo().assertExists()
+        composeRule.onNodeWithText("Save curve").performScrollTo().assertExists()
+    }
+
+    @Test
+    fun soundOnSelectOffersSpeakerPresetsAndNineEditableBandsWithoutNoise() {
+        addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA31B1"), openCategories = false)
+        composeRule.onNodeWithTag("tab-Sound").performClick()
+        awaitText("Bass Boost")
+        composeRule.onNodeWithText("Noise control").assertDoesNotExist()
+        composeRule.onNodeWithText("Bass Boost").performScrollTo().performClick()
+        composeRule.waitUntil(5000) {
+            composeRule.onAllNodes(hasText("Bass Boost") and isSelected()).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Save curve").performScrollTo()
+        for (hz in listOf(80, 150, 300, 600, 1200, 2500, 5000, 9800, 20000)) {
+            composeRule.onNodeWithTag("band-$hz").assertExists()
+        }
+    }
+
+    @Test
     fun remembersRightEdgeAfterChangingTabs() {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel("SoundcoreA3968"), openCategories = false)
         awaitText("Multipoint")

@@ -387,35 +387,9 @@ internal fun BoomTwoPanel(address: String, live: Boolean, onReading: (BoomReadin
                 }
 
                 CardId.SOUND_PROFILE -> if (live && state?.awake != false) {
-                    Block {
-                        Text(tr("Klangprofil", "Sound profile"), fontWeight = FontWeight.Bold)
-                        if (preset != null) {
-                            val names =
-                                listOf(
-                                    "Signature",
-                                    tr("Podcast / Gesang", "Podcast / Vocals"),
-                                    tr("Intim", "Intimate"),
-                                    tr("Bassverstärkung", "Bass boost"),
-                                )
-                            for (start in listOf(0, 2)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    for (index in start..start + 1) {
-                                        FilterChip(selected = index == preset, enabled = !locked, onClick = {
-                                            eqRequest = index
-                                            refresh++
-                                        }, label = { Text(names[index]) }, modifier = Modifier.weight(1f))
-                                    }
-                                }
-                            }
-                        } else if (!busy) {
-                            Text(
-                                tr(
-                                    "Klangprofil nicht bestätigt. Andere Steuer-App schließen und aktualisieren.",
-                                    "Sound profile unconfirmed. Close other control apps and refresh.",
-                                ),
-                                color = dim,
-                            )
-                        }
+                    BoomProfileCard(preset, busy, locked, retry = { refresh++ }) {
+                        eqRequest = it
+                        refresh++
                     }
                 }
 

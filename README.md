@@ -10,8 +10,11 @@ Each device has its own dashboard. Choose which controls appear, arrange them in
 2. Pair your device in Android, then select it under **Devices → Add device**.
 3. Swipe across the **Controls** header to browse devices. Tap the speaker to change Android’s media output.
 
-Swipe the product in **More** to browse the same connected devices in the same order as **Controls**. A media connection or a held control session qualifies. The device section disappears when nothing is selected. The disconnected start screen offers up to six saved devices, prioritizing recently observed connections.
+Swipe the product in **Sound** or **More** to browse the same connected devices in the same order as **Controls**. A media connection or a held control session qualifies. The device section disappears when nothing is selected. The disconnected start screen offers up to six saved devices, prioritizing recently observed connections.
 
+- **Sound** changes the selected device. Noise control comes first, followed by switches such as BassUp or 3D sound, presets and the equalizer. Only available controls appear. Use **Take control** to reconnect a released session. With a basic device such as ACTON, the page explains why sound controls are unavailable.
+- Select a preset to apply it. **Show all presets** expands long lists. Drag a band to edit the curve. If the bands extend beyond the screen, swipe across their labels. Save your curve and select it to rename or delete it. The BOOM 2 offers four presets in **Sound**, even when its shortcut is hidden in **Controls**.
+- Under **Devices**, remote power appears beside the device name for supported models. The controls and Bluetooth buttons stay on the lower row.
 - Use **More → Edit control cards** to drag cards by their handles or hide them with the eye button. Changes apply immediately to this device. Hiding an alarm card leaves its alarm active.
 - **More → App settings** contains the start screen, language, demo, connection preferences and notifications. **Appearance** previews the selected device, background and accent.
 - **More → Source devices** manages names, icons, visibility and order across compatible products on this phone or tablet. The list is available offline. Each product keeps its own pairings.

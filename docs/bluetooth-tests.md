@@ -111,7 +111,9 @@ On Android 17 with two paired Sport X20 sets, match the RFCOMM connection to the
 
 ### Shared device navigation and cards
 
-- With an audio-only speaker and two controlled headsets, swipe both Controls and More. Confirm the same product order and dots. Check that selecting a product in More keeps that tab open and returning to Controls preserves the choice. Power off the speaker and check that it leaves both carousels.
+- With an audio-only speaker and two controlled headsets, swipe Controls, Sound and More. Confirm the same product order and dots. Check that selecting a product in More keeps that tab open and returning to Controls preserves the choice. Power off the speaker and check that it leaves all three carousels.
+- In Sound, check noise control, available effects, presets and equalizer in that order. Release control while keeping audio, then reacquire it from Sound. A basic device should show a short explanation. Hide the BOOM 2 preset card and verify its four presets remain available in Sound.
+- At large font sizes check the noise mode labels and scroll to the last EQ band. Select a saved curve, rename it and check the same band values. Cancel a deletion, then confirm one.
 - Hide and reorder a card on one of two identical headsets. Check that the other keeps its layout. Restore the defaults. On BOOM 2, verify that Speaker, Sound profile and Alarm are independent. Hiding Alarm must not modify the schedule.
-- Verify that an unscaled speaker battery step is omitted when Android supplies no percentage. When a percentage is available, compare Controls and Battery & details.
+- Without an Android percentage, verify five-segment fallback on Select 4 Go and omit unknown unscaled readings on other models. When a percentage is available, compare Controls and Battery & details.
 - With no active device, check Source devices, Appearance and Backup & restore. Change a source label or hide it and verify that the shared list updates without changing the paired hardware.

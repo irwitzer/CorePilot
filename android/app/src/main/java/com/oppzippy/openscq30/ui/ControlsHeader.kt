@@ -275,14 +275,50 @@ internal fun LimitedControls(
 ) {
     var details by remember(LocalDeviceTab.current.revision) { mutableStateOf(false) }
     val address = entry.address
-    if (details) {
-        BasicDetails(entry, live, { details = false }, registered = entry.model != null, carousel = carousel)
-        return
+    BackHandler(enabled = !details, onBack = back)
+    val prefs = pilotPreferences()
+    var title by remember(address, entry.alias) {
+        mutableStateOf(prefs.getString("name-$address", null) ?: entry.alias)
     }
-    BackHandler(onBack = back)
-    val title = pilotPreferences().getString("name-$address", null) ?: entry.alias
+    var editing by remember(address) { mutableStateOf(false) }
     var boom by remember(address) { mutableStateOf<BoomReading?>(null) }
     val hasMedia = address.uppercase() in LocalProfiles.current.media.orEmpty()
+    val level = if (isBoomTwo(entry.name)) {
+        boom?.battery
+    } else if (live) {
+        systemBattery(address)
+    } else {
+        null
+    }
+    if (details) {
+        ProductInfoSheet(true, entry.artwork(), false, { details = false }, menu = { expand ->
+            if (level != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SingleCharge(level) }
+            Text(
+                title,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            ActionRow("edit", tr("Gerätename", "Device name"), title) { editing = true }
+            expand()
+        }) {
+            BasicDetails(entry.copy(alias = title), live, {
+                details = false
+            }, registered = entry.model != null, embedded = true, known = boom)
+        }
+    }
+    if (editing) {
+        DisplayNameDialog(
+            address = address,
+            peer = null,
+            initialName = title,
+            initialIcon = "bt",
+            demo = false,
+            dismiss = { editing = false },
+            changed = { title = prefs.getString("name-$address", null) ?: entry.alias },
+        )
+    }
     ControlsLayout(
         address,
         title,
@@ -308,7 +344,6 @@ internal fun LimitedControls(
             if (opening) {
                 ChargeBadges(LocalPreview.current.readings[address].orEmpty())
             } else if (live) {
-                val level = if (isBoomTwo(entry.name)) boom?.battery else systemBattery(address)
                 SingleCharge(level)
             }
         },

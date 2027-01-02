@@ -45,7 +45,13 @@ import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.wrapper.Setting
 import kotlinx.coroutines.launch
 
-internal data class CellReading(val id: String, val percent: Int?, val label: String, val charging: String?)
+internal data class CellReading(
+    val id: String,
+    val percent: Int?,
+    val label: String,
+    val charging: String?,
+    val segments: Int? = null,
+)
 
 private val batteries = mapOf(
     "batteryLevelLeft" to "isChargingLeft",
@@ -56,7 +62,12 @@ private val batteries = mapOf(
 
 internal data class DeviceReadings(val cells: List<CellReading>, val facts: List<Pair<String, String>>)
 
-internal fun deviceReadings(settings: List<Pair<String, Setting>>, demo: Boolean, system: Int? = null): DeviceReadings {
+internal fun deviceReadings(
+    settings: List<Pair<String, Setting>>,
+    demo: Boolean,
+    system: Int? = null,
+    model: String? = null,
+): DeviceReadings {
     val info = settings.mapNotNull { (key, value) ->
         (value as? Setting.InformationSetting)?.let { key to it }
     }.toMap().toMutableMap()
@@ -64,7 +75,11 @@ internal fun deviceReadings(settings: List<Pair<String, Setting>>, demo: Boolean
         val reading = info.remove(id) ?: return@mapNotNull null
         val percent = batteryPercent(id, reading.value, demo)
             ?: system?.takeIf { id == "batteryLevel" && it in 0..100 }
-        // Select 4 Go exposes a raw step without a documented scale. Never guess its denominator.
+        // The Select 4 Go displays five segments, not a calibrated percentage.
+        val step = reading.value.toIntOrNull()
+        if (percent == null && model == "SoundcoreA31B1" && id == "batteryLevel" && step != null && step in 0..5) {
+            return@mapNotNull CellReading(id, null, "$step / 5", info.remove(status)?.translatedValue, step)
+        }
         if (percent == null && reading.translatedValue.trim().toIntOrNull() != null) return@mapNotNull null
         CellReading(
             id,
@@ -82,7 +97,7 @@ internal fun deviceReadings(settings: List<Pair<String, Setting>>, demo: Boolean
 }
 
 @Composable
-internal fun ChargeSummary(model: String, cells: List<CellReading>) {
+internal fun ChargeSummary(model: String, cells: List<CellReading>, picture: Int? = null) {
     if (cells.isEmpty()) return
     val buds = cells.filter { it.id.endsWith("Left") || it.id.endsWith("Right") }
     val shape = RoundedCornerShape(24.dp)
@@ -110,8 +125,10 @@ internal fun ChargeSummary(model: String, cells: List<CellReading>) {
                             left -> tr("Links", "Left")
                             else -> tr("Rechts", "Right")
                         }
-                        ChargeDial(cell.percent) {
+                        ChargeDial(cell.percent ?: cell.segments?.times(20)) {
                             when {
+                                single && picture != null -> ProductArt(picture, Modifier.size(65.dp))
+
                                 single && productImage(model) != null ->
                                     ProductArt(requireNotNull(productImage(model)), Modifier.size(65.dp))
 

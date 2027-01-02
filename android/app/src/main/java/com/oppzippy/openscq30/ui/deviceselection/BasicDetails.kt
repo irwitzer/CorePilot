@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -34,21 +35,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.oppzippy.openscq30.ui.Block
+import com.oppzippy.openscq30.ui.BoomReading
 import com.oppzippy.openscq30.ui.BoomTwoPanel
+import com.oppzippy.openscq30.ui.CellReading
+import com.oppzippy.openscq30.ui.ChargeSummary
 import com.oppzippy.openscq30.ui.DeviceCarousel
 import com.oppzippy.openscq30.ui.DeviceDots
+import com.oppzippy.openscq30.ui.DeviceFacts
+import com.oppzippy.openscq30.ui.Glyph
 import com.oppzippy.openscq30.ui.LinkButton
 import com.oppzippy.openscq30.ui.LocalBluetooth
 import com.oppzippy.openscq30.ui.OutputButton
 import com.oppzippy.openscq30.ui.ProductArt
+import com.oppzippy.openscq30.ui.base
 import com.oppzippy.openscq30.ui.cycle
+import com.oppzippy.openscq30.ui.dim
 import com.oppzippy.openscq30.ui.isBoomTwo
 import com.oppzippy.openscq30.ui.linkColor
 import com.oppzippy.openscq30.ui.pilotPreferences
 import com.oppzippy.openscq30.ui.rememberAudioConnect
+import com.oppzippy.openscq30.ui.systemBattery
 import com.oppzippy.openscq30.ui.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +79,8 @@ internal fun BasicDetails(
     carousel: DeviceCarousel? = null,
     retry: (() -> Unit)? = null,
     remove: (() -> Unit)? = null,
+    embedded: Boolean = false,
+    known: BoomReading? = null,
 ) {
     val context = LocalContext.current
     val prefs = pilotPreferences()
@@ -95,42 +109,73 @@ internal fun BasicDetails(
         }
         onStopOrDispose { job?.cancel() }
     }
-    androidx.activity.compose.BackHandler(onBack = close)
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    if (!embedded) androidx.activity.compose.BackHandler(onBack = close)
+    val ue = isBoomTwo(entry.name)
+    val reading by androidx.compose.runtime.produceState(known, address, live, known) {
+        value = known ?: if (ue) com.oppzippy.openscq30.ui.BoomTwo(context, address).power() else null
+    }
+    val battery = reading?.battery ?: if (live) systemBattery(address) else null
+    Surface(Modifier.fillMaxSize(), color = base) {
         Column(
-            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            (if (embedded) Modifier else Modifier.safeDrawingPadding().padding(horizontal = 12.dp))
+                .verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            TextButton(onClick = close, modifier = Modifier.align(Alignment.Start)) {
-                Text(tr("‹ Zurück", "‹ Back"))
-            }
-            ProductArt(entry.artwork(), Modifier.fillMaxWidth().height(126.dp).cycle(carousel))
-            DeviceDots(carousel)
-            Text(name ?: alias, style = MaterialTheme.typography.headlineSmall)
-            Text(
-                if (live) {
-                    tr(
-                        "Bluetooth verbunden",
-                        "Bluetooth connected",
-                    )
-                } else {
-                    tr("Nicht verbunden", "Disconnected")
-                },
-            )
-            if (isBoomTwo(entry.name)) {
-                val reading by androidx.compose.runtime.produceState<com.oppzippy.openscq30.ui.BoomReading?>(
-                    null,
-                    address,
-                    live,
-                ) {
-                    value = com.oppzippy.openscq30.ui.BoomTwo(context, address).power()
+            if (!embedded) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = close,
+                        modifier = Modifier.semantics {
+                            contentDescription =
+                                tr("Zurück", "Back")
+                        },
+                    ) {
+                        Glyph("back")
+                    }
+                    Text(tr("Akku & Details", "Battery & details"), style = MaterialTheme.typography.titleLarge)
                 }
-                com.oppzippy.openscq30.ui.SingleCharge(reading?.battery)
-                reading?.firmware?.let { Text("Firmware $it", color = com.oppzippy.openscq30.ui.dim) }
-            } else {
-                Text(tr("Basismodus · Android verwaltet die Kopplung.", "Basic mode · Android manages pairing."))
             }
+            if (battery != null && battery in 0..100) {
+                ChargeSummary(
+                    entry.model.orEmpty(),
+                    listOf(CellReading("batteryLevel", battery, "$battery %", null)),
+                    entry.artwork(),
+                )
+            }
+            Block {
+                Row(Modifier.fillMaxWidth().cycle(carousel), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(name ?: alias, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (live) {
+                                tr("Bluetooth verbunden", "Bluetooth connected")
+                            } else {
+                                tr("Nicht verbunden", "Disconnected")
+                            },
+                            color = dim,
+                        )
+                    }
+                    if (battery ==
+                        null
+                    ) {
+                        ProductArt(
+                            entry.artwork(),
+                            Modifier.height(54.dp).then(Modifier.weight(.5f)),
+                            thumbnail = true,
+                        )
+                    }
+                    DeviceDots(carousel)
+                }
+                if (!registered &&
+                    !ue
+                ) {
+                    Text(
+                        tr("Basismodus · Android verwaltet die Kopplung.", "Basic mode · Android manages pairing."),
+                        color = dim,
+                    )
+                }
+            }
+            reading?.firmware?.let { DeviceFacts(listOf("firmwareVersion" to it)) }
             if (retry != null) {
                 Text(
                     if (live) {
@@ -148,60 +193,56 @@ internal fun BasicDetails(
                 Button(onClick = upgrade) { Text(tr("Modellsteuerung einrichten", "Enable model controls")) }
             }
             if (live) {
-                if (!isBoomTwo(entry.name)) {
-                    com.oppzippy.openscq30.ui.systemBattery(address)?.let {
-                        com.oppzippy.openscq30.ui.SingleCharge(it)
-                    }
-                }
                 com.oppzippy.openscq30.ui.AudioCodec(address)
             }
             if (!registered && !isBoomTwo(entry.name)) CapabilityPanel(address, live, label = entry.name)
-            HorizontalDivider()
-            if (live) {
-                Text(
-                    if (output) {
-                        tr("Android-Medienausgabe aktiv", "Android media output active")
-                    } else {
-                        tr("Medienausgabe nicht eindeutig zugeordnet", "Media route not confirmed")
-                    },
-                )
-            }
-            if (output && audio != null) {
-                Text(
-                    if (playing) {
-                        tr(
-                            "Wiedergabe aktiv",
-                            "Playing",
-                        )
-                    } else {
-                        tr("Keine aktive Musik", "No music playing")
-                    },
-                )
-                Row {
-                    OutlinedButton(onClick = {
-                        if (live && audio.isOutput(address, context)) {
-                            runCatching {
-                                for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
-                                    audio.dispatchMediaKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+            Block {
+                if (live) {
+                    Text(
+                        if (output) {
+                            tr("Android-Medienausgabe aktiv", "Android media output active")
+                        } else {
+                            tr("Medienausgabe nicht eindeutig zugeordnet", "Media route not confirmed")
+                        },
+                    )
+                }
+                if (output && audio != null) {
+                    Text(
+                        if (playing) {
+                            tr(
+                                "Wiedergabe aktiv",
+                                "Playing",
+                            )
+                        } else {
+                            tr("Keine aktive Musik", "No music playing")
+                        },
+                    )
+                    Row {
+                        OutlinedButton(onClick = {
+                            if (live && audio.isOutput(address, context)) {
+                                runCatching {
+                                    for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                                        audio.dispatchMediaKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+                                    }
                                 }
                             }
-                        }
-                    }) { Text("Play / Pause") }
+                        }) { Text("Play / Pause") }
+                    }
                 }
-            }
-            TextButton(onClick = { editing = true }) { Text(tr("Anzeigename", "Display name")) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LinkButton(address, live, dashboard = carousel != null)
-                if (live) OutputButton(address)
-            }
-            LocalBluetooth.current.message(address)?.let { Text(it, color = linkColor(address)) }
-            TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) {
-                Text(tr("Bluetooth-Einstellungen", "Bluetooth settings"))
-            }
-            if (remove != null) {
-                TextButton(onClick = {
-                    deleting = true
-                }) { Text(tr("Aus OwlSwitch entfernen", "Remove from OwlSwitch")) }
+                if (!embedded) TextButton(onClick = { editing = true }) { Text(tr("Anzeigename", "Display name")) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LinkButton(address, live, dashboard = carousel != null)
+                    if (live) OutputButton(address)
+                }
+                LocalBluetooth.current.message(address)?.let { Text(it, color = linkColor(address)) }
+                TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) {
+                    Text(tr("Bluetooth-Einstellungen", "Bluetooth settings"))
+                }
+                if (remove != null) {
+                    TextButton(onClick = {
+                        deleting = true
+                    }) { Text(tr("Aus OwlSwitch entfernen", "Remove from OwlSwitch")) }
+                }
             }
         }
     }

@@ -34,7 +34,15 @@ internal fun PageMotion(tab: PilotTab, page: String?, content: @Composable (Pilo
                 else -> 1
             }
             if (oldPage == null && newPage == null) {
-                (fadeIn(tween(140)) togetherWith fadeOut(tween(110))).using(null)
+                // Keep the outgoing tab visible as the new surface settles.
+                (
+                    (slideInHorizontally(tween(165)) { direction * it / 22 } + fadeIn(tween(135))) togetherWith
+                        (
+                            slideOutHorizontally(tween(145)) {
+                                -direction * it / 28
+                            } + fadeOut(tween(125, delayMillis = 20))
+                            )
+                    ).using(null)
             } else {
                 (pageEnter(direction) togetherWith pageExit(direction)).using(null)
             }
