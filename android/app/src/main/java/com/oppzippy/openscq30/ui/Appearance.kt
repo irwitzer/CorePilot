@@ -106,8 +106,8 @@ internal fun Appearance(dark: Boolean, accent: Accent, preview: @Composable () -
         prefs.edit().putString("graphic", art.name).apply()
     }
     androidx.compose.material3.TextButton(onClick = {
-        sky = Sky.Ocean
-        art = Artwork.Halo
+        sky = Sky.Ember
+        art = Artwork.Stars
         prefs.edit().putString("sky", sky.name).putString("graphic", art.name).apply()
         onAccent(Accent.Petrol)
     }) {

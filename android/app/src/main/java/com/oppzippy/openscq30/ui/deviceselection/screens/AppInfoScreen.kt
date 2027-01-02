@@ -90,7 +90,14 @@ fun AppInfoScreen(onBackClick: () -> Unit) {
             ) {
                 item {
                     Block {
-                        Text(owlSwitchLabel, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = mint)
+                        Text("$owlSwitchLabel · Beta", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = mint)
+                        Text(
+                            tr(
+                                "Android 17 empfohlen. Ab Android 8.0 nutzbar. Auf älteren Geräten habe ich einzelne Funktionen getestet. Direktes Verbinden über die App erfordert Android 17 oder neuer.",
+                                "Android 17 recommended. Requires Android 8.0 or later. I’ve tested selected features on older devices. Connecting directly from the app requires Android 17 or later.",
+                            ),
+                        )
+                        Text(tr("Sprachen · Deutsch und Englisch", "Languages · English and German"))
                         Text(
                             tr(
                                 "OwlSwitch ist eine quelloffene Android-App zur Steuerung von Bluetooth-Audiogeräten. Du kannst das Projekt auf GitHub forken und selbst weiterentwickeln.",
@@ -148,6 +155,12 @@ fun AppInfoScreen(onBackClick: () -> Unit) {
                             tr(
                                 "Das unabhängige Projekt OpenSCQ30 pflegt und erweitert die Unterstützung für Soundcore-Geräte. Ich bin an seiner Entwicklung nicht beteiligt. Bitte melde gerätespezifische Fehler und neue Erkenntnisse zu Bluetooth-Protokollen direkt dort.",
                                 "The independent OpenSCQ30 project maintains and extends support for Soundcore devices. I’m not involved in its development. Please report device-specific issues and share Bluetooth protocol findings directly with OpenSCQ30.",
+                            ),
+                        )
+                        Text(
+                            tr(
+                                "OwlSwitch bietet bewusst nur einen Teil der Funktionen von OpenSCQ30. Weitere Funktionen für kompatible Geräte findest du in der App von Kyle Scheuing.",
+                                "OwlSwitch intentionally supports a subset of OpenSCQ30 features. For more controls on compatible devices, try Kyle Scheuing’s OpenSCQ30 app.",
                             ),
                         )
                         ActionRow("bt", tr("OpenSCQ30 auf GitHub", "OpenSCQ30 on GitHub")) { open(UPSTREAM) }

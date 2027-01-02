@@ -106,8 +106,7 @@ class Preferences @Inject constructor(@ApplicationContext context: Context) {
         preferences.registerOnSharedPreferenceChangeListener(onChangeListener)
     }
 
-    // Preserve explicit opt-in on older installations. New installs only
-    // connect while the app is visible until background discovery is chosen.
+    // Older installations may only have the original autoConnect key.
     var backgroundAutoConnect: Boolean
         get() = preferences.getBoolean(PREFERENCE_AUTO_CONNECT, true) &&
             preferences.getBoolean("backgroundConnect", preferences.getBoolean(PREFERENCE_AUTO_CONNECT, false))

@@ -20,7 +20,8 @@ internal const val LAB = "lab"
 internal const val LAB_PEERS = "lab-multipoint"
 internal const val LAB_CODEC = "lab-codec"
 internal const val LAB_LEARN = "lab-learning"
-internal val labFlags = setOf(LAB, LAB_PEERS, LAB_CODEC, LAB_LEARN)
+internal const val LAB_PRESETS = "lab-presets"
+internal val labFlags = setOf(LAB, LAB_PEERS, LAB_CODEC, LAB_LEARN, LAB_PRESETS)
 
 internal fun SharedPreferences.experiment(key: String) = getBoolean(LAB, false) && getBoolean(key, false)
 
@@ -46,6 +47,7 @@ internal fun LabSettings() {
                     listOf(
                         LAB_PEERS to "Multipoint Beta",
                         LAB_CODEC to tr("A2DP-Codec wechseln", "Change A2DP codec"),
+                        LAB_PRESETS to tr("Schnellprofile", "Quick presets"),
                         LAB_LEARN to tr("Gerät untersuchen", "Investigate device"),
                     ).forEach { (key, title) ->
                         var checked by remember(key) { mutableStateOf(prefs.getBoolean(key, false)) }

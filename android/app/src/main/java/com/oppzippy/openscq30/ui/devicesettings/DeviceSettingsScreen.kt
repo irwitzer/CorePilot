@@ -28,6 +28,7 @@ import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.wrapper.QuickPreset
 import com.oppzippy.openscq30.lib.wrapper.Setting
 import com.oppzippy.openscq30.lib.wrapper.Value
+import com.oppzippy.openscq30.ui.LAB_PRESETS
 import com.oppzippy.openscq30.ui.collectSettings
 import com.oppzippy.openscq30.ui.devicesettings.screens.CategorySelectionScreen
 import com.oppzippy.openscq30.ui.devicesettings.screens.Disconnected
@@ -36,6 +37,8 @@ import com.oppzippy.openscq30.ui.devicesettings.screens.MigrateLegacyEqualizerPr
 import com.oppzippy.openscq30.ui.devicesettings.screens.QuickPresetsScreen
 import com.oppzippy.openscq30.ui.devicesettings.screens.SettingCategoryScreen
 import com.oppzippy.openscq30.ui.devicesettings.screens.StatusNotificationScreen
+import com.oppzippy.openscq30.ui.experiment
+import com.oppzippy.openscq30.ui.pilotPreferences
 import com.oppzippy.openscq30.ui.tr
 import com.oppzippy.openscq30.ui.utils.Loading
 import kotlinx.coroutines.flow.Flow
@@ -118,7 +121,8 @@ private fun DeviceSettingsNavigationScreen(
         categoryIds.filterNot {
             it == "dualConnections"
         }.map { Screen.SettingsCategory(it).screenInfo() }.toMutableList()
-    listedScreens.add(Screen.QuickPresets.screenInfo)
+    val presetsEnabled = pilotPreferences().experiment(LAB_PRESETS)
+    if (presetsEnabled) listedScreens.add(Screen.QuickPresets.screenInfo)
     listedScreens.add(Screen.StatusNotification.screenInfo)
     listedScreens.add(Screen.MigrateLegacyEqualizerProfiles.screenInfo)
 
@@ -189,7 +193,8 @@ private fun DeviceSettingsNavigationScreen(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = initial ?: Screen.ScreenSelection,
+            startDestination = initial?.takeUnless { it == Screen.QuickPresets && !presetsEnabled }
+                ?: Screen.ScreenSelection,
             modifier = Modifier
                 .padding(innerPadding)
                 .padding(horizontal = 8.dp),
@@ -267,7 +272,7 @@ private fun DeviceSettingsNavigationScreen(
                     featuredSettingSlots = featuredSettingSlots,
                     onFeaturedSettingSlotChange = onFeaturedSettingSlotChange,
                     quickPresets = quickPresets.filter { com.oppzippy.openscq30.ui.canActivate(it) }.map { it.name },
-                    quickPresetSlots = quickPresetSlots,
+                    quickPresetSlots = if (presetsEnabled) quickPresetSlots else emptyList(),
                     onQuickPresetSlotChange = onQuickPresetSlotChange,
                 )
             }

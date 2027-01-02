@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### OwlSwitch 3.73
+
+- New installations open Controls with the Petrol accent, Ember background and Stars artwork. The app follows the system theme and starts in German on German devices or English otherwise.
+- Auto-connect, background connections, persistent connection status and the OwlSwitch audio output dialog are enabled on new installations. Android permissions still apply.
+- Quick presets are now optional under **More → App settings → OwlSwitch Lab**. New installations enable Lab and A2DP codec selection. Quick presets, Multipoint Beta and device investigation start off.
+- About OwlSwitch now explains the beta status, the Android 17 recommendation and the differences from OpenSCQ30.
+
 ### OwlSwitch 3.72
 
 - On Android 17 and later, tap the chain to connect a paired device directly. Confirm access to that device once if Android asks. A failed direct connection leaves Bluetooth settings optional.

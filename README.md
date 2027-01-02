@@ -1,12 +1,18 @@
-# OwlSwitch
+# OwlSwitch · Beta
 
 OwlSwitch is an open-source Android app for managing Bluetooth headphones and speakers. On a compatible Multipoint headset, you can keep your phone connected and switch the second connection from your laptop to your tablet directly from Android’s Quick Settings.
 
 Each device has its own dashboard. Choose which controls appear, arrange them in the order you use them and save presets for noise cancellation, EQ and other settings your device supports.
 
+**Android 17 or later is recommended** for the widest range of Bluetooth controls, including direct connections to paired devices. OwlSwitch runs on Android 8.0 and later. I’ve tested selected features on older devices. Available controls also depend on your phone and audio device.
+
+**Languages** · English and German. OwlSwitch starts in German if your device is set to German and in English otherwise.
+
+OwlSwitch is an ongoing beta. It deliberately offers a subset of the features in [Kyle Scheuing’s OpenSCQ30 app](https://github.com/Oppzippy/OpenSCQ30). If you need a control that’s missing here, check OpenSCQ30 for your model.
+
 ## Getting started
 
-1. [Build and install OwlSwitch](docs/build-android.md). You can explore the built-in demo without any audio hardware.
+1. [Build and install OwlSwitch](docs/build-android.md). You can explore the built-in demo without any audio hardware. It hides when you add your first real device. You can show it again in **More → App settings**.
 2. Pair your device in Android, then select it under **Devices → Add device**.
 3. Swipe across the **Controls** header to browse devices. Tap the speaker to change Android’s media output.
 
@@ -17,6 +23,7 @@ Swipe the product in **Sound** or **More** to browse the same connected devices 
 - Under **Devices**, remote power appears beside the device name for supported models. The controls and Bluetooth buttons stay on the lower row.
 - Use **More → Edit control cards** to drag cards by their handles or hide them with the eye button. Changes apply immediately to this device. Hiding an alarm card leaves its alarm active.
 - **More → App settings** contains the start screen, language, demo, connection preferences and notifications. **Appearance** previews the selected device, background and accent.
+- **More → App settings → OwlSwitch Lab** includes **Quick presets**. Turn it on to show the card in **Controls** and the editor in **More**. Turning it off keeps your saved presets. Sound presets and EQ remain available independently.
 - **More → Source devices** manages names, icons, visibility and order across compatible products on this phone or tablet. The list is available offline. Each product keeps its own pairings.
 - **Automation & sounds** includes the power-off timer and device tones where supported.
 
@@ -25,6 +32,8 @@ Tap the **i** in **Controls**. Drag the sheet up or tap **Battery & details** to
 For Sport X20, open **Battery & details → Find device**. Remove both earbuds and keep them away from ears. Tap **Left** or **Right** once to start a loud search tone. Tap **Stop** and wait for silence before putting either earbud back in. Leaving the screen or pausing the app also requests a stop. A lost connection or terminated app may prevent it. Keep the earbuds out until they are silent, even if the screen has closed.
 
 In **Devices** and **Controls**, the chain manages this Android device’s Bluetooth connection. On compatible devices, the cross beside it releases or takes the control session without changing media output. Teal means OwlSwitch has control. On supported models, release control on one device before taking it on another. Automatic reconnection skips a released device while the app process stays alive.
+
+On new installations, auto-connect and background connections are enabled. Android controls whether the persistent notification is visible. Connecting after a restart is optional.
 
 OwlSwitch can keep several devices under control while you move between dashboards. Android sets a separate limit for simultaneous audio links. In **App settings → Release controls automatically**, choose Never (default), on leaving the app, or 2, 5, 15, 30 or 60 minutes of inactivity. This preference applies to this installation. Each device has its own timer.
 
@@ -36,7 +45,7 @@ Direct disconnection also requires Android 17 and a companion association. When 
 
 The Multipoint tile opens the headset currently playing media when Android identifies it. Use **Back** to select another headset without rerouting audio.
 
-Under **More → App settings → Audio output**, choose Android (default) or OwlSwitch for the speaker button. The **Audio output** tile also checks for direct switching. On Android 11 and later, OwlSwitch checks the system routes exposed by the device. It requests Nearby devices access when needed for Bluetooth route discovery. If destinations cannot be identified and selected directly, Android’s chooser or Bluetooth settings open immediately. The picker verifies a transfer against the system controller. A failed transfer stays in the picker.
+Under **More → App settings → Audio output dialog**, choose OwlSwitch (default on new installations) or Android for the speaker button. The **Audio output** tile also checks for direct switching. On Android 11 and later, OwlSwitch checks the system routes exposed by the device. It requests Nearby devices access when needed for Bluetooth route discovery. If destinations cannot be identified and selected directly, Android’s chooser or Bluetooth settings open immediately. The picker verifies a transfer against the system controller. A failed transfer stays in the picker.
 
 A source marked **Not reported here** is saved in the app but missing from this headset’s current list. An **Unknown source** shows the last two address bytes until a name becomes available. Removing it from the list keeps the hardware pairing. Use **Restore** under **Source devices** to show it again.
 

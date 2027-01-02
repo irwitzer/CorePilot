@@ -74,7 +74,7 @@ class NotificationTest : OpenSCQ30RootTestBase() {
 
     private fun connect(model: String = "SoundcoreA3968") {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel(model), openCategories = false)
-        awaitText("Quick presets")
+        composeRule.waitUntil(8000) { DeviceService.current.value != null }
         composeRule.waitUntil(8000) { note(DeviceService.NOTIFICATION_ID) != null }
     }
 

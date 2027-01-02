@@ -72,7 +72,9 @@ class SettingTest : OpenSCQ30RootTestBase() {
 
     private fun verifyVolumeExclusion(model: String) {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel(model), openCategories = false)
-        awaitText("Quick presets")
+        composeRule.waitUntil(8000) {
+            com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService.current.value != null
+        }
         val device = requireNotNull(
             com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService.current.value,
         ).device
@@ -93,7 +95,9 @@ class SettingTest : OpenSCQ30RootTestBase() {
 
     private fun verifyPreset(model: String, values: Map<String, com.oppzippy.openscq30.lib.wrapper.Value>) {
         addAndConnectToDemoDevice(composeRule, translateDeviceModel(model), openCategories = false)
-        awaitText("Quick presets")
+        composeRule.waitUntil(8000) {
+            com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService.current.value != null
+        }
         val device = requireNotNull(
             com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService.current.value,
         ).device
@@ -198,7 +202,7 @@ class SettingTest : OpenSCQ30RootTestBase() {
         awaitText("Start demo")
         composeRule.onNodeWithText("More").performClick()
         composeRule.onNodeWithText("About OwlSwitch").performScrollTo().performClick()
-        val version = "OwlSwitch " + BuildConfig.VERSION_NAME
+        val version = "OwlSwitch " + BuildConfig.VERSION_NAME + " · Beta"
         awaitText(version)
         val overview = composeRule.onNodeWithTag("about-list")
         for (text in listOf("Report an OwlSwitch bug", "OpenSCQ30 on GitHub", "Sponsor Kyle on GitHub")) {

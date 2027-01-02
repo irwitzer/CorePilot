@@ -117,7 +117,7 @@ internal fun DeviceSettingsManager.cards(categories: List<String>): Set<CardId> 
         }
         if (isSpeakerWithPlayback(model, misc) && beta) add(CardId.EXPERIMENT)
         if (misc["autoPowerOff"] is Setting.SelectSetting) add(CardId.TIMER)
-        add(CardId.PRESETS)
+        if (pilotPreferences().experiment(LAB_PRESETS)) add(CardId.PRESETS)
         if ("buttonConfiguration" in categories) add(CardId.BUTTONS)
         if (misc["voicePrompt"] is Setting.ToggleSetting ||
             misc["touchTone"] is Setting.ToggleSetting

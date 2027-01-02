@@ -1,7 +1,14 @@
 package com.oppzippy.openscq30
 
 import android.app.Application
+import android.content.SharedPreferences
+import android.os.Build
+import androidx.core.content.edit
 import com.oppzippy.openscq30.lib.bindings.LanguageIdentifier
+import com.oppzippy.openscq30.ui.Artwork
+import com.oppzippy.openscq30.ui.LAB
+import com.oppzippy.openscq30.ui.LAB_CODEC
+import com.oppzippy.openscq30.ui.Sky
 import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
@@ -9,13 +16,41 @@ class OpenSCQ30Application : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        val language = getSharedPreferences("pilot", 0).getString("language", null)
-        if (language != null && android.os.Build.VERSION.SDK_INT < 33) {
+        val pilot = getSharedPreferences("pilot", 0)
+        val fresh = initializeDefaults(pilot, getSharedPreferences("preferences", 0))
+        val language = pilot.getString("language", null)
+        if (fresh && Build.VERSION.SDK_INT >= 33) {
+            val manager = getSystemService(android.app.LocaleManager::class.java) ?: return
+            if (manager.applicationLocales.isEmpty) {
+                manager.applicationLocales = android.os.LocaleList.forLanguageTags(
+                    initialLanguage(manager.systemLocales[0].language),
+                )
+            }
+        } else if (Build.VERSION.SDK_INT < 33) {
+            val tag = language ?: initialLanguage(resources.configuration.locales[0].language)
             androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
-                androidx.core.os.LocaleListCompat.forLanguageTags(language),
+                androidx.core.os.LocaleListCompat.forLanguageTags(tag),
             )
         }
     }
+}
+
+internal fun initialLanguage(language: String) = if (language == "de") "de" else "en"
+
+// Seed only an empty installation. Older backups and updates keep their implicit defaults.
+internal fun initializeDefaults(pilot: SharedPreferences, preferences: SharedPreferences): Boolean {
+    if (pilot.all.isNotEmpty() || preferences.all.isNotEmpty()) return false
+    preferences.edit { putBoolean("backgroundConnect", true) }
+    pilot.edit {
+        putString("sky", Sky.Ember.name)
+        putString("graphic", Artwork.Stars.name)
+        putBoolean(LAB, true)
+        putBoolean(LAB_CODEC, true)
+        putBoolean("custom-output", true)
+        putBoolean("permanent", true)
+        // Leave show-demo absent until the first real device or an explicit user choice.
+    }
+    return true
 }
 
 // Android may start this process only to refresh a tile or deliver a boot broadcast.

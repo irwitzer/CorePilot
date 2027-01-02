@@ -60,7 +60,7 @@ internal fun QuickSettings(background: Boolean, permanent: Boolean, update: (Boo
         onPauseOrDispose { }
     }
     Block {
-        Text(tr("Audioausgabe", "Audio output"), fontWeight = FontWeight.Bold)
+        Text(tr("Audioausgabe-Dialog", "Audio output dialog"), fontWeight = FontWeight.Bold)
         var custom by remember { mutableStateOf(prefs.getBoolean("custom-output", false)) }
         Strip(listOf("Android", "OwlSwitch"), if (custom) 1 else 0) {
             custom = it == 1

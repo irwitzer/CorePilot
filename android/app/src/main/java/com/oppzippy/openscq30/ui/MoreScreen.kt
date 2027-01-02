@@ -147,7 +147,7 @@ internal fun MoreHome(
                         "buttonConfiguration" to "tap",
                     )
                     rows.forEach { (id, icon) -> if (id in categories) item(icon, id) }
-                    item("star", "profiles")
+                    if (pilotPreferences().experiment(LAB_PRESETS)) item("star", "profiles")
                     categories.distinct().filterNot {
                         it in rows || it in setOf("dualConnections", "equalizerImportExport", "equalizer", "soundModes")
                     }.forEach { item("list", it) }
