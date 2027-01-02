@@ -205,8 +205,7 @@ class QuickActivity : ComponentActivity() {
             val persistent = settings.backgroundAutoConnect || prefs.getBoolean("permanent", false)
             val service = Intent(this@QuickActivity, DeviceService::class.java)
                 .putExtra(DeviceService.INTENT_EXTRA_MAC_ADDRESS, address)
-                .putExtra(DeviceService.PERSISTENT, persistent)
-            if (persistent) startForegroundService(service) else startService(service)
+            DeviceService.startFromUi(this@QuickActivity, service, persistent)
         }
         androidx.activity.compose.BackHandler(!fromAction && address != null && candidates.size > 1) {
             selected = null

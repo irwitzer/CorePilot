@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### OwlSwitch 3.75
+
+- Start the built-in demo without granting Nearby devices access. OwlSwitch only starts the connected-device foreground service when Bluetooth access is available.
+
 ### OwlSwitch 3.74
 
 - Public APKs use a dedicated OwlSwitch application ID and signing key, so OwlSwitch can be installed alongside OpenSCQ30. Local development builds keep their previous identity.

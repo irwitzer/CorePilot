@@ -34,6 +34,7 @@ class BluetoothConnectionReceiver(
         }
 
         if (context != null &&
+            DeviceService.canRunConnectedService(context) &&
             intent != null &&
             intent.action == BluetoothDevice.ACTION_ACL_CONNECTED
         ) {

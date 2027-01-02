@@ -24,6 +24,19 @@ class DeviceSettingsManagerTest {
     lateinit var intentFactory: IntentFactory
 
     @Test
+    fun connectedServiceRequiresBluetoothAccessOnModernAndroid() {
+        val permission = android.Manifest.permission.BLUETOOTH_CONNECT
+        every { application.checkSelfPermission(permission) } returns
+            android.content.pm.PackageManager.PERMISSION_DENIED
+        check(!DeviceService.canRunConnectedService(application, 37))
+        check(!DeviceService.canRunConnectedService(application, 31))
+        check(DeviceService.canRunConnectedService(application, 30))
+        every { application.checkSelfPermission(permission) } returns
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        check(DeviceService.canRunConnectedService(application, 37))
+    }
+
+    @Test
     fun startsServiceWhenSelectingDevice() {
         val mockIntent: Intent = mockk(relaxed = true)
         every { intentFactory(any(), any()) } returns mockIntent

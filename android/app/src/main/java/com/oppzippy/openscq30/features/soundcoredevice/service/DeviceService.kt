@@ -56,6 +56,17 @@ class DeviceService : LifecycleService() {
         internal const val TAKE_CONTROL = "com.oppzippy.openscq30.takeControl"
         const val PERSISTENT = "permanentConnection"
 
+        // A fresh install can run the demo before Nearby devices access is granted.
+        internal fun canRunConnectedService(context: Context, sdk: Int = android.os.Build.VERSION.SDK_INT) =
+            sdk < 31 || context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+
+        internal fun startFromUi(context: Context, intent: Intent, persistent: Boolean) {
+            val foreground = persistent && canRunConnectedService(context)
+            intent.putExtra(PERSISTENT, foreground)
+            if (foreground) context.startForegroundService(intent) else context.startService(intent)
+        }
+
         // A channel's badge behavior cannot be changed after creation. Preserve
         // any existing user block instead of bypassing it with a fresh channel.
         fun persistentId(context: Context): String {
@@ -391,7 +402,7 @@ class DeviceService : LifecycleService() {
         super.onStartCommand(intent, flags, startId)
         _isRunning.value = true
         watchTarget()
-        persistent = intent?.getBooleanExtra(PERSISTENT, true) ?: true
+        persistent = (intent?.getBooleanExtra(PERSISTENT, true) ?: true) && canRunConnectedService(this)
         if (persistent) {
             startForeground(NOTIFICATION_ID, notificationBuilder.minimal())
         } else {
