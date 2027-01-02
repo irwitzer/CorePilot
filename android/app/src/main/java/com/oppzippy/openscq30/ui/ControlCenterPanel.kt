@@ -55,7 +55,8 @@ internal fun ControlCenterPanel(
 ) {
     Surface(Modifier.widthIn(max = 414.dp).fillMaxWidth(), color = paper, shape = RoundedCornerShape(28.dp)) {
         Column(
-            Modifier.animateContentSize(tween(160)).padding(16.dp),
+            // The Multipoint frame already handles navigation. Never animate its measured height.
+            (if (page == null) Modifier.animateContentSize(tween(160)) else Modifier).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
@@ -134,6 +135,7 @@ internal fun ControlCenterRow(
             when {
                 image != null -> ProductArt(image, Modifier.size(44.dp), thumbnail = true)
                 icon == "phone" || icon == "tablet" -> LocalOutputArtwork(tablet = icon == "tablet")
+                icon in deviceIcons -> SourceArtwork(icon)
                 else -> Glyph(icon, if (highlighted) mint else dim, 28)
             }
             if (pinned) {

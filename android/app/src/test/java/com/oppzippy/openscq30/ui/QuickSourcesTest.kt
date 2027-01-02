@@ -170,6 +170,8 @@ class QuickSourcesTest {
         assertEquals("phone", sourceIcon("moto g pro", null))
         assertEquals("pc", sourceIcon("GPC5", null))
         assertEquals("laptop", sourceIcon("Nbook", null))
+        assertEquals("laptop", sourceIcon("M-Book", null))
+        assertEquals("music", sourceIcon("Other 123", null))
         assertEquals("laptop", sourceIcon("Laptop", "missing"))
         assertEquals("pc", sourceIcon("Tablet", "pc"))
     }

@@ -7,13 +7,12 @@ import android.os.Build
 import android.os.Bundle
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -126,13 +125,16 @@ class QuickActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         followPortrait(this)
         ensureNative(this)
-        setFinishOnTouchOutside(true)
         setContent {
             ControlCenterTheme {
                 val manager by DeviceService.current.collectAsState()
                 Panel(manager)
             }
         }
+        // Keep the Android window stable while the inner card changes pages. Resizing
+        // a floating window per frame can leave a second copy of the footer on OEMs.
+        window.setLayout(MATCH_PARENT, MATCH_PARENT)
+        window.setWindowAnimations(com.oppzippy.openscq30.R.style.MultipointMotion)
     }
 
     private fun openApp() {
@@ -164,15 +166,22 @@ class QuickActivity : ComponentActivity() {
         }.mapValues { translateDeviceModel(it.value) }
         val output = rememberOutput(links.orEmpty())
         var initial by remember { mutableStateOf(!fromAction) }
-        LaunchedEffect(saved, links, candidates, output, initial) {
-            if (!initial || saved == null || links == null || candidates.isEmpty()) return@LaunchedEffect
-            // Wait briefly for the asynchronous route callback, never re-enter after Back.
-            if (candidates.size > 1 && output == null) kotlinx.coroutines.delay(450)
+        var discoveryExpired by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(400)
+            discoveryExpired = true
+        }
+        val discovering = !fromAction && (saved == null || (links == null && !discoveryExpired))
+        LaunchedEffect(discovering, candidates, output, initial) {
+            if (!initial || discovering) return@LaunchedEffect
+            // Give the route callback one short head start when two headsets are available.
+            if (candidates.size > 1 && output == null) kotlinx.coroutines.delay(150)
             selected = initialSourceDevice(candidates.keys, output)
             initial = false
         }
         val address = when {
             fromAction -> manager?.address
+            initial -> null
             selected in candidates -> selected
             else -> candidates.keys.singleOrNull()
         }
@@ -286,120 +295,129 @@ class QuickActivity : ComponentActivity() {
         }
         val confirming = release != null || ask != null
         androidx.activity.compose.BackHandler(!fromAction && (nested || confirming)) { back() }
-        ControlCenterPanel(
-            brand = "OwlSwitch",
-            title = "Multipoint",
-            device = label,
-            page = Triple(address, ask, release),
-            footer = {
-                if (confirming) {
-                    TextButton(onClick = { if (fromAction) finish() else back() }, enabled = !busy) {
-                        Text(tr("Abbrechen", "Cancel"))
-                    }
-                } else if (nested) {
-                    TextButton(onClick = ::back, enabled = !busy) {
-                        Glyph("back", MaterialTheme.colorScheme.primary)
-                        Text(tr("Zurück", "Back"))
-                    }
-                }
-                TextButton(onClick = ::openApp) { Text(tr("App öffnen", "Open app")) }
-            },
-        ) {
-            when {
-                busy && current == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-
-                fromAction && current == null -> PanelMessage(
-                    tr("Quellen haben sich geändert. Bitte neu auswählen.", "Sources changed. Please select again."),
-                )
-
-                current != null && manager != null -> {
-                    val target = ask
-                    val last = release
-                    if (last != null) {
-                        PanelMessage(tr("Letzte Verbindung trennen?", "Disconnect the last source?"))
-                        val name = current.names.getValue(last)
-                        SourceDecision(
-                            name,
-                            sourceIcon(name, book.icon(last)),
-                            tr("Trennen", "Disconnect"),
-                            busy,
-                            pendingSource == last,
-                        ) {
-                            disconnect(last, true)
+        val awaitingSession = !fromAction && address != null && address != failed && address != manager?.address
+        var timedOut by remember(address, retry, awaitingSession) { mutableStateOf(false) }
+        LaunchedEffect(address, retry, awaitingSession) {
+            if (awaitingSession) {
+                kotlinx.coroutines.delay(10_000)
+                timedOut = true
+            }
+        }
+        val loading = initial || (awaitingSession && !timedOut) || (busy && current == null)
+        val page = Triple(address, ask, release)
+        MultipointFrame(page, loading, dismiss = { finish() }) {
+            ControlCenterPanel(
+                brand = "OwlSwitch",
+                title = "Multipoint",
+                device = label,
+                page = page,
+                footer = {
+                    if (confirming) {
+                        TextButton(onClick = { if (fromAction) finish() else back() }, enabled = !busy) {
+                            Text(tr("Abbrechen", "Cancel"))
                         }
-                    } else if (target != null) {
-                        PanelMessage(tr("Welche Quelle soll verbunden bleiben?", "Which source should stay connected?"))
-                        current.active.filter { current.pin == null || it == current.pin }.forEach { id ->
-                            val name = current.names.getValue(id)
+                    } else if (nested) {
+                        TextButton(onClick = ::back, enabled = !busy) {
+                            Glyph("back", MaterialTheme.colorScheme.primary)
+                            Text(tr("Zurück", "Back"))
+                        }
+                    }
+                    TextButton(onClick = ::openApp) { Text(tr("App öffnen", "Open app")) }
+                },
+            ) {
+                when {
+                    fromAction && current == null -> PanelMessage(
+                        tr(
+                            "Quellen haben sich geändert. Bitte neu auswählen.",
+                            "Sources changed. Please select again.",
+                        ),
+                    )
+
+                    current != null && manager != null -> {
+                        val target = ask
+                        val last = release
+                        if (last != null) {
+                            PanelMessage(tr("Letzte Verbindung trennen?", "Disconnect the last source?"))
+                            val name = current.names.getValue(last)
                             SourceDecision(
                                 name,
-                                sourceIcon(name, book.icon(id)),
-                                tr("Behalten", "Keep"),
+                                sourceIcon(name, book.icon(last)),
+                                tr("Trennen", "Disconnect"),
                                 busy,
-                                pendingSource == id,
+                                pendingSource == last,
                             ) {
-                                switch(target, id)
+                                disconnect(last, true)
+                            }
+                        } else if (target != null) {
+                            PanelMessage(
+                                tr("Welche Quelle soll verbunden bleiben?", "Which source should stay connected?"),
+                            )
+                            current.active.filter { current.pin == null || it == current.pin }.forEach { id ->
+                                val name = current.names.getValue(id)
+                                SourceDecision(
+                                    name,
+                                    sourceIcon(name, book.icon(id)),
+                                    tr("Behalten", "Keep"),
+                                    busy,
+                                    pendingSource == id,
+                                ) {
+                                    switch(target, id)
+                                }
+                            }
+                        } else {
+                            current.displayOrder.forEach { id ->
+                                val name = current.names.getValue(id)
+                                MultipointSourceRow(
+                                    name = name,
+                                    icon = sourceIcon(name, book.icon(id)),
+                                    connected = id in current.active,
+                                    paired = id in current.order,
+                                    pinned = id == current.pin,
+                                    busy = busy,
+                                    pending = pendingSource == id,
+                                ) {
+                                    if (id in current.active) disconnect(id) else switch(id, current.keep)
+                                }
+                            }
+                            if (current.targets.isEmpty()) {
+                                PanelMessage(tr("Keine weiteren sichtbaren Quellen", "No other visible sources"))
                             }
                         }
-                    } else {
-                        current.displayOrder.forEach { id ->
-                            val name = current.names.getValue(id)
-                            MultipointSourceRow(
-                                name = name,
-                                icon = sourceIcon(name, book.icon(id)),
-                                connected = id in current.active,
-                                paired = id in current.order,
-                                pinned = id == current.pin,
-                                busy = busy,
-                                pending = pendingSource == id,
+                    }
+
+                    address != null && (failed == address || timedOut) -> {
+                        PanelMessage(tr("Steuerung nicht verfügbar.", "Controls unavailable."))
+                        if (!fromAction) {
+                            TextButton(onClick = { retry++ }) { Text(tr("Erneut versuchen", "Retry")) }
+                        }
+                    }
+
+                    candidates.size > 1 -> {
+                        PanelMessage(tr("Gerät auswählen", "Choose device"))
+                        candidates.forEach { (id, name) ->
+                            val routed = id.equals(output, true)
+                            ControlCenterRow(
+                                name = prefs.getString("name-$id", null) ?: androidName(id) ?: name,
+                                icon = "phones",
+                                image = saved?.get(id)?.let(::productImage),
+                                highlighted = routed,
+                                status = if (routed) tr("Aktive Ausgabe", "Active output") else null,
+                                onClick = { selected = id },
                             ) {
-                                if (id in current.active) disconnect(id) else switch(id, current.keep)
+                                if (routed) Glyph("output", mint, 20) else Glyph("next", dim, 17)
                             }
                         }
-                        if (current.targets.isEmpty()) {
-                            PanelMessage(tr("Keine weiteren sichtbaren Quellen", "No other visible sources"))
-                        }
                     }
+
+                    else -> PanelMessage(
+                        tr(
+                            "Kein Gerät mit steuerbarem Multipoint verbunden.",
+                            "No device with controllable multipoint connected.",
+                        ),
+                    )
                 }
-
-                saved == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-
-                address != null && failed == address -> {
-                    PanelMessage(tr("Steuerung nicht verfügbar.", "Controls unavailable."))
-                    if (!fromAction) {
-                        TextButton(onClick = { retry++ }) { Text(tr("Erneut versuchen", "Retry")) }
-                    }
-                }
-
-                address != null && manager?.address != address -> LinearProgressIndicator(Modifier.fillMaxWidth())
-
-                initial && candidates.size > 1 -> LinearProgressIndicator(Modifier.fillMaxWidth())
-
-                candidates.size > 1 -> {
-                    PanelMessage(tr("Gerät auswählen", "Choose device"))
-                    candidates.forEach { (id, name) ->
-                        val routed = id.equals(output, true)
-                        ControlCenterRow(
-                            name = prefs.getString("name-$id", null) ?: androidName(id) ?: name,
-                            icon = "phones",
-                            image = saved?.get(id)?.let(::productImage),
-                            highlighted = routed,
-                            status = if (routed) tr("Aktive Ausgabe", "Active output") else null,
-                            onClick = { selected = id },
-                        ) {
-                            if (routed) Glyph("output", mint, 20) else Glyph("next", dim, 17)
-                        }
-                    }
-                }
-
-                else -> PanelMessage(
-                    tr(
-                        "Kein Gerät mit steuerbarem Multipoint verbunden.",
-                        "No device with controllable multipoint connected.",
-                    ),
-                )
+                if (!busy) message?.let { Text(it, Modifier.padding(10.dp), color = MaterialTheme.colorScheme.error) }
             }
-            if (!busy) message?.let { Text(it, Modifier.padding(10.dp), color = MaterialTheme.colorScheme.error) }
         }
     }
 }

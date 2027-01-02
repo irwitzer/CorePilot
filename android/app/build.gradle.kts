@@ -57,8 +57,8 @@ android {
         applicationId = "io.github.irwitzer.owlswitch"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1089
-        versionName = "3.77"
+        versionCode = 1090
+        versionName = "3.78"
 
         testInstrumentationRunner = "com.oppzippy.openscq30.HiltTestRunner"
         vectorDrawables {

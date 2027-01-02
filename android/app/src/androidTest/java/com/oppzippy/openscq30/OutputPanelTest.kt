@@ -47,6 +47,41 @@ class OutputPanelTest : IsolatedUiTest() {
     }
 
     @Test
+    fun multipointOnlyShowsTheCurrentFooterAndUsesSourceArtwork() {
+        val page = androidx.compose.runtime.mutableStateOf(0)
+        val loading = androidx.compose.runtime.mutableStateOf(true)
+        composeRule.setContent {
+            PilotColors(true, Accent.Petrol) {
+                com.oppzippy.openscq30.ui.MultipointFrame(page.value, loading.value, {}) {
+                    ControlCenterPanel("OwlSwitch", "Multipoint", page = page.value, footer = {
+                        if (page.value == 1) androidx.compose.material3.Text("Back")
+                        androidx.compose.material3.Text("Open app")
+                    }) {
+                        MultipointSourceRow("M-Book", "laptop", false, true, false) {}
+                        MultipointSourceRow("Unknown", "music", false, false, false) {}
+                    }
+                }
+            }
+        }
+        val open = composeRule.onNodeWithText("Open app")
+        open.assertDoesNotExist()
+        composeRule.runOnIdle { loading.value = false }
+        open.assertExists()
+        composeRule.onNodeWithTag("source-laptop", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("source-music", useUnmergedTree = true).assertExists()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnIdle { page.value = 1 }
+        composeRule.mainClock.advanceTimeBy(64)
+        open.assertExists()
+        composeRule.onNodeWithText("Back").assertExists()
+        composeRule.runOnIdle { page.value = 0 }
+        composeRule.mainClock.advanceTimeBy(64)
+        open.assertExists()
+        composeRule.onNodeWithText("Back").assertDoesNotExist()
+        composeRule.mainClock.autoAdvance = true
+    }
+
+    @Test
     fun localArtworkMatchesFormFactor() {
         val tablet = androidx.compose.runtime.mutableStateOf(false)
         composeRule.setContent {

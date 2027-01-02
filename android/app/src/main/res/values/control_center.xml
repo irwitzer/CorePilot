@@ -9,4 +9,7 @@
         <item name="android:windowEnterAnimation">@anim/control_center_enter</item>
         <item name="android:windowExitAnimation">@anim/control_center_exit</item>
     </style>
+    <style name="MultipointMotion" parent="@style/ControlCenterMotion">
+        <item name="android:windowEnterAnimation">@null</item>
+    </style>
 </resources>

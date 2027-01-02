@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### OwlSwitch 3.78
+
+- Open Multipoint with a short slide from the right. Switching pages keeps a single footer and removes the vertical expansion while loading sources.
+- Show illustrations for laptops, desktops, TVs and unidentified audio sources in Multipoint.
+
 ### OwlSwitch 3.77
 
 - Use the same layout, colors and transitions in the OwlSwitch Multipoint and OwlOut audio output dialogs. Multipoint shows the selected headset below the title and marks connected, pinned and unpaired sources.
