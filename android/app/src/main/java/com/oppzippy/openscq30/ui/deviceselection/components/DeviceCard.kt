@@ -85,7 +85,7 @@ internal fun ConnectToDeviceCard(
         if (isDemo) {
             Text(stringResource(R.string.demo))
         } else {
-            DeviceLinkRow(macAddress, connected, details, callsOnly)
+            DeviceLinkRow(macAddress, connected, details, callsOnly, basic == null)
         }
     }
 }
@@ -99,7 +99,13 @@ internal fun DeviceTitle(title: String, address: String, media: Boolean) {
 }
 
 @Composable
-internal fun DeviceLinkRow(address: String, connected: Boolean, details: (() -> Unit)?, callsOnly: Boolean) {
+internal fun DeviceLinkRow(
+    address: String,
+    connected: Boolean,
+    details: (() -> Unit)?,
+    callsOnly: Boolean,
+    controls: Boolean,
+) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (details != null) {
             androidx.compose.material3.TextButton(
@@ -117,6 +123,7 @@ internal fun DeviceLinkRow(address: String, connected: Boolean, details: (() -> 
             color = dim,
             maxLines = 1,
         )
+        if (controls) com.oppzippy.openscq30.ui.LocalCardControls.current(address)
         LinkButton(address, connected, callsOnly = callsOnly)
     }
 }

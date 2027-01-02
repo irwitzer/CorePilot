@@ -95,3 +95,8 @@ On Android 17 with two paired Sport X20 sets, match the RFCOMM connection to the
 - **BOOM 2.** See the [speaker alarm tests](ue-boom-2.md). Verify repeat mode, next day, level, player state after preview and volume restoration. Accelerated tests use a lab controller. The app requires advance notice.
 - **Sport X20.** With both sources connected and the tablet holding control, the Android 17 phone could not open the vendor socket before, during or after a short Bluetooth SCO communication session. After the tablet app stopped, the phone connected in 556 ms. No phone call was placed. This test covers a local communication route only.
 - After receiving a valid peer list, release control while keeping media connected. Check that the device page dates the last known sources and labels the current state unknown. Hidden and removed sources should stay hidden. A previously observed source is no proof of current control.
+
+## Controls and BOOM 2 music alarm (3.50)
+
+- On a paired model with device controls, use the cross in Devices to release and reacquire control. Stay on the list, check the state in Controls and verify that the Bluetooth connection and media route remain unchanged. Basic Bluetooth entries have no control button.
+- Use only a speaker with no existing alarms. With the UE app stopped, schedule one music alarm, send OwlSwitch to the background and check the speaker report, media route, player state and actual sound separately. Verify the Stop notification and recheck the speaker countdown, repeat mask and Android appointments before leaving. See the [listening results](ue-boom-2.md#listening-tests-with-owlswitch-350).

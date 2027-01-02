@@ -54,4 +54,26 @@ class BoomAlarmTest {
         assertFalse(current.matches(current.copy(index = 1)))
         assertTrue(runCatching { BoomAlarm.decode(clock, byteArrayOf(7, 127, 7), byteArrayOf(10, 2), 0) }.isFailure)
     }
+
+    @Test
+    fun onlyARealRingingReportAllowsPlayback() {
+        val ringing = byteArrayOf(1, 1, 0, 0, 0, 0, 12, 34)
+        assertTrue(BoomAlarm.ringing(ringing))
+        assertFalse(BoomAlarm.ringing(ringing.copyOf(6)))
+        for (i in 0..5) {
+            assertFalse(BoomAlarm.ringing(ringing.clone().also { it[i] = 2 }))
+        }
+        assertFalse(BoomAlarm.ringing(byteArrayOf(1, 0, 0, 0, 0, 0, 12, 34)))
+    }
+
+    @Test
+    fun nextMusicWakeUsesSpeakerIntervalAndSkipsMissedDays() {
+        val friday = 100000L
+        val d = BoomAlarm.DAY
+        assertEquals(friday + d to 1, BoomAlarm.following(friday, 127, 0, friday))
+        assertEquals(friday + 3 * d to 0, BoomAlarm.following(friday, 31, 4, friday))
+        assertEquals(friday + 10 * d to 0, BoomAlarm.following(friday, 31, 4, friday + 8 * d))
+        assertEquals(null, BoomAlarm.following(friday, 0, 0, friday))
+        assertEquals(null, BoomAlarm.following(0, 127, 0, friday))
+    }
 }

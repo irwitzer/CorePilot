@@ -213,6 +213,35 @@ internal class BoomTwo(context: Context, private val address: String) {
             }
         }
 
+    // A real ringing report, not a local clock alone, authorises one request to the last player.
+    suspend fun startAlarmMusic(ready: () -> Boolean, onPlay: () -> Unit): Boolean? = serial(4500) { socket, input ->
+        with(AlarmPort(socket, input)) {
+            send(382, 1)
+            val state = input.response(383, 1)
+            send(0, 1, 127, 0)
+            delay(180)
+            if (!BoomAlarm.ringing(state) || !ready()) return@serial false
+            send(384, 5, 0)
+            confirm(384)
+            if (!ready()) return@serial false
+            onPlay()
+            send(391, 1)
+            confirm(391)
+            true
+        }
+    }
+
+    suspend fun stopAlarmMusic(pause: Boolean) = serial(4500) { socket, input ->
+        with(AlarmPort(socket, input)) {
+            send(384, 3, 0)
+            confirm(384)
+            if (pause) {
+                send(391, 2)
+                confirm(391)
+            }
+        }
+    }
+
     suspend fun preview(level: Int, stop: Deferred<Unit>): Boolean? = serial(10500) { socket, input ->
         require(level in 1..31)
         val audio = app.getSystemService(android.media.AudioManager::class.java)

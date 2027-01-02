@@ -49,6 +49,21 @@ internal fun BoomTwoPanel(address: String, live: Boolean) {
     var preview by remember(address) { mutableStateOf<CompletableDeferred<Unit>?>(null) }
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    val wake = remember(address) { BoomWake(context.applicationContext, address) }
+    var music by remember(address) { mutableStateOf(wake.at > 0) }
+    val musicError = tr(
+        "Musikwecker nicht eingerichtet. Der Wecker der Box bleibt aktiv.",
+        "Music alarm unavailable. The speaker alarm is still set.",
+    )
+    fun applyMusic(value: SpeakerAlarm) {
+        if (value.at == 0L || !music) {
+            wake.cancel()
+            music = false
+        } else if (!wake.schedule(value.at, value.mask, value.index)) {
+            music = false
+            warning = musicError
+        }
+    }
     DisposableEffect(owner, address, live) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) preview?.complete(Unit)
@@ -69,7 +84,9 @@ internal fun BoomTwoPanel(address: String, live: Boolean) {
         change = null
         warning = null
         if (edit != null && live) {
+            if (edit.second.at == 0L) wake.cancel()
             alarm = speaker.alarm(edit.second, edit.first)
+            alarm?.let { applyMusic(it) }
             if (alarm == null) {
                 warning = tr(
                     "Änderung nicht bestätigt. Bitte Wecker prüfen und aktualisieren.",
@@ -91,6 +108,12 @@ internal fun BoomTwoPanel(address: String, live: Boolean) {
         }
         preset = if (live && reading?.awake != false) speaker.preset(eq) else null
         alarm = if (preset != null) speaker.alarm() else null
+        alarm?.let {
+            if (wake.at != 0L && !BoomAlarm.matches(it.at, wake.at)) {
+                wake.cancel()
+                music = false
+            }
+        }
         busy = false
     }
     LaunchedEffect(address, alarm, live) {
@@ -241,6 +264,64 @@ internal fun BoomTwoPanel(address: String, live: Boolean) {
                         )
                     }
                 }
+                if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    FilterChip(
+                        selected = music,
+                        enabled = !locked,
+                        onClick = {
+                            if (!music && !wake.allowed()) {
+                                val settings = android.content.Intent(
+                                    android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                    android.net.Uri.parse("package:" + context.packageName),
+                                )
+                                runCatching { context.startActivity(settings) }
+                                warning = tr(
+                                    "Wecker & Erinnerungen erlauben, dann Musikwecker erneut antippen.",
+                                    "Allow alarms and reminders, then tap Music alarm again.",
+                                )
+                            } else if (!music &&
+                                !context.getSystemService(
+                                    android.app.NotificationManager::class.java,
+                                ).areNotificationsEnabled()
+                            ) {
+                                val settings = android.content.Intent(
+                                    android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS,
+                                )
+                                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                runCatching { context.startActivity(settings) }
+                                warning = tr(
+                                    "Für die Stopptaste Benachrichtigungen erlauben und erneut antippen.",
+                                    "Allow notifications for the stop button and tap again.",
+                                )
+                            } else {
+                                warning = null
+                                music = !music
+                                if (active) applyMusic(current)
+                            }
+                        },
+                        label = {
+                            Text(
+                                if (music) {
+                                    tr(
+                                        "Musikwecker · Ein",
+                                        "Music alarm · On",
+                                    )
+                                } else {
+                                    tr("Musikwecker · Aus", "Music alarm · Off")
+                                },
+                            )
+                        },
+                    )
+                    if (music) {
+                        Text(
+                            tr(
+                                "Letzten Player über diese BOOM 2 starten. Stopp über die Benachrichtigung. Nur auf einem Gerät aktivieren.",
+                                "Resume the last player on this BOOM 2. Stop from the notification. Enable on one device only.",
+                            ),
+                            color = dim,
+                        )
+                    }
+                }
                 Text(tr("Wecklautstärke", "Alarm volume") + " · $level / 31")
                 Slider(
                     value = level.toFloat(),
@@ -251,8 +332,8 @@ internal fun BoomTwoPanel(address: String, live: Boolean) {
                 )
                 Text(
                     tr(
-                        "Die Vorschau startet den letzten Player für bis zu 6 Sekunden. Ohne UE-App weckt die Box mit ihrem eigenen Ton.",
-                        "Preview starts the last player for up to 6 seconds. Without the UE app the speaker plays its own alarm tone.",
+                        "Die Vorschau startet den letzten Player für bis zu 6 Sekunden. Ohne Musik kann die Box ihren eigenen Ton abspielen.",
+                        "Preview starts the last player for up to 6 seconds. Without music the speaker may play its own alarm tone.",
                     ),
                     color = dim,
                 )

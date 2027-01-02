@@ -240,37 +240,7 @@ internal fun ControlsLayout(
                         }
                         if (toggleControls != null || opening) {
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                val action = when {
-                                    retryFailed -> tr("Steuerung nicht verfügbar", "Controls unavailable")
-                                    opening || retrying -> tr("Steuerung wird verbunden", "Connecting controls")
-                                    modelReady -> tr("Steuerung freigeben", "Release controls")
-                                    else -> tr("Steuerung übernehmen", "Take control")
-                                }
-                                IconButton(
-                                    onClick = { toggleControls?.invoke() },
-                                    enabled =
-                                        !opening && !retrying && (modelReady || linked) &&
-                                            LocalBluetooth.current.pending == null,
-                                    modifier = Modifier.testTag("control-link").semantics {
-                                        contentDescription = action
-                                    },
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        val tint = when {
-                                            retryFailed -> androidx.compose.material3.MaterialTheme.colorScheme.error
-                                            modelReady -> mint
-                                            else -> dim
-                                        }
-                                        Glyph("tune", tint, 23)
-                                        if (opening || retrying) {
-                                            androidx.compose.material3.CircularProgressIndicator(
-                                                Modifier.size(35.dp).testTag("control-progress"),
-                                                color = mint,
-                                                strokeWidth = 2.dp,
-                                            )
-                                        }
-                                    }
-                                }
+                                ControlLink(modelReady, linked, opening, retrying, retryFailed, toggleControls)
                             }
                         }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -386,6 +356,51 @@ internal fun LimitedControls(
         } else if (live && !opening && retry == null) {
             Block(Modifier.padding(horizontal = 15.dp)) {
                 ActionRow("info", tr("Geräteinfo", "Device info")) { details = true }
+            }
+        }
+    }
+}
+
+internal val LocalCardControls = androidx.compose.runtime.compositionLocalOf<@Composable (String) -> Unit> { {} }
+
+@Composable
+internal fun ControlLink(
+    modelReady: Boolean,
+    linked: Boolean,
+    opening: Boolean,
+    retrying: Boolean,
+    retryFailed: Boolean,
+    toggleControls: (() -> Unit)?,
+    enabled: Boolean = true,
+) {
+    val action = when {
+        retryFailed -> tr("Steuerung nicht verfügbar", "Controls unavailable")
+        opening || retrying -> tr("Steuerung wird verbunden", "Connecting controls")
+        modelReady -> tr("Steuerung freigeben", "Release controls")
+        else -> tr("Steuerung übernehmen", "Take control")
+    }
+    IconButton(
+        onClick = { toggleControls?.invoke() },
+        enabled =
+            enabled && !opening && !retrying && (modelReady || linked) &&
+                LocalBluetooth.current.pending == null,
+        modifier = Modifier.testTag("control-link").semantics {
+            contentDescription = action
+        },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            val tint = when {
+                retryFailed -> androidx.compose.material3.MaterialTheme.colorScheme.error
+                modelReady -> mint
+                else -> ink
+            }
+            Glyph("control", tint, 23)
+            if (opening || retrying) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    Modifier.size(35.dp).testTag("control-progress"),
+                    color = mint,
+                    strokeWidth = 2.dp,
+                )
             }
         }
     }

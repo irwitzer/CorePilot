@@ -17,7 +17,19 @@ With media connected, open Controls for UE BOOM 2. Choose **Once**, **Daily** or
 
 The speaker keeps its own countdown. Check the next date and time after changing time zone or crossing a daylight saving boundary. Reprogram the time if necessary. The volume scale runs from 1 to 31. Start low. **Preview** asks the speaker to resume the last media player for up to six seconds, then pause and restore the previous volume. Keep the connection open. No available player may mean a silent preview. The built-in tone can sound different.
 
-With the UE app running on the test tablet, the alarm resumed VLC. With the UE app stopped, the speaker sounded its own alarm and VLC stayed paused. OwlSwitch programs the speaker directly. It does not schedule an Android music player or synchronise the UE app’s Android alarms. Do not rely on this for critical reminders.
+### Music alarm
+
+On Android 9 and later, use **Music alarm** on one device. Allow alarms and reminders and notifications when prompted. Return and tap the option again. Set a time or enable music for an existing speaker alarm. The phone stores a local Android alarm for that speaker. Keep Bluetooth enabled, the speaker available as the media output and a player ready to resume. Stop the music from the OwlSwitch notification. Switching music off leaves the speaker alarm set. **Disable** clears the speaker countdown and the local music appointment.
+
+OwlSwitch checks for a ringing report and the matching audio route before asking the speaker to resume playback. The speaker can briefly disconnect when the alarm fires. OwlSwitch waits for reconnection for up to 55 seconds. Do not schedule music on multiple controllers. OwlSwitch cannot cancel alarms scheduled in other apps.
+
+A previous test with the UE app active resumed VLC. With that app stopped, the owner heard a built-in tone on one run. Later one-time runs stayed silent even with a ringing report and volume 10. The speaker accepted and returned tone numbers 0–7, but selecting them produced no audible preview. Do not rely on the backup tone or use this as a critical alarm.
+
+### Listening tests with OwlSwitch 3.50
+
+On Android 14 with BOOM 2 firmware 2.4.7, the UE app force-stopped and OwlSwitch in the background, the speaker reported ringing at the one-time deadline. It rejected the first 384 `05 00` request and accepted a second about two seconds later. After one 391 `01` the speaker issued AVRCP Play. VLC started on the Bluetooth media output. Android logged rising volume indices of 3, 8, 12 and 17 before the test stopped after six seconds. The listener heard no music. On the second run, Android logged the A2DP stream starting about five seconds after the deadline. The volume index reached 46 after 22 seconds with the speaker alarm set to 10/31. VLC advanced by 26 seconds before a system pause at 33 seconds. The listener again heard nothing. Both runs ended with zero countdown, zero repeat mask and no pending music appointment. The notification stop action, overnight operation and an uninstalled UE app remain untested. The cause of the silence is unknown. A player state alone cannot establish audibility.
+
+Selector 8 on 384 accepted a tone index and a flag. Each index from 0 to 7 read back via 382/8. None of the direct selections produced an audible preview. The previous index was restored. There is no confirmed way to upload an audio clip or store independent times per weekday.
 
 ## Transport observations
 

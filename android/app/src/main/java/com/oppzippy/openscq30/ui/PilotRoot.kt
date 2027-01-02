@@ -112,7 +112,7 @@ internal fun PilotRoot(
     val rejected by DeviceService.rejectedTakeover.collectAsState()
     val retrying = ticket != 0L && ticket != rejected
     var lost by rememberSaveable { mutableStateOf<String?>(null) }
-    fun choose(device: PairedDevice, takeover: Boolean = false) {
+    fun choose(device: PairedDevice, takeover: Boolean = false, stayInList: Boolean = false) {
         if (takeover && ticket != 0L && ticket != rejected) return
         ticket = if (takeover) System.nanoTime() else 0L
         if (!takeover) DeviceService.takeControls(device.macAddress)
@@ -124,7 +124,7 @@ internal fun PilotRoot(
             attempted = device.macAddress.uppercase()
             prefs.edit { putString("last", device.macAddress) }
         }
-        if (tab != PilotTab.Sound) tab = PilotTab.Home
+        if (!stayInList && tab != PilotTab.Sound) tab = PilotTab.Home
         if (device.macAddress != current?.address) {
             root.selectDevice(
                 device.macAddress,
@@ -349,6 +349,29 @@ internal fun PilotRoot(
             LocalPreview provides previews,
             LocalProfiles provides profiles,
             LocalBluetooth provides actions,
+            LocalCardControls provides { id ->
+                val saved = paired.orEmpty().firstOrNull { !it.isDemo && it.macAddress == id }
+                val ready = current?.address == id
+                if (saved != null) {
+                    ControlLink(
+                        modelReady = ready,
+                        linked = id.uppercase() in reachable,
+                        opening = opening == id,
+                        retrying = retrying && retained == id,
+                        retryFailed = lost == id,
+                        enabled = !working && opening == null,
+                        toggleControls = {
+                            if (ready) {
+                                DeviceService.releaseControls(id)
+                                retained = id
+                                disconnect()
+                            } else {
+                                choose(saved, takeover = true, stayInList = true)
+                            }
+                        },
+                    )
+                }
+            },
             LocalOutput provides output,
         ) {
             Column(Modifier.fillMaxSize().background(base)) {

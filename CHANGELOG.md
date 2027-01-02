@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### OwlSwitch 3.50
+
+- Release or take device control with the cross next to the Bluetooth link in Devices or Controls. The two buttons act independently.
+- A UE BOOM 2 can request playback from the last player through OwlSwitch while the UE app is stopped. Audible playback and the fallback tone are not guaranteed. Enable Music alarm on one Android device and allow exact alarms and notifications. Stop playback from the notification.
+- Use two digits after the version separator.
+
 ### OwlSwitch 3.4.19
 
 - Start the Sport X20 finder once per tap. OwlSwitch no longer cuts off the tone every second. Stop remains available during startup. The app checks whether the earbuds report silence and warns when it cannot confirm the stop.

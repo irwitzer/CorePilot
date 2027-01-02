@@ -88,6 +88,47 @@ class ControlsHeaderTest : EmptyActivityTestBase() {
     }
 
     @Test
+    fun cardKeepsControlsLeftOfBluetoothAndSkipsUnsupportedDevices() {
+        val taps = mutableListOf<String>()
+        var ready by mutableStateOf(false)
+        var supported by mutableStateOf(true)
+        composeRule.setContent {
+            PilotColors(true, Accent.Petrol) {
+                CompositionLocalProvider(
+                    LocalBluetooth provides BluetoothActions { _, disconnect, _ -> taps.add("bt-$disconnect") },
+                    com.oppzippy.openscq30.ui.LocalCardControls provides { id ->
+                        com.oppzippy.openscq30.ui.ControlLink(ready, true, false, false, false, {
+                            taps.add("$id-$ready")
+                            ready = !ready
+                        })
+                    },
+                ) {
+                    Box(Modifier.width(214.dp)) {
+                        com.oppzippy.openscq30.ui.deviceselection.components.DeviceLinkRow(
+                            "11:22",
+                            true,
+                            { taps.add("info") },
+                            false,
+                            supported,
+                        )
+                    }
+                }
+            }
+        }
+        val controls = composeRule.onNodeWithTag("control-link")
+        val bluetooth = composeRule.onNodeWithTag("bluetooth-link")
+        val bounds = bluetooth.getUnclippedBoundsInRoot()
+        assertTrue(controls.getUnclippedBoundsInRoot().right <= bounds.left)
+        controls.performClick()
+        controls.performClick()
+        bluetooth.performClick()
+        composeRule.runOnIdle { supported = false }
+        controls.assertDoesNotExist()
+        assertEquals(bounds, bluetooth.getUnclippedBoundsInRoot())
+        assertEquals(listOf("11:22-false", "11:22-true", "bt-true"), taps)
+    }
+
+    @Test
     fun controlsAndBluetoothHaveIndependentButtons() {
         val taps = mutableListOf<String>()
         var ready by mutableStateOf(true)

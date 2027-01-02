@@ -12,7 +12,7 @@ Each device has its own dashboard. Choose which controls appear, arrange them in
 
 For Sport X20, open **Battery & device → Find device**. Remove both earbuds and keep them away from ears. Tap **Left** or **Right** once to start a loud search tone. Tap **Stop** and wait for silence before putting either earbud back in. Leaving the screen or pausing the app also requests a stop. A lost connection or terminated app may prevent it. Keep the earbuds out until they are silent, even if the screen has closed.
 
-In **Controls**, the chain manages this Android device’s Bluetooth connection. The adjacent sliders release or take the control session without changing media output. On supported models, release control on one device before taking it on another. Automatic reconnection skips a released device while the app process stays alive.
+In **Devices** and **Controls**, the chain manages this Android device’s Bluetooth connection. On compatible devices, the cross beside it releases or takes the control session without changing media output. Teal means OwlSwitch has control. On supported models, release control on one device before taking it on another. Automatic reconnection skips a released device while the app process stays alive.
 
 On Android 17, direct Bluetooth connection and disconnection require a companion association. When unavailable, OwlSwitch can ask a supported Multipoint headset to disconnect a uniquely identified local source. Otherwise it opens Bluetooth settings. Pairing is preserved. The separate speaker action in **Device info** can disconnect other hosts too.
 

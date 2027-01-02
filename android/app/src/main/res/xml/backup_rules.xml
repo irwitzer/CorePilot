@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Discovery evidence and persisted folder access are specific to this installation. -->
 <full-backup-content>
+    <exclude domain="sharedpref" path="boom-wake.xml"/>
     <exclude domain="sharedpref" path="audio-check.xml"/>
     <exclude domain="sharedpref" path="corepilot-backup.xml"/>
     <exclude domain="sharedpref" path="owlswitch-drive.xml"/>

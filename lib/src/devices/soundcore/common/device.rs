@@ -833,7 +833,14 @@ where
         let Ok(guard) = self.locating.clone().try_lock_owned() else {
             return Some(false);
         };
-        super::locator::run(self.packet_io_controller.clone(), guard, right, stop, active).await
+        super::locator::run(
+            self.packet_io_controller.clone(),
+            guard,
+            right,
+            stop,
+            active,
+        )
+        .await
     }
 
     async fn set_setting_values(

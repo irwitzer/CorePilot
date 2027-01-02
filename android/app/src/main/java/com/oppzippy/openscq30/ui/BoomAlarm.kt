@@ -23,6 +23,20 @@ internal object BoomAlarm {
         return target.toInstant().toEpochMilli()
     }
 
+    fun ringing(body: ByteArray) = body.size == 8 && body[0].toInt() == 1 && body[1].toInt() == 1 &&
+        ByteBuffer.wrap(body, 2, 4).int == 0
+
+    // The box repeats in elapsed 24-hour intervals, even across a local clock change.
+    fun following(at: Long, mask: Int, index: Int, now: Long): Pair<Long, Int>? {
+        if (at <= 0L || mask !in 1..127 || index !in 0..6) return null
+        val passed = ((now - at) / DAY).coerceAtLeast(0)
+        for (offset in passed + 1..passed + 7) {
+            val day = ((index + offset) % 7).toInt()
+            if (mask and (1 shl day) != 0) return (at + offset * DAY) to day
+        }
+        return null
+    }
+
     fun remaining(body: ByteArray): Long {
         require(body.size == 8 && body[0].toInt() == 1 && body[1].toInt() == 0)
         return ByteBuffer.wrap(body, 2, 4).int.toLong().also { require(it in 0..DAY * 8) }
