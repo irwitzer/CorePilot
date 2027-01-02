@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [OwlSwitch 3.80 Beta](https://github.com/irwitzer/OwlSwitch/releases/tag/v3.80-beta) - 2027-01-02 - Pre-Release
+
 ### OwlSwitch 3.80
 
 - Keep ANC and Multipoint on one eligible control session. Follow media routing across headsets, retain the previous target during pauses and switch to another available session after disconnection. Match the app's ANC, Normal, Transparency button order.
