@@ -67,7 +67,7 @@ On a linked device, release controls and request them again. While waiting, the 
 
 ## X20 and media output (3.4.13)
 
-- Open Battery & device on two Sport X20 pairs separately with controls connected. Keep one off the media profile. Both should offer Find device with the correct pair label. Only the media-linked pair needs codec controls. EarbudFinderTest uses injected callbacks without producing sound. Hardware playback requires a separate hearing-safe setup.
+- Open Battery & details on two Sport X20 pairs separately with controls connected. Keep one off the media profile. Both should offer Find device with the correct pair label. Only the media-linked pair needs codec controls. EarbudFinderTest uses injected callbacks without producing sound. Hardware playback requires a separate hearing-safe setup.
 - A disappearing output target gets a short grace period for discovery. A confirmed transfer wins over disappearance. A target that stays absent should release the selection lock and leave the system picker accessible.
 - Compare the Quick Settings tile and the chooser with the [driver setting matrix](driver-settings.md). A3947 reads peer data internally but its current driver exposes no source-list control. The active session takes precedence over a previously cached state.
 
@@ -106,4 +106,12 @@ On Android 17 with two paired Sport X20 sets, match the RFCOMM connection to the
 - Pair two Sport X20 headsets with distinct display names and a Select 4 Go. With both X20 media links connected, take control of all three from Devices. Open each dashboard repeatedly. Check the name, controls and status for the selected device. Release and reacquire each cross and check that the other two still respond.
 - Compare Android’s limit for audio connections with the number of verified control sessions. Move one audio link to the speaker. Verify which media link changed, then recheck the other controls. Restore the original links.
 - Set an idle interval, use one device partway through and verify that the others release first. Check that leaving the app releases control only under the corresponding policy. Open the Multipoint tile, connect a second host and verify on that host. Disconnect it and check the pinned host and other headset. Restore the original preference.
-- Open the information sheet. Expand Battery & device by tapping and by dragging, return to the menu and open the display name dialog. Check More, button mapping, energy settings and Backup & restore with back navigation, normal and reverse portrait. Confirm that file picker cancellation returns to the same destination.
+- Open the information sheet. Expand Battery & details by tapping and by dragging, return to the menu and open the display name dialog. Check More, button mapping, Automation & sounds and Backup & restore with back navigation, normal and reverse portrait. Confirm that file picker cancellation returns to the same destination.
+
+
+### Shared device navigation and cards
+
+- With an audio-only speaker and two controlled headsets, swipe both Controls and More. Confirm the same product order and dots. Check that selecting a product in More keeps that tab open and returning to Controls preserves the choice. Power off the speaker and check that it leaves both carousels.
+- Hide and reorder a card on one of two identical headsets. Check that the other keeps its layout. Restore the defaults. On BOOM 2, verify that Speaker, Sound profile and Alarm are independent. Hiding Alarm must not modify the schedule.
+- Verify that an unscaled speaker battery step is omitted when Android supplies no percentage. When a percentage is available, compare Controls and Battery & details.
+- With no active device, check Source devices, Appearance and Backup & restore. Change a source label or hide it and verify that the shared list updates without changing the paired hardware.

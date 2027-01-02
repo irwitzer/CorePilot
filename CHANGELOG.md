@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### OwlSwitch 3.68
+
+- Browse connected devices in **More** and **Controls** with one shared selection. Reach app settings, appearance, backups and the shared source list without a device.
+- Arrange and hide control cards per device under **More → Edit control cards**. BOOM 2 has separate speaker, sound profile and alarm cards.
+- Use **Battery & details** and **Automation & sounds** for device information and behavior. Use reported percentages or known scales for battery indicators.
+- Show up to six saved shortcuts on the disconnected home screen. Check for a media link after remote wake or taking controls from the device list. On supported Android versions with a companion association, request a connection without opening settings.
+- Prepare a feedback template in **About OwlSwitch** without collecting logs.
+
 ### OwlSwitch 3.65
 
 - Drag the Controls info sheet up or tap **Battery & device**. The title moves into the header as the sheet opens. Left and right earbuds appear side by side, with the case below. Devices that report one battery get a single gauge.

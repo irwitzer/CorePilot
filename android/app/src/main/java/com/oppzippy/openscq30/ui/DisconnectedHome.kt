@@ -40,6 +40,16 @@ import androidx.compose.ui.unit.sp
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.wrapper.PairedDevice
+import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
+
+internal fun recentDevices(
+    previous: List<String>,
+    connected: Collection<String>,
+    saved: Collection<String>,
+): List<String> = (connected + previous).distinct().filter { it in saved }.take(6)
+
+internal fun homeShortcuts(saved: List<String>, recent: List<String>): List<String> =
+    (recent + saved).distinct().filter { it in saved }.take(6)
 
 internal fun savedAudio(devices: List<PairedDevice>, last: String?) =
     devices.filterNot { it.isDemo }.sortedByDescending { it.macAddress == last }
@@ -54,10 +64,16 @@ internal fun DisconnectedHome(
     audio: Set<String> = emptySet(),
     failed: String? = null,
     reachable: Set<String> = audio,
+    basic: Map<String, String> = emptyMap(),
+    recent: List<String> = emptyList(),
+    openBasic: (String) -> Unit = {},
+    allDevices: () -> Unit = {},
 ) {
     val prefs = pilotPreferences()
-    val saved = savedAudio(devices.orEmpty(), prefs.getString("last", null))
-    val counts = saved.groupingBy { it.model }.eachCount()
+    val registered = savedAudio(devices.orEmpty(), null).associateBy { it.macAddress }
+    val saved = homeShortcuts(registered.keys.toList() + basic.keys, recent)
+    val actions = LocalBluetooth.current
+    val counts = registered.values.groupingBy { it.model }.eachCount()
     val dark = base.luminance() < .5f
     val sky = prefs.option("sky", Sky.Ocean)
     val art = prefs.graphic()
@@ -67,7 +83,7 @@ internal fun DisconnectedHome(
             .verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val hasAudio = saved.any { it.macAddress.uppercase() in audio }
+        val hasAudio = saved.any { it.uppercase() in audio }
         Column(
             Modifier.fillMaxWidth().background(sky.gradient(dark)).background(fade).padding(top = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -114,30 +130,39 @@ internal fun DisconnectedHome(
             )
         }
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            saved.forEach { device ->
-                val model = translateDeviceModel(device.model).removePrefix("Soundcore ")
-                val alias = prefs.getString("name-" + device.macAddress, null)
-                    ?: com.oppzippy.openscq30.ui.deviceselection.androidName(device.macAddress)
-                val duplicate = counts.getValue(device.model) > 1
+            saved.forEach { address ->
+                val device = registered[address]
+                val model =
+                    device?.let { translateDeviceModel(it.model).removePrefix("Soundcore ") } ?: basic.getValue(address)
+                val entry = AudioEntry(address, model, model, device?.model)
+                val alias = prefs.getString("name-" + address, null)
+                    ?: com.oppzippy.openscq30.ui.deviceselection.androidName(address)
+                val duplicate = device != null && counts.getValue(device.model) > 1
                 val subtitle = when {
-                    failed == device.macAddress -> tr("Steuerung fehlgeschlagen", "Controls unavailable")
+                    failed == address -> tr("Steuerung fehlgeschlagen", "Controls unavailable")
 
-                    device.macAddress.uppercase() in audio -> tr("Audio verbunden", "Audio connected")
+                    address.uppercase() in audio -> tr("Audio verbunden", "Audio connected")
 
-                    device.macAddress.uppercase() in reachable -> tr(
+                    address.uppercase() in reachable -> tr(
                         "Nur für Anrufe verbunden",
                         "Connected for calls only",
                     )
 
-                    duplicate -> model + " · •• " + device.macAddress.takeLast(5)
+                    duplicate -> model + " · •• " + address.takeLast(5)
 
                     alias != null -> model
 
-                    else -> "Soundcore"
+                    else -> tr("Gespeichert", "Saved")
                 }
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(paper)
-                        .clickable { connect(device) }.padding(14.dp),
+                        .clickable {
+                            when {
+                                device != null -> connect(device)
+                                address.uppercase() in reachable -> openBasic(address)
+                                actions.pending == null -> actions.toggle(address, false, true)
+                            }
+                        }.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -145,22 +170,7 @@ internal fun DisconnectedHome(
                         Modifier.size(54.dp).background(tint, RoundedCornerShape(17.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val image = productImage(device.model)
-                        if (image != null) {
-                            ProductArt(image, Modifier.size(47.dp), thumbnail = true)
-                        } else {
-                            Glyph(
-                                if (device.model in
-                                    listOf("SoundcoreA3116", "SoundcoreA3118", "SoundcoreA31B1")
-                                ) {
-                                    "speaker"
-                                } else {
-                                    "phones"
-                                },
-                                blue,
-                                28,
-                            )
-                        }
+                        ProductArt(entry.artwork(), Modifier.size(47.dp), thumbnail = true)
                     }
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -171,14 +181,17 @@ internal fun DisconnectedHome(
                         )
                         Text(subtitle, color = dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
+                    if (device == null && isBoomTwo(model)) {
+                        androidx.compose.runtime.key(address) { PowerLink(address, address.uppercase() in reachable) }
+                    }
                     Text(
                         when {
-                            failed == device.macAddress && device.macAddress.uppercase() in reachable -> tr(
+                            failed == address && address.uppercase() in reachable -> tr(
                                 "Basisansicht",
                                 "Basic view",
                             )
 
-                            device.macAddress.uppercase() in reachable -> tr("Steuern", "Controls")
+                            address.uppercase() in reachable -> tr("Steuern", "Controls")
 
                             else -> tr("Verbinden", "Connect")
                         },
@@ -187,6 +200,9 @@ internal fun DisconnectedHome(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
+            }
+            if ((registered.keys + basic.keys).size > saved.size) {
+                ActionRow("devices", tr("Alle Geräte anzeigen", "All devices"), go = allDevices)
             }
             Button(
                 onClick = add,

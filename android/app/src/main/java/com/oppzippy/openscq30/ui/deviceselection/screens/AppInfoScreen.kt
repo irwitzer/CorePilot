@@ -38,6 +38,7 @@ import com.oppzippy.openscq30.ui.mint
 import com.oppzippy.openscq30.ui.owlSwitchLabel
 import com.oppzippy.openscq30.ui.tr
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val UPSTREAM = "https://github.com/Oppzippy/OpenSCQ30"
@@ -72,7 +73,7 @@ fun AppInfoScreen(onBackClick: () -> Unit) {
                     "gpl-3.0" -> "GNU GPL v3"
                     "components" -> tr("Komponenten", "Components")
                     "notices" -> tr("Lizenztexte", "License texts")
-                    else -> tr("Info & Lizenzen", "About & licenses")
+                    else -> tr("Über OwlSwitch", "About OwlSwitch")
                 },
                 fontWeight = FontWeight.Bold,
                 fontSize = 21.sp,
@@ -102,6 +103,32 @@ fun AppInfoScreen(onBackClick: () -> Unit) {
                                 "Ich entwickle OwlSwitch als Lernprojekt für meine eigenen Geräte. Fehlermeldungen zur App sind willkommen. Bitte hab Verständnis dafür, dass ich nicht für jeden Fehler eine Lösung oder einen Zeitrahmen zusagen kann.",
                                 "I develop OwlSwitch as a learning project for my own devices. I welcome app bug reports. Please understand that I can’t promise a fix or a timeline for every issue.",
                             ),
+                        )
+                        SectionTitle(tr("Feedback", "Feedback"))
+                        val clipboard = androidx.compose.ui.platform.LocalClipboard.current
+                        val scope = androidx.compose.runtime.rememberCoroutineScope()
+                        val report = listOf(
+                            owlSwitchLabel + " · Android " + android.os.Build.VERSION.RELEASE,
+                            tr("Schritte zum Nachstellen", "Steps to reproduce"),
+                            tr("Erwartetes Ergebnis", "Expected result"),
+                            tr("Tatsächliches Ergebnis", "Actual result"),
+                        ).joinToString("\n\n")
+                        ActionRow("list", tr("Feedback-Vorlage kopieren", "Copy feedback template")) {
+                            scope.launch {
+                                clipboard.setClipEntry(
+                                    androidx.compose.ui.platform.ClipEntry(
+                                        android.content.ClipData.newPlainText("OwlSwitch", report),
+                                    ),
+                                )
+                            }
+                        }
+                        Text(
+                            tr(
+                                "Nur App- und Android-Version, ohne Protokolle oder Geräteadressen.",
+                                "App and Android versions only, without logs or device addresses.",
+                            ),
+                            color = dim,
+                            fontSize = 13.sp,
                         )
                         ActionRow("bug", tr("Fehler in OwlSwitch melden", "Report an OwlSwitch bug")) {
                             open("$PROJECT/issues")

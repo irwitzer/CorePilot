@@ -68,7 +68,7 @@ internal fun PilotRoot(
     settings: SettingsViewModel = hiltViewModel(),
 ) {
     val prefs = pilotPreferences()
-    var start by remember { mutableStateOf(startTab(prefs.getString("start", null))) }
+    val start = remember { startTab(prefs.getString("start", null)) }
     // Restore active navigation on rotation. Changing the default must not jump out of Settings.
     var tab by rememberSaveable { mutableStateOf(start) }
     val taps = remember { ControlTaps() }
@@ -84,9 +84,9 @@ internal fun PilotRoot(
     val current = manager?.takeIf { connected?.deviceManager?.address == it.address }
     var detail by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(current) {
-        if (detail !in listOf(null, "app", "archive", "info")) detail = null
+        if (detail !in listOf(null, "app", "archive", "info", "sources", "appearance")) detail = null
     }
-    var openPeers by remember(current) { mutableStateOf(false) }
+
     var hadConnection by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current!!
@@ -128,7 +128,7 @@ internal fun PilotRoot(
             attempted = device.macAddress.uppercase()
             prefs.edit { putString("last", device.macAddress) }
         }
-        if (!stayInList && tab != PilotTab.Sound) tab = PilotTab.Home
+        if (!stayInList && tab != PilotTab.Sound && tab != PilotTab.More) tab = PilotTab.Home
         // The device list may still hold the dashboard that was open when it was entered.
         // Compare with the live service after a control was acquired without leaving the list.
         if (device.macAddress != DeviceService.current.value?.address) {
@@ -201,7 +201,7 @@ internal fun PilotRoot(
         }
     }
     LaunchedEffect(links, paired, automatic, resumed, working, retained) {
-        if (working || retained != null || tab == PilotTab.Devices) return@LaunchedEffect
+        if (working || retained != null || basicScreen != null || tab == PilotTab.Devices) return@LaunchedEffect
         if (!automatic) {
             attempted = null
             return@LaunchedEffect
@@ -229,7 +229,8 @@ internal fun PilotRoot(
         if (!device.isDemo && !held && (DeviceService.lastFailure.value == device.macAddress || releasedHere) &&
             device.macAddress.uppercase() in reachable
         ) {
-            tab = PilotTab.Home
+            if (tab != PilotTab.More) tab = PilotTab.Home
+            basicScreen = null
             fallback = device.macAddress
             return
         }
@@ -251,13 +252,33 @@ internal fun PilotRoot(
         }
     }
     val devices = paired.orEmpty().filter {
-        !it.isDemo && (it.macAddress.uppercase() in reachable || it.macAddress in sessions)
+        !it.isDemo && isCarouselMember(it.macAddress, links, sessions.keys)
     }
-    val basics = prefs.getStringSet("basic", null).orEmpty().filter {
-        it.uppercase() in reachable ||
-            isBoomTwo(prefs.getString("basic-$it", null))
+    val savedBasics = prefs.getStringSet("basic", null).orEmpty().associateWith {
+        prefs.getString("basic-$it", null) ?: "Bluetooth"
     }
-    val available = devices.map { it.macAddress } + basics
+    val basics = savedBasics.keys.filter {
+        isCarouselMember(it, links, emptySet())
+    }
+    val available = orderedDevices(devices.map { it.macAddress } + basics, prefs.getString("devices-order", null))
+    val known = paired.orEmpty().filterNot { it.isDemo }.map { it.macAddress } + savedBasics.keys
+    var recent by remember {
+        mutableStateOf(prefs.getString("recent-devices", "").orEmpty().split(",").filter(String::isNotEmpty))
+    }
+    var previousLinks by remember { mutableStateOf<Set<String>?>(null) }
+    // Never log a tap or an unsuccessful attempt. Simultaneous links on startup
+    // have no reliable time order, so preserve any previously observed order.
+    LaunchedEffect(available, known, paired, links) {
+        if (paired == null || links == null) return@LaunchedEffect
+        val before = previousLinks
+        val fresh = if (before == null) available.filter { it !in recent } else available - before
+        val updated = recentDevices(recent, fresh, known)
+        if (recent != updated) {
+            recent = updated
+            prefs.edit { putString("recent-devices", updated.joinToString(",")) }
+        }
+        previousLinks = available.toSet()
+    }
     val previews = rememberPreview(
         available,
         devices.mapNotNull { productImage(it.model) } + basics.map { address ->
@@ -276,7 +297,7 @@ internal fun PilotRoot(
         tab = PilotTab.Home
     }
     fun carousel(address: String): DeviceCarousel {
-        val order = orderedDevices(available + address, prefs.getString("devices-order", null))
+        val order = available
         return DeviceCarousel(order, address) { target ->
             if (!working) {
                 previews.start(target)
@@ -324,12 +345,10 @@ internal fun PilotRoot(
     }
     LaunchedEffect(tab, retrying) {
         if (tab != PilotTab.Devices) adding = false
-        if (tab != PilotTab.Home && !retrying) retained = null
+        if (tab == PilotTab.Devices && !retrying) retained = null
     }
     BackHandler(enabled = detail != null || tab != PilotTab.Home) {
-        if (detail == "archive") {
-            detail = "app"
-        } else if (detail != null) {
+        if (detail != null) {
             detail = null
         } else {
             tab = PilotTab.Home
@@ -348,6 +367,47 @@ internal fun PilotRoot(
     }
     val limited = retained ?: basicScreen ?: fallback ?: opening?.takeIf { it.uppercase() in reachable }
         ?: lostSession
+    val demoSession = paired.orEmpty().any { it.isDemo && it.macAddress == current?.address }
+    val selected = limited ?: current?.address
+    val focused = selected?.takeIf { it in available || (demoSession && it == current?.address) }
+    val selectedManager = current?.takeIf { it.address == focused && limited == null }
+    val moreScroll = rememberScrollState()
+    var editTarget by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(focused, detail) {
+        if (detail in setOf("cards", "basicInfo") && (focused == null || focused != editTarget)) detail = null
+    }
+
+    @Composable
+    fun entryFor(id: String): AudioEntry {
+        val model = paired.orEmpty().find { it.macAddress == id }?.model
+        val label = model?.let { translateDeviceModel(it).removePrefix("Soundcore ") }
+            ?: prefs.getString("basic-$id", null) ?: "Bluetooth"
+        val alias = prefs.getString("name-$id", null) ?: androidName(id) ?: label
+        return AudioEntry(id, label, alias, model)
+    }
+    // A disconnected basic device must not pin its dashboard over a live session.
+    var lastLive by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(available, selected, opening, retrying, working, links) {
+        if (demoSession || opening != null || working || links == null) return@LaunchedEffect
+        if (focused != null) {
+            lastLive = focused
+        } else if (lastLive != null && lastLive !in available && (selected == null || selected == lastLive)) {
+            lastLive = null
+            basicScreen = null
+            retained = null
+            fallback = null
+            val next = available.firstOrNull()
+            if (next != null && current?.address !in available) {
+                if (next in sessions) {
+                    devices.find { it.macAddress == next }?.let { choose(it, stayInList = true) }
+                } else if (next in basics) {
+                    basicScreen = next
+                } else {
+                    retained = next
+                }
+            }
+        }
+    }
     val monitorOutput = tab == PilotTab.Home || tab == PilotTab.Devices
     val output = rememberOutput(if (monitorOutput) links.orEmpty() else emptySet())
     PilotColors(dark, accent) {
@@ -377,6 +437,7 @@ internal fun PilotRoot(
                                 DeviceService.releaseControls(id)
                                 DeviceService.drop(id)
                             } else {
+                                if (id.uppercase() !in reachable) actions.requestMedia(id)
                                 choose(saved, takeover = true, stayInList = true)
                             }
                         },
@@ -393,23 +454,23 @@ internal fun PilotRoot(
                                 detail = null
                             }
 
-                            page == "app" || page == "archive" -> Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { detail = if (page == "archive") "app" else null }) {
-                                        Glyph("back")
-                                        Text(tr("Zurück", "Back"))
-                                    }
-                                    Text(
-                                        if (page == "archive") {
-                                            tr("Sicherung & Wiederherstellung", "Backup & restore")
-                                        } else {
-                                            tr("App-Einstellungen", "App settings")
-                                        },
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                                Settings(archiveOpen = page == "archive", openArchive = { detail = "archive" })
+                            page in morePages -> {
+                                val entry = focused?.takeIf {
+                                    page == "appearance" || it == editTarget
+                                }?.let { entryFor(it) }
+                                MorePage(
+                                    requireNotNull(page),
+                                    settings,
+                                    dark,
+                                    accent,
+                                    entry,
+                                    selectedManager,
+                                    onAccent = {
+                                        accent = it
+                                        prefs.edit { putString("accent", it.name) }
+                                    },
+                                    back = { detail = null },
+                                )
                             }
 
                             page != null && current != null && connected != null -> key(current, page) {
@@ -430,118 +491,26 @@ internal fun PilotRoot(
                                 onActiveRemoved = ::disconnect,
                             )
 
-                            screen == PilotTab.More -> Column(
-                                Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            screen == PilotTab.More -> MoreHome(
+                                moreScroll,
+                                focused?.let { entryFor(it) },
+                                selectedManager,
+                                focused?.takeUnless { demoSession }?.let(::carousel),
+                                focused?.uppercase() in links.orEmpty(),
+                                demoSession,
                             ) {
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    Text(
-                                        tr("Mehr", "More"),
-                                        Modifier.align(Alignment.CenterStart),
-                                        fontSize = 28.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    Text(
-                                        owlSwitchLabel,
-                                        Modifier.testTag("app-version").padding(horizontal = 78.dp),
-                                        maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                        color = mint,
-                                        fontSize = 14.sp,
-                                    )
-                                    androidx.compose.material3.IconButton(
-                                        onClick = { detail = "app" },
-                                        modifier = Modifier.align(Alignment.CenterEnd).semantics {
-                                            contentDescription = tr("Einstellungen", "Settings")
-                                        },
-                                    ) { Glyph("gear", mint) }
-                                }
-                                Block {
-                                    Text(
-                                        tr("Startansicht", "Start screen"),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 18.sp,
-                                    )
-                                    Strip(startTabs.map { it.title }, startTabs.indexOf(start)) { n ->
-                                        start = startTabs[n]
-                                        prefs.edit { putString("start", start.name) }
-                                    }
-                                    Text(
-                                        tr(
-                                            "Gilt ab dem nächsten App-Start.",
-                                            "Applies the next time you open the app.",
-                                        ),
-                                        fontSize = 13.sp,
-                                        color = dim,
-                                    )
-                                }
-                                if (current != null) {
-                                    val categories by current.categoryIdsFlow.collectSettings()
-                                    DashboardEditor(current, categories)
-                                    Block {
-                                        if ("dualConnections" in
-                                            categories
-                                        ) {
-                                            ActionRow("bt", "Multipoint") {
-                                                openPeers = true
-                                                tab = PilotTab.Home
-                                            }
-                                        }
-                                        if ("miscellaneous" in
-                                            categories
-                                        ) {
-                                            ActionRow("power", tr("Energie & Verhalten", "Power & behavior")) {
-                                                detail =
-                                                    "miscellaneous"
-                                            }
-                                        }
-                                        if ("buttonConfiguration" in
-                                            categories
-                                        ) {
-                                            ActionRow("tap", tr("Tastenbelegung", "Button controls")) {
-                                                detail =
-                                                    "buttonConfiguration"
-                                            }
-                                        }
-                                        ActionRow("star", tr("Schnellprofile", "Quick presets")) { detail = "profiles" }
-                                        ActionRow("bell", tr("Benachrichtigung", "Notification")) {
-                                            detail = "app"
-                                        }
-                                        categories.filterNot {
-                                            it in setOf(
-                                                "dualConnections",
-                                                "miscellaneous",
-                                                "buttonConfiguration",
-                                                "equalizerImportExport",
-                                                "equalizer",
-                                                "soundModes",
-                                            )
-                                        }.distinct().forEach { id ->
-                                            val label = if (id == "deviceInformation") {
-                                                tr("Akku & Gerät", "Battery & device")
-                                            } else {
-                                                com.oppzippy.openscq30.lib.bindings.translateCategoryId(id)
-                                            }
-                                            ActionRow("info", label) { detail = id }
-                                        }
-                                    }
-                                }
-                                Block {
-                                    LanguagePicker()
-                                    Appearance(dark, accent) {
-                                        accent = it
-                                        prefs.edit { putString("accent", it.name) }
-                                    }
-                                    PilotToggle(tr("Dunkles Design", "Dark mode"), dark) {
-                                        settings.setTheme(if (it) ThemeType.Dark else ThemeType.Light)
-                                    }
-                                    ActionRow("gear", tr("App-Einstellungen", "App settings")) { detail = "app" }
-                                }
-                                Block {
-                                    ActionRow("info", tr("Info, Lizenzen & Danksagung", "About, licenses & credits")) {
-                                        detail = "info"
-                                    }
-                                }
+                                editTarget = focused
+                                detail = it
+                            }
+
+                            screen == PilotTab.Sound && limited != null -> {
+                                val entry = entryFor(limited)
+                                com.oppzippy.openscq30.ui.deviceselection.BasicDetails(
+                                    entry,
+                                    limited.uppercase() in reachable,
+                                    close = { tab = PilotTab.Home },
+                                    registered = entry.model != null,
+                                )
                             }
 
                             screen == PilotTab.Home && limited != null -> {
@@ -594,8 +563,6 @@ internal fun PilotRoot(
                                                 current.address.uppercase() !in links.orEmpty(),
                                         carousel = if (demo) null else carousel(current.address),
                                         audioLinked = links?.contains(current.address.uppercase()),
-                                        showPeers = openPeers,
-                                        onPeersOpened = { openPeers = false },
                                         onOpen = { detail = it },
                                         disconnect = ::disconnect,
                                     )
@@ -609,6 +576,10 @@ internal fun PilotRoot(
                                 failed = failedAddress,
                                 sound = screen == PilotTab.Sound,
                                 connect = ::select,
+                                basic = savedBasics,
+                                recent = recent,
+                                openBasic = ::showBasic,
+                                allDevices = { tab = PilotTab.Devices },
                                 add = {
                                     adding = true
                                     tab = PilotTab.Devices
@@ -641,7 +612,7 @@ internal fun PilotRoot(
                     )
                     if (next != PilotTab.Home) taps.reset()
                     val leave: () -> Unit = {
-                        if (next != PilotTab.Home) {
+                        if (next == PilotTab.Devices) {
                             if (!retrying) retained = null
                             fallback = null
                             basicScreen = null

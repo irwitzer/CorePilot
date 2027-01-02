@@ -1,7 +1,6 @@
 package com.oppzippy.openscq30.ui.settings
 
 import android.content.Intent
-import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -19,24 +18,25 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
 import com.oppzippy.openscq30.ui.ActionRow
 import com.oppzippy.openscq30.ui.Block
+import com.oppzippy.openscq30.ui.LanguagePicker
 import com.oppzippy.openscq30.ui.PilotToggle
 import com.oppzippy.openscq30.ui.Strip
 import com.oppzippy.openscq30.ui.dim
 import com.oppzippy.openscq30.ui.pilotPreferences
+import com.oppzippy.openscq30.ui.startTab
+import com.oppzippy.openscq30.ui.startTabs
 import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
 import com.oppzippy.openscq30.ui.theme.ThemeType
 import com.oppzippy.openscq30.ui.tr
 
 @Composable
-fun Settings(
-    viewModel: SettingsViewModel = hiltViewModel(),
-    archiveOpen: Boolean = false,
-    openArchive: () -> Unit = {},
-) {
+fun Settings(viewModel: SettingsViewModel = hiltViewModel(), archiveOpen: Boolean = false) {
     val settingsScroll = rememberScrollState()
     if (archiveOpen) {
         Column(
@@ -46,19 +46,12 @@ fun Settings(
         return
     }
     val autoConnect by viewModel.autoConnect.collectAsState()
-    val theme by viewModel.theme.collectAsState()
-    val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsState()
     Settings(
-        openArchive = openArchive,
         scroll = settingsScroll,
         autoConnect = autoConnect,
         background = viewModel.background,
         changeBackground = viewModel::setBackground,
         onAutoConnectChange = { viewModel.setAutoConnect(it) },
-        theme = theme,
-        onThemeChange = { viewModel.setTheme(it) },
-        dynamicColorEnabled = dynamicColorEnabled,
-        onDynamicColorChange = { viewModel.setDynamicColor(it) },
         onCopyLogs = { viewModel.copyLogs() },
         onCopyLogsUnfiltered = { viewModel.copyLogsUnfiltered() },
     )
@@ -66,16 +59,11 @@ fun Settings(
 
 @Composable
 private fun Settings(
-    openArchive: () -> Unit = {},
     scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
     autoConnect: Boolean,
     background: Boolean = false,
     changeBackground: (Boolean) -> Unit = {},
     onAutoConnectChange: (Boolean) -> Unit,
-    theme: ThemeType?,
-    onThemeChange: (ThemeType?) -> Unit,
-    dynamicColorEnabled: Boolean,
-    onDynamicColorChange: (Boolean) -> Unit,
     onCopyLogs: () -> Unit,
     onCopyLogsUnfiltered: () -> Unit,
 ) {
@@ -94,6 +82,25 @@ private fun Settings(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        var start by remember { mutableStateOf(startTab(prefs.getString("start", null))) }
+        var demo by remember { mutableStateOf(prefs.getBoolean("show-demo", true)) }
+        Block {
+            Text(tr("Startansicht", "Start screen"), fontWeight = FontWeight.Bold)
+            Strip(startTabs.map { it.title }, startTabs.indexOf(start)) {
+                start = startTabs[it]
+                prefs.edit { putString("start", start.name) }
+            }
+            Text(
+                tr("Gilt ab dem nächsten App-Start.", "Applies the next time you open the app."),
+                color = dim,
+                fontSize = 13.sp,
+            )
+            LanguagePicker()
+            PilotToggle(tr("Demo-Gerät anzeigen", "Show demo device"), demo) {
+                demo = it
+                prefs.edit { putBoolean("show-demo", it) }
+            }
+        }
         Block {
             Text(tr("Verbindung", "Connection"), fontWeight = FontWeight.Bold)
             PilotToggle(tr("Automatisch verbinden", "Auto-connect"), autoConnect) {
@@ -146,31 +153,6 @@ private fun Settings(
             updateService(it || bg)
         }
         Block {
-            Text(tr("Darstellung", "Appearance"), fontWeight = FontWeight.Bold)
-            var showDemo by remember { mutableStateOf(prefs.getBoolean("show-demo", true)) }
-            PilotToggle(tr("Demo-Gerät anzeigen", "Show demo device"), showDemo) {
-                showDemo = it
-                prefs.edit().putBoolean("show-demo", it).apply()
-            }
-            val themes = listOf(null, ThemeType.Light, ThemeType.Dark)
-            Strip(listOf("System", tr("Hell", "Light"), tr("Dunkel", "Dark")), themes.indexOf(theme)) {
-                onThemeChange(themes[it])
-            }
-            if (Build.VERSION.SDK_INT >=
-                31
-            ) {
-                PilotToggle(
-                    tr("Systemfarben in Detailansichten", "System colors in detail views"),
-                    dynamicColorEnabled,
-                    onDynamicColorChange,
-                )
-            }
-        }
-        Block {
-            ActionRow("save", tr("Sicherung & Wiederherstellung", "Backup & restore"), go = openArchive)
-            Text(tr("Lokal und Google Drive", "Local and Google Drive"), color = dim)
-        }
-        Block {
             Text(tr("Diagnose", "Diagnostics"), fontWeight = FontWeight.Bold)
             ActionRow("list", tr("App-Protokoll kopieren", "Copy app log"), go = onCopyLogs)
             ActionRow("info", tr("Ungefilterte Logs kopieren", "Copy unfiltered logs"), go = onCopyLogsUnfiltered)
@@ -192,10 +174,6 @@ private fun PreviewSettings() {
         Settings(
             autoConnect = false,
             onAutoConnectChange = {},
-            theme = null,
-            onThemeChange = {},
-            dynamicColorEnabled = true,
-            onDynamicColorChange = {},
             onCopyLogsUnfiltered = {},
             onCopyLogs = {},
         )

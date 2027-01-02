@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -68,11 +69,15 @@ internal fun SharedPreferences.graphic() =
     option("graphic", if (getBoolean("rings", true)) Artwork.Halo else Artwork.Wave)
 
 @Composable
-internal fun Appearance(dark: Boolean, accent: Accent, onAccent: (Accent) -> Unit) {
+internal fun Appearance(dark: Boolean, accent: Accent, preview: @Composable () -> Unit, onAccent: (Accent) -> Unit) {
     val prefs = pilotPreferences()
     var sky by remember { mutableStateOf(prefs.option("sky", Sky.Ocean)) }
     var art by remember { mutableStateOf(prefs.graphic()) }
-    Box(Modifier.fillMaxWidth().height(80.dp).background(sky.gradient(dark)).artwork(art, dark, sky))
+    Box(
+        Modifier.fillMaxWidth().height(166.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+            .background(sky.gradient(dark)).artwork(art, dark, sky),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) { preview() }
     Picker(
         tr("Akzentfarbe", "Accent"),
         listOf("Petrol", tr("Violett", "Violet"), tr("Bernstein", "Amber")),
@@ -99,6 +104,14 @@ internal fun Appearance(dark: Boolean, accent: Accent, onAccent: (Accent) -> Uni
     ) {
         art = Artwork.entries[it]
         prefs.edit().putString("graphic", art.name).apply()
+    }
+    androidx.compose.material3.TextButton(onClick = {
+        sky = Sky.Ocean
+        art = Artwork.Halo
+        prefs.edit().putString("sky", sky.name).putString("graphic", art.name).apply()
+        onAccent(Accent.Petrol)
+    }) {
+        Text(tr("Farben und Grafik zurücksetzen", "Reset colors and artwork"))
     }
 }
 

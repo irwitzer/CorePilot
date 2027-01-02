@@ -16,7 +16,7 @@ class DashboardLayoutTest {
         assertEquals(listOf(CardId.PRESETS, timer), moved.visible(all))
         assertEquals(listOf(CardId.PRESETS, beta, timer), moved.toggle(beta).visible(all))
         assertEquals(moved, moved.move(timer, 1, shown))
-        assertEquals(CardId.PROMPT, moved.order.last())
+        assertEquals(CardId.PROMPT, moved.order.filterNot { it in boomCards }.last())
         assertFalse(beta in moved.toggle(beta).visible(shown))
     }
 }

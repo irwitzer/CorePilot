@@ -35,7 +35,7 @@ For an optimized local installation, run `./gradlew -PowlOptimizeLocal=true :app
 
 ## Optional Google Drive backups
 
-Open **App settings → Backup & restore**. Local storage works without Google services. To use Google Drive, enable the Drive app and sign in there. The standard build uses Android’s file picker.
+Open **More → Backup & restore**. Local storage works without Google services. To use Google Drive, enable the Drive app and sign in there. The standard build uses Android’s file picker.
 
 1. In **Google Drive**, choose **Link a Drive file**. Open the picker’s side menu and select Drive, the intended account and a private folder in My Drive. Save the proposed file. If the picker starts in Downloads, switch to Drive before saving.
 2. **Back up now** updates that linked file. **Save a separate copy** creates another file. Without a link, **Back up now** asks for a new file each time. Unlinking leaves the file in Drive.

@@ -54,6 +54,7 @@ internal data class LinkRequest(
     val initial: Set<Int>,
     val openControls: Boolean,
     val speakerWide: Boolean = false,
+    val mediaOnly: Boolean = false,
 ) {
     fun label(error: Boolean) = when {
         error && disconnect -> tr("Trennen fehlgeschlagen", "Disconnect failed")
@@ -68,6 +69,7 @@ internal class BluetoothActions(
     val failure: LinkRequest? = null,
     val settingsShortcut: (() -> Unit)? = null,
     val disconnectSpeaker: (String) -> Unit = {},
+    val requestMedia: (String) -> Unit = {},
     val toggle: (String, Boolean, Boolean) -> Unit = { _, _, _ -> },
 ) {
     fun message(address: String) = pending?.takeIf { it.address == address }?.label(false)
@@ -144,6 +146,30 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
         returned = true
     }
     val attempt = pending
+    // A power or control button must never take the user to Android settings.
+    // Wait for the actual media profile, not just a successful API return or an HFP link.
+    val latest by rememberUpdatedState(profiles)
+    if (attempt?.mediaOnly == true) {
+        LaunchedEffect(attempt) {
+            val linked = awaitMediaLink(
+                connected = { attempt.address.uppercase() in latest.media.orEmpty() },
+                request = { requestMediaDirect(context, attempt.address) },
+            )
+            if (pending === attempt) {
+                finish(linked)
+                if (!linked) {
+                    android.widget.Toast.makeText(
+                        context,
+                        tr(
+                            "Audio nicht verbunden. Zum Verbinden auf die Kette tippen.",
+                            "Audio not connected. Tap the link to connect.",
+                        ),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+    }
     if (attempt != null && attempt.disconnect) {
         DisposableEffect(attempt) {
             val receiver = object : BroadcastReceiver() {
@@ -209,6 +235,8 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
                         it.address,
                         it.initial,
                     )
+                } else if (it.mediaOnly) {
+                    it.address.uppercase() in profiles.media.orEmpty()
                 } else {
                     it.address in profiles.reachable.orEmpty()
                 }
@@ -231,6 +259,12 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
         pending,
         failure,
         disconnectSpeaker = { start(it, true, true, true) },
+        requestMedia = { address ->
+            if (pending == null && address.uppercase() !in latest.media.orEmpty()) {
+                failure = null
+                pending = LinkRequest(address, false, emptySet(), false, mediaOnly = true)
+            }
+        },
     ) { address, disconnect, openControls ->
         start(address, disconnect, openControls)
     }
@@ -321,3 +355,29 @@ internal fun linkColor(address: String): Color = when (address) {
     LocalBluetooth.current.pending?.address -> Color(0xffe19430)
     else -> mint
 }
+
+// Allow a waking speaker to reconnect by itself first. A rejected request is retried
+// once, never an accepted request. No implicit pairing or output selection.
+internal suspend fun awaitMediaLink(connected: () -> Boolean, request: suspend () -> Boolean): Boolean {
+    var accepted = false
+    repeat(40) { tick ->
+        if (connected()) return true
+        if (!accepted && (tick == 4 || tick == 16)) accepted = request()
+        delay(250)
+    }
+    return connected()
+}
+
+@SuppressLint("MissingPermission")
+private suspend fun requestMediaDirect(context: Context, address: String): Boolean =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (Build.VERSION.SDK_INT < 37) return@withContext false
+        runCatching {
+            val associated = context.getSystemService(CompanionDeviceManager::class.java)?.myAssociations
+                ?.any { it.deviceMacAddress?.toString().equals(address, true) } == true
+            val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+            val device = adapter?.getRemoteDevice(address)
+            associated && device?.bondState == BluetoothDevice.BOND_BONDED &&
+                device.connect() == BluetoothStatusCodes.SUCCESS
+        }.getOrDefault(false)
+    }

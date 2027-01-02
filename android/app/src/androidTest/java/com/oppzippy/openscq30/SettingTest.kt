@@ -197,7 +197,7 @@ class SettingTest : OpenSCQ30RootTestBase() {
     fun aboutShowsInlineCreditsAndReturnsToLicenses() {
         awaitText("Start demo")
         composeRule.onNodeWithText("More").performClick()
-        composeRule.onNodeWithText("About, licenses & credits").performScrollTo().performClick()
+        composeRule.onNodeWithText("About OwlSwitch").performScrollTo().performClick()
         val version = "OwlSwitch " + BuildConfig.VERSION_NAME
         awaitText(version)
         val overview = composeRule.onNodeWithTag("about-list")

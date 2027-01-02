@@ -143,8 +143,8 @@ private fun DeviceSettingsNavigationScreen(
                         val title = when {
                             destination.hasRoute<Screen.SettingsCategory>() ->
                                 when (val id = backStackEntry.toRoute<Screen.SettingsCategory>().categoryId) {
-                                    "deviceInformation" -> tr("Akku & Gerät", "Battery & device")
-                                    "miscellaneous" -> tr("Energie & Verhalten", "Power & behavior")
+                                    "deviceInformation" -> tr("Akku & Details", "Battery & details")
+                                    "miscellaneous" -> tr("Automatik & Töne", "Automation & sounds")
                                     "buttonConfiguration" -> tr("Tastenbelegung", "Button controls")
                                     "soundModes" -> tr("Geräuschsteuerung", "Noise control")
                                     else -> translateCategoryId(id)

@@ -65,6 +65,7 @@ import com.oppzippy.openscq30.ui.ChargeSummary
 import com.oppzippy.openscq30.ui.DeviceFacts
 import com.oppzippy.openscq30.ui.Glyph
 import com.oppzippy.openscq30.ui.LocalDemoX20
+import com.oppzippy.openscq30.ui.LocalProfiles
 import com.oppzippy.openscq30.ui.Strip
 import com.oppzippy.openscq30.ui.batteryPercent
 import com.oppzippy.openscq30.ui.blue
@@ -73,7 +74,9 @@ import com.oppzippy.openscq30.ui.devicesettings.composables.Equalizer
 import com.oppzippy.openscq30.ui.devicesettings.composables.ReadOnlyEqualizer
 import com.oppzippy.openscq30.ui.devicesettings.screens.categoryoverrides.categoryScreenOverrides
 import com.oppzippy.openscq30.ui.dim
+import com.oppzippy.openscq30.ui.isPilotSpeaker
 import com.oppzippy.openscq30.ui.mint
+import com.oppzippy.openscq30.ui.systemBattery
 import com.oppzippy.openscq30.ui.tint
 import com.oppzippy.openscq30.ui.tr
 import com.oppzippy.openscq30.ui.utils.LabeledSwitch
@@ -129,7 +132,14 @@ private fun FallbackSettingCategoryScreen(
     ) {
         if (category == "deviceInformation") {
             val demo = LocalDemoX20.current
-            val readings = remember(settings, demo) { deviceReadings(settings, demo) }
+            val system = if (!manager.demo && deviceModel.isPilotSpeaker() &&
+                manager.address.uppercase() in LocalProfiles.current.reachable.orEmpty()
+            ) {
+                systemBattery(manager.address)
+            } else {
+                null
+            }
+            val readings = remember(settings, demo, system) { deviceReadings(settings, demo, system) }
             ChargeSummary(deviceModel, readings.cells)
             com.oppzippy.openscq30.ui.deviceselection.ConnectedInspection(manager, deviceModel)
             DeviceFacts(readings.facts)

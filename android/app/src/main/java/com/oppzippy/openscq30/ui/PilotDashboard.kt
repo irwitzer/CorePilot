@@ -119,8 +119,6 @@ internal fun Dashboard(
     manager: DeviceSettingsManager,
     connection: com.oppzippy.openscq30.features.soundcoredevice.service.ConnectionStatus.Connected,
     demo: Boolean,
-    showPeers: Boolean,
-    onPeersOpened: () -> Unit,
     onOpen: (String) -> Unit,
     disconnect: () -> Unit,
 ) {
@@ -190,12 +188,6 @@ internal fun Dashboard(
     var path by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
     var flight by remember { mutableStateOf<String?>(null) }
     var panel by remember { mutableStateOf("") }
-    LaunchedEffect(showPeers) {
-        if (showPeers) {
-            panel = "peers"
-            onPeersOpened()
-        }
-    }
     var editing by androidx.compose.runtime.saveable.rememberSaveable(address) { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<String?>(null) }
     val deviceName = translateDeviceModel(model).removePrefix("Soundcore ")
@@ -596,6 +588,8 @@ internal fun Dashboard(
                 key(card) {
                     when (card) {
                         CardId.PEERS -> multipointCard()
+
+                        CardId.SPEAKER, CardId.SOUND_PROFILE, CardId.ALARM -> Unit
 
                         CardId.NOISE -> ModeCard(manager) { onOpen("soundModes") }
 

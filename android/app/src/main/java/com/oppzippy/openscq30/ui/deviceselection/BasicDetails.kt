@@ -118,14 +118,16 @@ internal fun BasicDetails(
                     tr("Nicht verbunden", "Disconnected")
                 },
             )
-            if (isBoomTwo(
-                    entry.name,
-                )
-            ) {
-                BoomTwoPanel(
+            if (isBoomTwo(entry.name)) {
+                val reading by androidx.compose.runtime.produceState<com.oppzippy.openscq30.ui.BoomReading?>(
+                    null,
                     address,
                     live,
-                )
+                ) {
+                    value = com.oppzippy.openscq30.ui.BoomTwo(context, address).power()
+                }
+                com.oppzippy.openscq30.ui.SingleCharge(reading?.battery)
+                reading?.firmware?.let { Text("Firmware $it", color = com.oppzippy.openscq30.ui.dim) }
             } else {
                 Text(tr("Basismodus · Android verwaltet die Kopplung.", "Basic mode · Android manages pairing."))
             }
@@ -148,7 +150,7 @@ internal fun BasicDetails(
             if (live) {
                 if (!isBoomTwo(entry.name)) {
                     com.oppzippy.openscq30.ui.systemBattery(address)?.let {
-                        Text(tr("Akku", "Battery") + " · $it %")
+                        com.oppzippy.openscq30.ui.SingleCharge(it)
                     }
                 }
                 com.oppzippy.openscq30.ui.AudioCodec(address)

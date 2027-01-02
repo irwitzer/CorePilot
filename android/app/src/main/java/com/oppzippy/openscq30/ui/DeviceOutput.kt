@@ -41,6 +41,9 @@ import com.oppzippy.openscq30.ui.deviceselection.isOutput
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+internal fun isCarouselMember(address: String, media: Set<String>?, controls: Set<String>) =
+    address.uppercase() in media.orEmpty() || address in controls
+
 internal fun orderedDevices(addresses: List<String>, order: String?): List<String> {
     val saved = order.orEmpty().split(",").filter { it in addresses }
     return (saved + addresses).distinct()

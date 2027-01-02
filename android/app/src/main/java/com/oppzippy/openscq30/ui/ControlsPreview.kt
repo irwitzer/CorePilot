@@ -92,20 +92,24 @@ internal fun BatteryRow(address: String, model: String, demo: Boolean, linked: B
     val preview = LocalPreview.current
     val speaker = model.isPilotSpeaker()
     val system = if (speaker && !demo && linked) systemBattery(address) else null
-    val badges = listOf(
-        "batteryLevelLeft" to "L",
-        "batteryLevelRight" to "R",
-        "caseBatteryLevel" to "Case",
-        "batteryLevel" to tr("Akku", "Battery"),
-    ).mapNotNull { (key, name) ->
-        val v = info[key] as? Setting.InformationSetting
-        val pct = batteryPercent(key, v?.value, demo && model == "SoundcoreA3968")
-            ?: system?.takeIf { key == "batteryLevel" }
-        if (pct == null && (v == null || speaker)) return@mapNotNull null
-        Charge(name, pct, pct?.let { "$it %" } ?: v?.translatedValue.orEmpty())
+    val badges = deviceReadings(info.toList(), demo && model == "SoundcoreA3968", system).cells.map { cell ->
+        val label = when (cell.id) {
+            "batteryLevelLeft" -> "L"
+            "batteryLevelRight" -> "R"
+            "caseBatteryLevel" -> "Case"
+            else -> tr("Akku", "Battery")
+        }
+        Charge(label, cell.percent, cell.label)
     }
     if (!demo && linked && badges.isNotEmpty()) SideEffect { preview.readings[address] = badges }
     ChargeBadges(if (linked && badges.isEmpty() && info.isEmpty()) preview.readings[address].orEmpty() else badges)
+}
+
+@Composable
+internal fun SingleCharge(level: Int?) {
+    if (level != null && level in 0..100) {
+        ChargeBadges(listOf(Charge(tr("Akku", "Battery"), level, "$level %")))
+    }
 }
 
 @Composable

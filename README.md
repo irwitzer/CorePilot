@@ -10,9 +10,16 @@ Each device has its own dashboard. Choose which controls appear, arrange them in
 2. Pair your device in Android, then select it under **Devices → Add device**.
 3. Swipe across the **Controls** header to browse devices. Tap the speaker to change Android’s media output.
 
-Tap the **i** in **Controls**. Drag the sheet up or tap **Battery & device** to see the charge levels your device reports. On a media connection, tap **Details** beside the Bluetooth codec to inspect it. When codec switching is available, the button reads **Change**.
+Swipe the product in **More** to browse the same connected devices in the same order as **Controls**. A media connection or a held control session qualifies. The device section disappears when nothing is selected. The disconnected start screen offers up to six saved devices, prioritizing recently observed connections.
 
-For Sport X20, open **Battery & device → Find device**. Remove both earbuds and keep them away from ears. Tap **Left** or **Right** once to start a loud search tone. Tap **Stop** and wait for silence before putting either earbud back in. Leaving the screen or pausing the app also requests a stop. A lost connection or terminated app may prevent it. Keep the earbuds out until they are silent, even if the screen has closed.
+- Use **More → Edit control cards** to drag cards by their handles or hide them with the eye button. Changes apply immediately to this device. Hiding an alarm card leaves its alarm active.
+- **More → App settings** contains the start screen, language, demo, connection preferences and notifications. **Appearance** previews the selected device, background and accent.
+- **More → Source devices** manages names, icons, visibility and order across compatible products on this phone or tablet. The list is available offline. Each product keeps its own pairings.
+- **Automation & sounds** includes the power-off timer and device tones where supported.
+
+Tap the **i** in **Controls**. Drag the sheet up or tap **Battery & details** to see the charge levels your device reports. On a media connection, tap **Details** beside the Bluetooth codec to inspect it. When codec switching is available, the button reads **Change**.
+
+For Sport X20, open **Battery & details → Find device**. Remove both earbuds and keep them away from ears. Tap **Left** or **Right** once to start a loud search tone. Tap **Stop** and wait for silence before putting either earbud back in. Leaving the screen or pausing the app also requests a stop. A lost connection or terminated app may prevent it. Keep the earbuds out until they are silent, even if the screen has closed.
 
 In **Devices** and **Controls**, the chain manages this Android device’s Bluetooth connection. On compatible devices, the cross beside it releases or takes the control session without changing media output. Teal means OwlSwitch has control. On supported models, release control on one device before taking it on another. Automatic reconnection skips a released device while the app process stays alive.
 
@@ -26,9 +33,9 @@ The Multipoint tile opens the headset currently playing media when Android ident
 
 Under **More → App settings → Audio output**, choose Android (default) or OwlSwitch for the speaker button. The **Audio output** tile also checks for direct switching. On Android 11 and later, OwlSwitch checks the system routes exposed by the device. It requests Nearby devices access when needed for Bluetooth route discovery. If destinations cannot be identified and selected directly, Android’s chooser or Bluetooth settings open immediately. The picker verifies a transfer against the system controller. A failed transfer stays in the picker.
 
-OwlSwitch shares one Multipoint source list across supported headsets on this installation. Edit a name, icon, order or visibility once. A source marked **Not reported here** is saved in the app but missing from this headset’s current list. An **Unknown source** shows the last two address bytes until a name becomes available. Removing it from the list keeps the hardware pairing. Choose **Add back** to show it again.
+A source marked **Not reported here** is saved in the app but missing from this headset’s current list. An **Unknown source** shows the last two address bytes until a name becomes available. Removing it from the list keeps the hardware pairing. Use **Restore** under **Source devices** to show it again.
 
-Under **More → App settings → Backup & restore**, you can back up locally and [use Google Drive](docs/build-android.md#optional-google-drive-backups) independently. Choose **Link a Drive file** to create a copy you can update in one tap. Each destination has its own weekly switch. Keep your optional backup password somewhere safe. The restore preview shows which devices are already paired on this Android device.
+Under **More → Backup & restore**, you can back up locally and [use Google Drive](docs/build-android.md#optional-google-drive-backups) independently. Choose **Link a Drive file** to create a copy you can update in one tap. Each destination has its own weekly switch. Keep your optional backup password somewhere safe. The restore preview shows which devices are already paired on this Android device.
 
 ## Supported devices
 

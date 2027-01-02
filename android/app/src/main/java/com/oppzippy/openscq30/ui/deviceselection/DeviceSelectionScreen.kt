@@ -357,6 +357,8 @@ internal fun forgetDevice(context: android.content.Context, address: String) {
     prefs.all.keys.filter { com.oppzippy.openscq30.ui.settings.deviceOwner(it) == address.uppercase() }
         .forEach { edit.remove(it) }
     if (prefs.getString("last", null) == address) edit.remove("last")
+    val history = prefs.getString("recent-devices", null).orEmpty().split(",") - address
+    edit.putString("recent-devices", history.joinToString(","))
     val ordered = prefs.getString("devices-order", null).orEmpty().split(",") - address
     edit.putString("devices-order", ordered.joinToString(",")).apply()
 }

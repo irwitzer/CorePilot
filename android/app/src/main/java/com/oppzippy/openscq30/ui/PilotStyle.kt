@@ -87,6 +87,7 @@ internal val glyphs = mapOf(
     "wind" to "M2 9h12a3 3 0 1 0-3-3M2 13h17a2.5 2.5 0 1 0-2.5-2.5M4 17h8a2 2 0 1 1-2 2",
     "control" to "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z M11.4 12h1.2",
     "tune" to "M3 6h5m5 0h8M3 12h11m5 0h2M3 18h3m5 0h10M8 4h5v4H8zM14 10h5v4h-5zM6 16h5v4H6z",
+    "grip" to "M9 5h1M14 5h1M9 12h1M14 12h1M9 19h1M14 19h1",
     "move" to "M2 12h20M6 8l-4 4 4 4m12-8 4 4-4 4",
     "moon" to "M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12",
     "sun" to "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1 1m14 14 1 1M4 20l1-1M19 5l1-1",

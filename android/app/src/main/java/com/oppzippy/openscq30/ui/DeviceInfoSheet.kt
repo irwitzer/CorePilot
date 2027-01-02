@@ -103,7 +103,7 @@ internal fun DeviceInfoSheet(
     ) {
         val sheetSize = if (expandable) Modifier.fillMaxHeight(.94f) else Modifier
         val backLabel = tr("Zurück", "Back")
-        val title = tr("Akku & Gerät", "Battery & device")
+        val title = tr("Akku & Details", "Battery & details")
         var parent by remember { mutableStateOf<LayoutCoordinates?>(null) }
         var anchor by remember { mutableStateOf<Offset?>(null) }
         val showing by remember(progress) { derivedStateOf { progress.value > .01f } }
@@ -198,7 +198,7 @@ internal fun DeviceInfoSheet(
                     }
                     if (expandable && height > 0) {
                         Text(
-                            tr("Für Akku & Gerät nach oben ziehen", "Swipe up for battery & device"),
+                            tr("Für Akku & Details nach oben ziehen", "Swipe up for battery & details"),
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,

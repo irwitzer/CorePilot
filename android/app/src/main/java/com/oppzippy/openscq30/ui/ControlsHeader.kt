@@ -281,6 +281,7 @@ internal fun LimitedControls(
     }
     BackHandler(onBack = back)
     val title = pilotPreferences().getString("name-$address", null) ?: entry.alias
+    var boom by remember(address) { mutableStateOf<BoomReading?>(null) }
     val hasMedia = address.uppercase() in LocalProfiles.current.media.orEmpty()
     ControlsLayout(
         address,
@@ -306,8 +307,9 @@ internal fun LimitedControls(
         battery = {
             if (opening) {
                 ChargeBadges(LocalPreview.current.readings[address].orEmpty())
-            } else if (live && !isBoomTwo(entry.name)) {
-                systemBattery(address)?.let { Text("$it %", fontSize = 12.sp) }
+            } else if (live) {
+                val level = if (isBoomTwo(entry.name)) boom?.battery else systemBattery(address)
+                SingleCharge(level)
             }
         },
     ) {
@@ -351,7 +353,7 @@ internal fun LimitedControls(
             }
         }
         if (isBoomTwo(entry.name)) {
-            BoomTwoPanel(address, live)
+            BoomTwoPanel(address, live) { boom = it }
         } else if (live && !opening && retry == null) {
             Block(Modifier.padding(horizontal = 15.dp)) {
                 ActionRow("info", tr("Geräteinfo", "Device info")) { details = true }

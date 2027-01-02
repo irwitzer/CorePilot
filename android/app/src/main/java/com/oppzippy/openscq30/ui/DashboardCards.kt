@@ -65,7 +65,7 @@ internal fun PowerOffCard(manager: DeviceSettingsManager, categories: List<Strin
 }
 
 internal fun timerLabel(raw: String): String {
-    if (raw == "Off") return tr("Aus", "Off")
+    if (raw == "Off" || raw.equals("Disabled", true)) return tr("Aus", "Off")
     val digits = raw.filter { it.isDigit() }
     return if (digits.isNotEmpty() && raw.contains("min", ignoreCase = true)) {
         "$digits " + tr("Min.", "min")

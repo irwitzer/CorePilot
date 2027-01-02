@@ -243,7 +243,11 @@ internal suspend fun <T : Closeable> dialControlSocket(
         val socket = create()
         var opened = false
         try {
-            val timeoutMs = if (switching || explicit) 4000L else 12000L
+            val timeoutMs = when {
+                explicit -> 6000L
+                switching -> 4000L
+                else -> 12000L
+            }
             withTimeoutOrNull(timeoutMs) { connect(socket) } ?: throw IOException("RFCOMM dial timed out")
             currentCoroutineContext().ensureActive()
             opened = true

@@ -74,6 +74,7 @@ internal class RemotePower : ViewModel() {
 @Composable
 internal fun PowerLink(address: String, linked: Boolean) {
     val context = LocalContext.current.applicationContext
+    val actions = LocalBluetooth.current
     val power: RemotePower = viewModel(key = "remote-power-$address")
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LaunchedEffect(address, linked, owner) {
@@ -90,7 +91,11 @@ internal fun PowerLink(address: String, linked: Boolean) {
         else -> tr("Einschalten", "Power on")
     }
     PowerButton(power.awake == true, power.switching, power.failed, action) {
-        power.toggle { target -> BoomTwo(context, address).changePower(target)?.awake }
+        power.toggle { target ->
+            val awake = BoomTwo(context, address).changePower(target)?.awake
+            if (target && awake == true) actions.requestMedia(address)
+            awake
+        }
     }
 }
 

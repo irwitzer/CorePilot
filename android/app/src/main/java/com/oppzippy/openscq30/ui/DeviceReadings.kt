@@ -56,13 +56,16 @@ private val batteries = mapOf(
 
 internal data class DeviceReadings(val cells: List<CellReading>, val facts: List<Pair<String, String>>)
 
-internal fun deviceReadings(settings: List<Pair<String, Setting>>, demo: Boolean): DeviceReadings {
+internal fun deviceReadings(settings: List<Pair<String, Setting>>, demo: Boolean, system: Int? = null): DeviceReadings {
     val info = settings.mapNotNull { (key, value) ->
         (value as? Setting.InformationSetting)?.let { key to it }
     }.toMap().toMutableMap()
     val cells = batteries.mapNotNull { (id, status) ->
         val reading = info.remove(id) ?: return@mapNotNull null
         val percent = batteryPercent(id, reading.value, demo)
+            ?: system?.takeIf { id == "batteryLevel" && it in 0..100 }
+        // Select 4 Go exposes a raw step without a documented scale. Never guess its denominator.
+        if (percent == null && reading.translatedValue.trim().toIntOrNull() != null) return@mapNotNull null
         CellReading(
             id,
             percent,
@@ -70,7 +73,12 @@ internal fun deviceReadings(settings: List<Pair<String, Setting>>, demo: Boolean
             info.remove(status)?.translatedValue,
         )
     }
-    return DeviceReadings(cells, info.map { (id, value) -> id to value.translatedValue })
+    val measured = if (cells.isEmpty() && system != null && system in 0..100) {
+        listOf(CellReading("batteryLevel", system, "$system %", info.remove("isCharging")?.translatedValue))
+    } else {
+        cells
+    }
+    return DeviceReadings(measured, info.map { (id, value) -> id to value.translatedValue })
 }
 
 @Composable

@@ -14,7 +14,7 @@ internal fun tr(de: String, en: String): String = if (Locale.getDefault().langua
 internal fun LanguagePicker() {
     val preferences = pilotPreferences()
     Text(tr("Sprache", "Language"), fontWeight = FontWeight.Bold)
-    val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
+    val language = Locale.getDefault().language
     Strip(listOf("Deutsch", "English"), if (language == "de") 0 else 1) { index ->
         val tag = if (index == 0) "de" else "en"
         preferences.edit { putString("language", tag) }
