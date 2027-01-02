@@ -54,11 +54,11 @@ android {
     val driveRegistration = providers.gradleProperty("owlDriveOAuth").orNull == "true"
     defaultConfig {
         buildConfigField("boolean", "DRIVE_OAUTH_REGISTERED", driveRegistration.toString())
-        applicationId = "com.oppzippy.openscq30"
+        applicationId = "io.github.irwitzer.owlswitch"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1085
-        versionName = "3.73"
+        versionCode = 1086
+        versionName = "3.74"
 
         testInstrumentationRunner = "com.oppzippy.openscq30.HiltTestRunner"
         vectorDrawables {
@@ -98,7 +98,6 @@ android {
 
     buildTypes {
         named("debug") {
-            applicationIdSuffix = ".debug"
             isDebuggable = !optimizeLocal
             isMinifyEnabled = optimizeLocal
             isShrinkResources = optimizeLocal
@@ -219,6 +218,13 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(kotlin("reflect"))
     androidTestImplementation(kotlin("reflect"))
+}
+
+// Keep existing development installs and their Bluetooth associations updatable.
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.applicationId.set("com.oppzippy.openscq30.debug")
+    }
 }
 
 val rustProjectDir: File = layout.projectDirectory.asFile.parentFile

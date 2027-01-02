@@ -20,7 +20,7 @@ Use the [debug build](build-android.md) on test devices you control. Record the 
 
 ## Hardware evidence behind the device list
 
-- **Full · Sport X20 (A3968).** A unit with firmware 01.65 reported five saved sources and two connected sources. In a separate series with an Android 14 tablet pinned, all 30 routine switches confirmed the target pair. Median time was 2.62 seconds with a range of 1.59–6.15 seconds. The measurement ended at source confirmation. Audio was not checked on every run. An unavailable target and a late connection were observed separately.
+- **Extended · Sport X20 (A3968).** A unit with firmware 01.65 reported five saved sources and two connected sources. In a separate series with an Android 14 tablet pinned, all 30 routine switches confirmed the target pair. Median time was 2.62 seconds with a range of 1.59–6.15 seconds. The measurement ended at source confirmation. Audio was not checked on every run. An unavailable target and a late connection were observed separately.
 - **Extended · Motion Boom (A3118, 00.55) and Select 4 Go (A31B1, 4.3.6).** Both returned model-specific settings. Neither returned an addressable source list in the recorded trials. A second controller can fail to obtain status even when audio is connected.
 - **Basic · ACTON BLUETOOTH and Philips TAT1209.** Both advertised audio reception and remote control. The Philips also advertised hands-free and serial services. These observations support the Android service check only.
 

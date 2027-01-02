@@ -33,6 +33,12 @@ The [manual Android workflow](https://github.com/irwitzer/OwlSwitch/actions/work
 
 For an optimized local installation, run `./gradlew -PowlOptimizeLocal=true :app:assembleArm64-v8aDebug`. This uses R8, resource shrinking and the optimized Android Rust profile. The package ID and signing key stay the same as for the normal debug build. Debugging is disabled in this variant. Omit the option for instrumentation tests.
 
+## Public beta APK
+
+Public builds use `io.github.irwitzer.owlswitch`. The app stores its data separately from OpenSCQ30 and development builds. To move settings, create a local backup in the old installation, then restore it in the new app. Grant Bluetooth access separately.
+
+From `android`, run `./gradlew :app:assembleArm64-v8aRelease`. Without a local signing configuration, sign the resulting unsigned APK with Android SDK `apksigner`. Verify the signature and certificate fingerprint with `apksigner verify --verbose --print-certs` before distribution. Keep the private key and password outside the repository. Updates require the same application ID, a compatible signing certificate and an increased version code.
+
 ## Optional Google Drive backups
 
 Open **More → Backup & restore**. Local storage works without Google services. To use Google Drive, enable the Drive app and sign in there. The standard build uses Android’s file picker.

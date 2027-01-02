@@ -58,13 +58,7 @@ OwlSwitch uses drivers from the [OpenSCQ30 device list](https://github.com/Oppzi
 **Please send Soundcore device requests, protocol findings and driver contributions directly to [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30/issues).** I don’t accept pull requests here for devices I can’t test myself.
 
 <details>
-<summary>View the OwlSwitch device list and tested features</summary>
-
-- **Basic** — Android connection status and standard Bluetooth service checks.
-- **Extended** — Tested device controls such as EQ and timers.
-- **Full** — Device controls plus verified Multipoint source selection.
-
-Ratings reflect [hardware tests](docs/bluetooth-tests.md#hardware-evidence-behind-the-device-list). A blank cell means the driver is available but its support level is unverified.
+<summary>View the OwlSwitch device list</summary>
 
 <!-- devices:start -->
 
@@ -107,7 +101,7 @@ Ratings reflect [hardware tests](docs/bluetooth-tests.md#hardware-evidence-behin
 | A3955  | Soundcore P40i               |          |
 | A3957  | Soundcore Liberty 5          |          |
 | A3959  | Soundcore P30i / R50i NC     |          |
-| A3968  | Soundcore Sport X20          | Full     |
+| A3968  | Soundcore Sport X20          | Extended |
 | D1101  | Soundcore C50i               |          |
 | D1202  | Soundcore P31i               |          |
 | D1202C | Soundcore R60i NC            |          |
@@ -118,7 +112,7 @@ Ratings reflect [hardware tests](docs/bluetooth-tests.md#hardware-evidence-behin
 
 <!-- devices:end -->
 
-The IDs are driver keys. The Select 4 Go retail model number may differ from A31B1. Both speakers support playback controls. Neither returned a selectable list of remote sources during testing.
+A blank support level means the driver is available but has not been verified in [hardware tests](docs/bluetooth-tests.md#hardware-evidence-behind-the-device-list). The IDs are driver keys. The Select 4 Go retail model number may differ from A31B1. Motion Boom and Select 4 Go both support playback controls. Neither returned a selectable list of remote sources during testing.
 
 </details>
 

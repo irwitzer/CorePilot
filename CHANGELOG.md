@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### OwlSwitch 3.74
+
+- Public APKs use a dedicated OwlSwitch application ID and signing key, so OwlSwitch can be installed alongside OpenSCQ30. Local development builds keep their previous identity.
+- Device ratings now use Basic and Extended. The Sport X20 keeps its tested Multipoint controls.
+
 ### OwlSwitch 3.73
 
 - New installations open Controls with the Petrol accent, Ember background and Stars artwork. The app follows the system theme and starts in German on German devices or English otherwise.

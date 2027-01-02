@@ -10,7 +10,7 @@ START = "<!-- devices:start -->"
 END = "<!-- devices:end -->"
 
 # Rate hardware only after documenting an observation in docs/bluetooth-tests.md.
-RATINGS = {"A3118": "Extended", "A31B1": "Extended", "A3968": "Full"}
+RATINGS = {"A3118": "Extended", "A31B1": "Extended", "A3968": "Extended"}
 STANDARD_DEVICES = ("ACTON BLUETOOTH", "Philips TAT1209")
 
 
