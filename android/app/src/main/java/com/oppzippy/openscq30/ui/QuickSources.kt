@@ -51,8 +51,8 @@ internal fun sourceIcon(name: String, custom: String?): String {
     if (custom in deviceIcons) return requireNotNull(custom)
     val raw = name.lowercase()
     return when {
-        "phone" in raw || "handy" in raw || "pixel" in raw || "poco" in raw -> "phone"
-        "tablet" in raw || "ipad" in raw || "galaxy tab" in raw -> "tablet"
+        "phone" in raw || "handy" in raw || "pixel" in raw || "poco" in raw || "moto g" in raw -> "phone"
+        "tablet" in raw || "ipad" in raw || "galaxy tab" in raw || raw.startsWith("tab ") -> "tablet"
         "laptop" in raw || "book" in raw || "fujitsu" in raw -> "laptop"
         "tv" in raw -> "tv"
         "pc" in raw || "computer" in raw -> "pc"

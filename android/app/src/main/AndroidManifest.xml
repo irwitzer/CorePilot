@@ -78,7 +78,7 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity="${applicationId}.quick"
-            android:theme="@android:style/Theme.Material.Dialog.NoActionBar" />
+            android:theme="@style/ControlCenterDialog" />
 
         <service
             android:name=".ui.CorePilotTile"
@@ -98,7 +98,7 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity="${applicationId}.output"
-            android:theme="@android:style/Theme.Material.Dialog.NoActionBar" />
+            android:theme="@style/ControlCenterDialog" />
 
         <service
             android:name=".ui.OutputTile"

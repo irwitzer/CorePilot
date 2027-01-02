@@ -3,7 +3,6 @@ package com.oppzippy.openscq30.ui
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Icon
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -29,10 +28,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.ensureNative
-import com.oppzippy.openscq30.features.preferences.prefersDarkTheme
 import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
 import com.oppzippy.openscq30.ui.deviceselection.bondedAudio
-import com.oppzippy.openscq30.ui.theme.OpenSCQ30Theme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -242,7 +239,6 @@ class OutputActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         followPortrait(this)
         ensureNative(this)
-        window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
         setFinishOnTouchOutside(true)
         if (Build.VERSION.SDK_INT >= 31 && !canDiscoverOutputs()) {
             if (savedInstanceState == null) {
@@ -257,9 +253,7 @@ class OutputActivity : ComponentActivity() {
 
     private fun showPicker() {
         setContent {
-            OpenSCQ30Theme {
-                PilotColors(prefersDarkTheme(), pilotPreferences().accent()) { Picker() }
-            }
+            ControlCenterTheme { Picker() }
         }
     }
 

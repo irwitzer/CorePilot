@@ -1,11 +1,15 @@
 package com.oppzippy.openscq30
 
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.oppzippy.openscq30.ui.Accent
+import com.oppzippy.openscq30.ui.ControlCenterPanel
+import com.oppzippy.openscq30.ui.MultipointSourceRow
 import com.oppzippy.openscq30.ui.OutputItem
 import com.oppzippy.openscq30.ui.OutputPanel
 import com.oppzippy.openscq30.ui.PilotColors
@@ -16,6 +20,32 @@ import org.junit.Test
 
 @HiltAndroidTest
 class OutputPanelTest : IsolatedUiTest() {
+    @Test
+    fun multipointKeepsPinnedAndUnpairedSourcesReadOnly() {
+        val clicks = mutableListOf<String>()
+        val disconnect = tr("Trennen", "Disconnect")
+        composeRule.setContent {
+            PilotColors(true, Accent.Petrol) {
+                ControlCenterPanel("OwlSwitch", "Multipoint", "X20 Neu", footer = {}) {
+                    MultipointSourceRow("POCO", "phone", true, true, true) { error("Pinned") }
+                    MultipointSourceRow("Tab", "tablet", true, true, false) { clicks.add("Tab") }
+                    MultipointSourceRow("GPC5", "pc", false, true, false) { clicks.add("GPC5") }
+                    MultipointSourceRow("Moto", "phone", false, false, false) { error("Unpaired") }
+                }
+            }
+        }
+        composeRule.onNodeWithText("Multipoint").assertExists()
+        composeRule.onNodeWithText("X20 Neu").assertExists()
+        composeRule.onNodeWithText("POCO").assertHasNoClickAction()
+        composeRule.onNodeWithContentDescription("POCO · $disconnect").assertDoesNotExist()
+        composeRule.onNodeWithText("Moto").assertHasNoClickAction()
+        composeRule.onNodeWithText(tr("Nicht gekoppelt", "Not paired")).assertExists()
+        composeRule.onNodeWithText("Tab").assertHasNoClickAction()
+        composeRule.onNodeWithContentDescription("Tab · $disconnect").performClick()
+        composeRule.onNodeWithText("GPC5").performClick()
+        assertEquals(listOf("Tab", "GPC5"), clicks)
+    }
+
     @Test
     fun localArtworkMatchesFormFactor() {
         val tablet = androidx.compose.runtime.mutableStateOf(false)

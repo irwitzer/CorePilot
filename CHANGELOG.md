@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### OwlSwitch 3.77
+
+- Use the same layout, colors and transitions in the OwlSwitch Multipoint and OwlOut audio output dialogs. Multipoint shows the selected headset below the title and marks connected, pinned and unpaired sources.
+- See progress on the selected source while switching or disconnecting.
+
 ### OwlSwitch 3.76
 
 - Distinguish the OwlSwitch Multipoint tile and the OwlOut audio output tile by their new owl icons. OwlOut lights up when an external media output is available.

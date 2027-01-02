@@ -165,6 +165,11 @@ class QuickSourcesTest {
         assertTrue("SoundcoreA3968" in sourceModels)
         assertTrue(listOf("SoundcoreA3118", "SoundcoreA31B1", "unknown").none { it in sourceModels })
         assertEquals("tablet", sourceIcon("Galaxy Tab", null))
+        assertEquals("tablet", sourceIcon("Tab S6 Lite", null))
+        assertEquals("phone", sourceIcon("POCOX7P", null))
+        assertEquals("phone", sourceIcon("moto g pro", null))
+        assertEquals("pc", sourceIcon("GPC5", null))
+        assertEquals("laptop", sourceIcon("Nbook", null))
         assertEquals("laptop", sourceIcon("Laptop", "missing"))
         assertEquals("pc", sourceIcon("Tablet", "pc"))
     }
