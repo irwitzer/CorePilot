@@ -117,7 +117,7 @@ internal fun DeviceConnectionManager.sources(prefs: SharedPreferences): QuickSou
     return QuickSources(visible.filter(ids::contains), active, names, pin, raw, visible)
 }
 
-internal val noiseChoices = listOf("Transparency", "NoiseCanceling", "Normal")
+internal val noiseChoices = listOf("NoiseCanceling", "Normal", "Transparency")
 internal fun noiseLabel(mode: String) = when (mode) {
     "Transparency" -> tr("Transparenz", "Transparency")
     "NoiseCanceling" -> "ANC"

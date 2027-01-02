@@ -127,7 +127,12 @@ class QuickActivity : ComponentActivity() {
         ensureNative(this)
         setContent {
             ControlCenterTheme {
-                val manager by DeviceService.current.collectAsState()
+                val requested = intent.getStringExtra("session")
+                val manager = if (requested == null) {
+                    DeviceService.current.collectAsState().value
+                } else {
+                    DeviceService.sessions.collectAsState().value.values.firstOrNull { it.sessionId == requested }
+                }
                 Panel(manager)
             }
         }
@@ -205,7 +210,7 @@ class QuickActivity : ComponentActivity() {
         fun canConfirm(session: String?) = !fromAction || (
             manager != null && manager.sessionId == session && session == intent.getStringExtra("session") &&
                 prefs.getBoolean(PEERS, false) && intent.getStringExtra("kind") == PEERS &&
-                (manager.demo || manager.address.uppercase() in links.orEmpty()) &&
+                sessions[manager.address] === manager &&
                 sources?.ambiguous == true && intent.getStringExtra("target") in sources.targets &&
                 sources.active.toSet() == intent.getStringArrayExtra("expected")?.toSet()
             )
@@ -254,6 +259,7 @@ class QuickActivity : ComponentActivity() {
             ) {
                 return
             }
+            if (fromAction && !DeviceService.acceptsSession(manager.sessionId)) return
             if (getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) return
             if (current.ambiguous && keep == null) {
                 ask = id

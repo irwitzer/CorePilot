@@ -1,10 +1,5 @@
 package com.oppzippy.openscq30.ui
 
-import android.media.AudioManager
-import android.media.MediaRoute2Info
-import android.media.MediaRouter2
-import android.media.RouteDiscoveryPreference
-import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -22,7 +17,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,9 +31,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
-import com.oppzippy.openscq30.ui.deviceselection.isOutput
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 internal fun isCarouselMember(address: String, media: Set<String>?, controls: Set<String>) =
     address.uppercase() in media.orEmpty() || address in controls
@@ -110,39 +101,16 @@ internal fun DeviceDots(carousel: DeviceCarousel?) {
 
 internal val LocalOutput = compositionLocalOf<String?> { null }
 
-// Samsung may expose two A2DP sinks to AudioManager. The independent system route
-// used to disambiguate them only stays current while MediaRouter2 has a subscriber.
 @Composable
 internal fun rememberOutput(addresses: Set<String>): String? {
-    if (Build.VERSION.SDK_INT < 33 || addresses.isEmpty()) return null
+    if (addresses.isEmpty()) return null
     val context = LocalContext.current
-    val audio = remember(context) { context.getSystemService(AudioManager::class.java) } ?: return null
-    val scope = rememberCoroutineScope()
-    var active by remember(addresses) { mutableStateOf<String?>(null) }
-    LifecycleStartEffect(addresses) {
-        val router = MediaRouter2.getInstance(context)
-        fun refresh() {
-            active = addresses.singleOrNull { audio.isOutput(it, context) }
-        }
-        val callback = object : MediaRouter2.RouteCallback() {
-            override fun onRoutesUpdated(routes: List<MediaRoute2Info>) = refresh()
-        }
-        val preference = RouteDiscoveryPreference.Builder(listOf(MediaRoute2Info.FEATURE_LIVE_AUDIO), false).build()
-        val registered = runCatching {
-            router.registerRouteCallback(context.mainExecutor, callback, preference)
-        }.isSuccess
-        val job = scope.launch {
-            while (true) {
-                refresh()
-                delay(1800)
-            }
-        }
-        onStopOrDispose {
-            job.cancel()
-            if (registered) router.unregisterRouteCallback(callback)
-        }
+    var active by remember { mutableStateOf<String?>(null) }
+    LifecycleStartEffect(context) {
+        val stop = MediaOutputs.observe(context) { active = it.address }
+        onStopOrDispose { stop() }
     }
-    return active
+    return addresses.singleOrNull { it.equals(active, true) }
 }
 
 private fun String?.matchesOutput(address: String?) = address != null && equals(address, true)

@@ -127,17 +127,9 @@ class NotificationTest : OpenSCQ30RootTestBase() {
                     assertTrue('✓' !in view.findViewById<android.widget.TextView>(label).text)
                 }
                 if (id == NOISE_ID) {
-                    val first = view.findViewById<android.widget.TextView>(R.id.quick_text_1).text
-                    assertEquals(
-                        if (layout ===
-                            n.contentView
-                        ) {
-                            "Trans."
-                        } else {
-                            noiseLabel("Transparency")
-                        },
-                        first.toString(),
-                    )
+                    val transparency = if (layout === n.contentView) "Trans." else noiseLabel("Transparency")
+                    val captions = labels.map { view.findViewById<android.widget.TextView>(it).text.toString() }
+                    assertEquals(listOf("ANC", noiseLabel("Normal"), transparency), captions)
                 }
             }
         }
@@ -153,7 +145,7 @@ class NotificationTest : OpenSCQ30RootTestBase() {
                 it.contentDescription.toString().substringBefore(" ·")
             },
         )
-        assertTrue(actions.last().performClick())
+        assertTrue(actions[1].performClick())
         composeRule.waitUntil(6000) { DeviceService.current.value?.noise() == "Normal" }
         prefs.edit().putBoolean(NOISE, false).apply()
         composeRule.waitUntil(6000) { note(NOISE_ID) == null }

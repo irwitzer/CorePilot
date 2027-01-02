@@ -3,10 +3,16 @@ package com.oppzippy.openscq30.ui
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.media.AudioDeviceInfo
-import com.oppzippy.openscq30.features.soundcoredevice.service.PlaybackTarget
+import com.oppzippy.openscq30.features.soundcoredevice.service.ActionTarget
+import com.oppzippy.openscq30.features.soundcoredevice.service.acceptsAction
 import com.oppzippy.openscq30.features.soundcoredevice.service.actionTarget
 import com.oppzippy.openscq30.features.soundcoredevice.service.multipointStatus
+import com.oppzippy.openscq30.features.soundcoredevice.service.needsRouting
 import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -131,20 +137,76 @@ class QuickSourcesTest {
         assertEquals(false, sameBluetoothDevice(null, "AA:BB:CC:DD:EE:FF"))
     }
 
-    @Test fun playingSinkWinsOverStaleRouteAndSurvivesPauseUntilDisconnect() {
-        val tracker = PlaybackTarget()
-        tracker.links = setOf("X20", "SELECT")
-        fun select(vararg streams: String) = tracker.select("X20", "x20", streams.toSet()) { null }
-        assertEquals("X20", select("X20"))
-        assertEquals("SELECT", tracker.select("X20", "x20", setOf("SELECT")) { error("stale route") })
-        assertEquals("SELECT", select())
-        assertNull(select("X20", "SELECT"))
-        assertNull(select("DROPPED"))
-        tracker.links = setOf("X20")
-        tracker.links = setOf("X20", "SELECT")
-        assertEquals("X20", select())
-        assertEquals("SELECT", tracker.select("X20", null, emptySet()) { "SELECT" })
-        assertEquals("X20", select("X20"))
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun noPeriodicReadsEvenOverAnIdleDay() = runTest {
+        var reads = 0
+        val trigger = RouteRefresh(this) { reads++ }
+        repeat(30) { trigger.changed() }
+        runCurrent()
+        assertEquals(1, reads)
+        advanceTimeBy(600)
+        assertEquals(2, reads)
+        advanceTimeBy(86_400_000)
+        assertEquals(2, reads)
+        trigger.changed()
+        advanceTimeBy(600)
+        assertEquals(4, reads)
+    }
+
+    @Test fun playbackWinsOverStaleRouteAndAmbiguityKeepsThePreviousHeadset() {
+        val both = listOf(old, fresh)
+        assertEquals("NEW", playbackAddress(setOf("NEW")) { error("stale route") })
+        assertEquals("OLD", playbackAddress(emptySet()) { "OLD" })
+        val ambiguous = playbackAddress(setOf("OLD", "NEW")) { error("not unique") }
+        assertNull(ambiguous)
+        assertEquals(fresh, actionTarget(both, ambiguous, fresh.session))
+    }
+
+    private val old = ActionTarget("s1", "OLD", 20, noise = true, peers = true)
+    private val fresh = ActionTarget("s2", "NEW", 10, noise = true, peers = true)
+
+    @Test fun podcastHandoffDisconnectAndReconnectKeepOneOwner() {
+        val both = listOf(old, fresh)
+        var owner = actionTarget(both, "old", null)
+        assertEquals(old, owner)
+        owner = actionTarget(both, "NEW", owner?.session)
+        assertEquals(fresh, owner)
+        assertEquals(fresh, actionTarget(both, null, owner?.session))
+        assertEquals(fresh, actionTarget(both, "PHONE", owner?.session))
+        assertEquals(old, actionTarget(listOf(old), "NEW", owner?.session))
+        val reconnected = fresh.copy(session = "s3")
+        assertEquals(reconnected, actionTarget(listOf(old, reconnected), "new", old.session))
+        assertTrue(!acceptsAction("s3", "s3", "s2"))
+        assertTrue(!acceptsAction("s2", "s3", "s2"))
+        assertTrue(acceptsAction("s3", "s3", "s3"))
+    }
+
+    @Test fun singleControlSessionDoesNotNeedAudioOrMonitoring() {
+        val disabled = old.copy(noise = false, peers = false)
+        val candidates = listOf(disabled, fresh)
+        assertEquals(fresh, actionTarget(candidates, "OLD", old.session))
+        assertEquals(fresh, actionTarget(candidates, null, null))
+        assertTrue(!needsRouting(candidates))
+        assertTrue(!needsRouting(emptyList()))
+        assertNull(actionTarget(listOf(disabled), "OLD", old.session))
+        assertNull(actionTarget(emptyList(), null, "gone"))
+        assertTrue(!acceptsAction(null, null, null))
+    }
+
+    @Test fun disjointCapabilitiesNeverCombineRowsAcrossHeadsets() {
+        val noiseOnly = old.copy(peers = false)
+        val peersOnly = fresh.copy(noise = false)
+        val both = listOf(noiseOnly, peersOnly)
+        assertTrue(needsRouting(both))
+        assertEquals(noiseOnly, actionTarget(both, "OLD", fresh.session))
+        assertEquals(peersOnly, actionTarget(both, "NEW", old.session))
+        assertEquals(peersOnly, actionTarget(both, "SPEAKER", fresh.session))
+        assertEquals(noiseOnly, actionTarget(both.reversed(), null, null))
+    }
+
+    @Test fun noiseOrderMatchesDashboard() {
+        assertEquals(listOf("NoiseCanceling", "Normal", "Transparency"), noiseChoices)
     }
 
     @Test fun chooserOffersOnlyConnectedVerifiedDriversAndOmitsDisabledSessions() {
@@ -163,13 +225,15 @@ class QuickSourcesTest {
         assertTrue(sourceCandidates(models, setOf("D", "E", "F"), "D", true) { true }.isEmpty())
     }
 
-    @Test fun noGuessForAmbiguousOrLostAudio() {
-        val audio = setOf("a", "b")
-        assertNull(actionTarget(audio, null, null, null, "a"))
-        assertNull(actionTarget(emptySet(), "b", "b", "a", "a"))
-        assertEquals("b", actionTarget(audio, "b", "a", "a", "a"))
-        assertEquals("b", actionTarget(audio, null, "b", "a", "a"))
-        assertEquals("a", actionTarget(setOf("a"), null, "b", "a", "a"))
+    @Test fun onlyExactSessionsAcceptActionsDuringHandoff() {
+        for (displayed in listOf(null, "old", "new")) {
+            for (selected in listOf(null, "old", "new")) {
+                for (request in listOf(null, "old", "new")) {
+                    val expected = request != null && request == selected && request == displayed
+                    assertEquals(expected, acceptsAction(displayed, selected, request))
+                }
+            }
+        }
     }
 
     @Test fun excludeBetaAndOnlyUseSavedValidSymbols() {

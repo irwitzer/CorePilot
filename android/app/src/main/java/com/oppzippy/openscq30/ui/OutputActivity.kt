@@ -22,10 +22,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.lifecycleScope
 import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.ensureNative
 import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
@@ -273,7 +273,6 @@ class OutputActivity : ComponentActivity() {
         var pending by remember { mutableStateOf<String?>(null) }
         var failed by remember { mutableStateOf<String?>(null) }
         var routes by remember(entries) { mutableStateOf(Routes()) }
-        val monitorScope = rememberCoroutineScope()
         val router = remember {
             if (Build.VERSION.SDK_INT >= 30) {
                 runCatching { MediaRouter2.getInstance(this) }.getOrNull()
@@ -289,6 +288,10 @@ class OutputActivity : ComponentActivity() {
                 val callback = object : MediaRouter2.RouteCallback() {
                     override fun onRoutesUpdated(routes: List<MediaRoute2Info>) = update()
                 }
+                val controller = object : MediaRouter2.ControllerCallback() {
+                    override fun onControllerUpdated(controller: MediaRouter2.RoutingController) = update()
+                }
+                runCatching { router.registerControllerCallback(mainExecutor, controller) }
                 val discovery = RouteDiscoveryPreference.Builder(
                     listOf(MediaRoute2Info.FEATURE_LIVE_AUDIO),
                     false,
@@ -297,13 +300,19 @@ class OutputActivity : ComponentActivity() {
                     router.registerRouteCallback(mainExecutor, callback, discovery)
                 }.isSuccess
                 update()
-                onPauseOrDispose { if (registered) runCatching { router.unregisterRouteCallback(callback) } }
+                onPauseOrDispose {
+                    if (registered) runCatching { router.unregisterRouteCallback(callback) }
+                    runCatching { router.unregisterControllerCallback(controller) }
+                }
             }
             LifecycleResumeEffect(router, entries, pending) {
-                val job = monitorScope.launch {
-                    while (true) {
+                val job = lifecycleScope.launch {
+                    // Verify only during a transfer or while discovering the initial controller.
+                    val attempts = if (pending == null) 2 else 25
+                    repeat(attempts) {
                         delay(if (pending == null) 450 else 175)
                         routes = runCatching { snapshot(router, entries) }.getOrDefault(Routes())
+                        if (pending != null && pending == routes.selected) return@launch
                     }
                 }
                 onPauseOrDispose { job.cancel() }
@@ -338,7 +347,10 @@ class OutputActivity : ComponentActivity() {
             pending,
             routes.selected,
             visible.any { it.id == pending },
-            confirmed = { finish() },
+            confirmed = {
+                MediaOutputs.changed()
+                finish()
+            },
             rejected = {
                 failed = it
                 pending = null

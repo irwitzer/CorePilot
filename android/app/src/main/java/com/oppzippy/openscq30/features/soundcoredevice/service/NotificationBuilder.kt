@@ -23,7 +23,6 @@ import com.oppzippy.openscq30.ui.noiseChoices
 import com.oppzippy.openscq30.ui.noiseLabel
 import com.oppzippy.openscq30.ui.quickSlots
 import com.oppzippy.openscq30.ui.quickSwitch
-import com.oppzippy.openscq30.ui.sources
 import com.oppzippy.openscq30.ui.tr
 import dagger.hilt.android.scopes.ServiceScoped
 import javax.inject.Inject
@@ -87,7 +86,26 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
         tr("OwlSwitch läuft im Hintergrund", "OwlSwitch is running in the background"),
     ).build()
 
+    internal data class Controls(
+        val manager: DeviceConnectionManager,
+        val state: QuickSources?,
+        val slots: List<String>,
+        val mode: String?,
+    ) {
+        val target get() = ActionTarget(
+            manager.sessionId,
+            manager.address,
+            manager.lastUse,
+            mode != null,
+            slots.isNotEmpty(),
+        )
+    }
+
+    private data class Display(val controls: Controls, val name: String, val icons: List<String>)
+    private var displayed: Display? = null
+
     fun clear() {
+        displayed = null
         system.cancel(PEER_ID)
         system.cancel(NOISE_ID)
     }
@@ -120,11 +138,8 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
         }.build()
     }
 
-    fun refresh(manager: DeviceConnectionManager) {
-        val name = prefs.getString("name-${manager.address}", null)
-            ?: com.oppzippy.openscq30.ui.deviceselection.systemAlias(context, manager.address)
-            ?: translateDeviceModel(manager.device.model()).removePrefix("Soundcore ")
-        val state = if (prefs.getBoolean(PEERS, false)) manager.sources(prefs) else null
+    internal fun prepare(manager: DeviceConnectionManager, peers: QuickSources?): Controls {
+        val state = if (prefs.getBoolean(PEERS, false)) peers else null
         val local = state?.let { localPeer(manager, it) }
         // If identification is ambiguous, never offer our own link or risk
         // dropping another active source. Disconnected destinations remain safe.
@@ -136,31 +151,42 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
                 local,
             )
         }
+        val mode = if (prefs.getBoolean(NOISE, false)) manager.noise() else null
+        return Controls(manager, state, slots, mode)
+    }
+
+    internal fun refresh(controls: Controls, force: Boolean) {
+        val (manager, state, slots, mode) = controls
+        val name = prefs.getString("name-${manager.address}", null)
+            ?: com.oppzippy.openscq30.ui.deviceselection.systemAlias(context, manager.address)
+            ?: translateDeviceModel(manager.device.model()).removePrefix("Soundcore ")
+        val book = com.oppzippy.openscq30.ui.SourceBook(prefs, manager.demo)
+        val icons = slots.map { id ->
+            com.oppzippy.openscq30.ui.sourceIcon(requireNotNull(state).names.getValue(id), book.icon(id))
+        }
+        val next = Display(controls, name, icons)
+        if (!force && displayed == next) return
         if (state == null || slots.isEmpty()) {
             system.cancel(PEER_ID)
         } else {
-            val buttons = slots.map { id ->
+            val buttons = slots.mapIndexed { index, id ->
                 val label = state.names.getValue(id)
-                val icon = com.oppzippy.openscq30.ui.sourceIcon(
-                    label,
-                    com.oppzippy.openscq30.ui.SourceBook(prefs, manager.demo).icon(id),
-                )
-                QuickButton(action(manager, PEERS, id, label, state), icon, id in state.active)
+                QuickButton(action(manager, PEERS, id, label, state), icons[index], id in state.active)
             }
             val status = multipointStatus(slots, state.active, state.names)
             val note = base(PEERS, "$name • $status").controls(context, name, "Multipoint", buttons)
             system.notify(PEER_ID, note)
         }
-        val mode = if (prefs.getBoolean(NOISE, false)) manager.noise() else null
         if (mode == null) {
             system.cancel(NOISE_ID)
         } else {
-            val buttons = noiseChoices.zip(listOf("clear", "anc", "normal")) { choice, icon ->
+            val buttons = noiseChoices.zip(listOf("anc", "normal", "clear")) { choice, icon ->
                 QuickButton(action(manager, NOISE, choice, noiseLabel(choice)), icon, choice == mode)
             }
             val note = base(NOISE, "$name • " + noiseLabel(mode)).controls(context, name, "ANC", buttons)
             system.notify(NOISE_ID, note)
         }
+        displayed = next
     }
 
     suspend fun perform(manager: DeviceConnectionManager, intent: Intent): Boolean {

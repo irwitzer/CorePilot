@@ -62,12 +62,6 @@ import com.oppzippy.openscq30.ui.pilotPreferences
 import com.oppzippy.openscq30.ui.rememberAudioConnect
 import com.oppzippy.openscq30.ui.systemBattery
 import com.oppzippy.openscq30.ui.tr
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun BasicDetails(
@@ -96,18 +90,15 @@ internal fun BasicDetails(
     var output by remember(address, live) { mutableStateOf(false) }
     var playing by remember(address, live) { mutableStateOf(false) }
     androidx.lifecycle.compose.LifecycleStartEffect(address, live) {
-        val job = if (audio != null) {
-            kotlinx.coroutines.CoroutineScope(Dispatchers.Main.immediate).launch {
-                while (isActive) {
-                    output = live && audio.isOutput(address, context)
-                    playing = output && audio.isMusicActive
-                    delay(1200)
-                }
+        val stop = if (audio != null) {
+            com.oppzippy.openscq30.ui.MediaOutputs.observe(context) {
+                output = it.address.equals(address, true)
+                playing = output && it.playing
             }
         } else {
             null
         }
-        onStopOrDispose { job?.cancel() }
+        onStopOrDispose { stop?.invoke() }
     }
     if (!embedded) androidx.activity.compose.BackHandler(onBack = close)
     val ue = isBoomTwo(entry.name)

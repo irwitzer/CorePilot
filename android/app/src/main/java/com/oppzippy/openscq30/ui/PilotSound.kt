@@ -77,7 +77,7 @@ internal fun ModeCard(manager: DeviceSettingsManager, open: () -> Unit) {
     Block(Modifier.padding(horizontal = 15.dp)) {
         Heading(tr("Geräuschsteuerung", "Noise control"), go = open)
         if (mode != null) {
-            val order = listOf("NoiseCanceling", "Normal", "Transparency")
+            val order = noiseChoices
             val options = mode.setting.options.sortedBy { order.indexOf(it) }
             val labels = options.map {
                 when (it) {

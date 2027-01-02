@@ -103,8 +103,10 @@ internal fun AudioCodec(address: String, compact: Boolean = false) {
     }
     if (!state.isAtLeast(Lifecycle.State.STARTED)) return
     var generation by remember(address) { mutableStateOf(0) }
+    var playback by remember(address) { mutableStateOf(0) }
     DisposableEffect(address) {
         val filter = IntentFilter(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED).apply {
+            addAction(BluetoothA2dp.ACTION_PLAYING_STATE_CHANGED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
         }
         // Invalidate pending requests even if the same address reconnects between two polls.
@@ -112,20 +114,21 @@ internal fun AudioCodec(address: String, compact: Boolean = false) {
             @android.annotation.SuppressLint("MissingPermission")
             override fun onReceive(context: Context, intent: Intent) {
                 val device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-                if (device == null || runCatching { device.address }.getOrNull() == address) generation++
+                if (device != null && runCatching { device.address }.getOrNull() != address) return
+                if (intent.action == BluetoothA2dp.ACTION_PLAYING_STATE_CHANGED) playback++ else generation++
             }
         }
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         onDispose { context.unregisterReceiver(receiver) }
     }
     key(address, generation) {
-        CodecPanel(context, address, compact)
+        CodecPanel(context, address, compact, playback)
     }
 }
 
 @RequiresApi(33)
 @Composable
-private fun CodecPanel(context: Context, address: String, compact: Boolean) {
+private fun CodecPanel(context: Context, address: String, compact: Boolean, playback: Int) {
     var access by remember { mutableStateOf<CodecAccess?>(null) }
     var reading by remember { mutableStateOf(CodecReading()) }
     var details by remember { mutableStateOf(false) }
@@ -149,19 +152,24 @@ private fun CodecPanel(context: Context, address: String, compact: Boolean) {
             result = null
             reading = CodecReading(issue = CodecIssue.PROFILE.takeIf { proxy == null })
             if (proxy == null) return@collectLatest
-            val session = CodecAccess(proxy, address, context)
-            access = session
-            while (isActive) {
-                val next = session.read()
-                if (request == null) {
-                    if (next.active != reading.active) result = null
-                    reading = next
-                }
-                if (next.issue == CodecIssue.BLOCKED || next.issue == CodecIssue.DENIED) {
-                    if (request == null) break
-                }
-                delay(if (details) 1100 else 3000)
-            }
+            access = CodecAccess(proxy, address, context)
+        }
+    }
+    // Read on connect, route/playback changes and detail expansion. A delayed
+    // retry covers initial negotiation. Only the live details keep refreshing.
+    LaunchedEffect(access, details, playback, LocalOutput.current, request) {
+        val session = access ?: return@LaunchedEffect
+        if (request != null) return@LaunchedEffect
+        var first = true
+        while (isActive) {
+            val next = session.read()
+            if (request != null) return@LaunchedEffect
+            if (next.active != reading.active) result = null
+            reading = next
+            if (next.issue == CodecIssue.BLOCKED || next.issue == CodecIssue.DENIED) return@LaunchedEffect
+            if (!first && !details) return@LaunchedEffect
+            delay(if (first) 1200 else 5000)
+            first = false
         }
     }
     LaunchedEffect(request, access) {

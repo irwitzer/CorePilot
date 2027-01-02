@@ -76,34 +76,27 @@ internal fun matchesSamsungRoute(sinks: List<MediaSink>, address: String, route:
     return target.name == route && other.name.isNotBlank() && other.name != route && other.address.isNotBlank()
 }
 
-internal fun AudioManager.isOutput(address: String, context: Context? = null): Boolean = runCatching {
-    if (Build.VERSION.SDK_INT < 33 || mode != AudioManager.MODE_NORMAL) return false
+internal fun AudioManager.isOutput(address: String, context: Context? = null): Boolean =
+    mediaAddress(context).equals(address, true)
+
+internal fun AudioManager.mediaAddress(context: Context?): String? = runCatching {
+    if (Build.VERSION.SDK_INT < 33 || mode != AudioManager.MODE_NORMAL) return null
     val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
     val devices = getAudioDevicesForAttributes(media)
-    if (Build.VERSION.SDK_INT >= 34 && devices.size > 1 && context != null && Build.MANUFACTURER.equals(
-            "samsung",
-            true,
-        ) &&
+    if (Build.VERSION.SDK_INT >= 34 && devices.size > 1 && context != null &&
+        Build.MANUFACTURER.equals("samsung", true) &&
         devices.all { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
     ) {
-        // On SM-P619 the second A2DP endpoint stays listed with the tablet's model
-        // as a placeholder. Require an independent, single matching system route.
+        // SM-P619 can report two sinks. Require an independent, unique system route.
         val route = MediaRouter2.getInstance(context).systemController.selectedRoutes.singleOrNull()
-        return route != null && route.type == MediaRoute2Info.TYPE_BLUETOOTH_A2DP &&
-            matchesSamsungRoute(
-                devices.map { MediaSink(it.address, it.productName.toString()) },
-                address,
-                route.name.toString(),
-                Build.MODEL,
-            )
+        if (route?.type != MediaRoute2Info.TYPE_BLUETOOTH_A2DP) return null
+        val sinks = devices.map { MediaSink(it.address, it.productName.toString()) }
+        return sinks.singleOrNull {
+            matchesSamsungRoute(sinks, it.address, route.name.toString(), Build.MODEL)
+        }?.address
     }
-    val device = devices.singleOrNull() ?: return false
-    device.address.equals(
-        address,
-        true,
-    ) && device.type in listOf(
-        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-        AudioDeviceInfo.TYPE_BLE_HEADSET,
-        AudioDeviceInfo.TYPE_BLE_SPEAKER,
-    )
-}.getOrDefault(false)
+    devices.singleOrNull()?.takeIf {
+        it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+            it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+    }?.address?.takeIf(String::isNotBlank)
+}.getOrNull()

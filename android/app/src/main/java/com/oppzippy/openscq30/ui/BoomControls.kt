@@ -80,12 +80,15 @@ internal fun BoomControls(manager: DeviceSettingsManager, categories: List<Strin
         }
     }
     fun routed() = !demo && linked && audio.isOutput(manager.address, context)
-    LaunchedEffect(manager, owner, linked) {
-        if (demo) return@LaunchedEffect
+    LaunchedEffect(manager, owner, linked, local, taking, playing) {
+        if (demo || taking) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // These speakers can miss a remote playback change. Verify once
+            // after a transition and back off while the reported state is stable.
+            delay(2500)
             while (true) {
-                delay(2500)
-                if (!taking) stale = manager.boomState() == null
+                stale = manager.boomState() == null
+                delay(if (stale) 20_000 else 10_000)
             }
         }
     }

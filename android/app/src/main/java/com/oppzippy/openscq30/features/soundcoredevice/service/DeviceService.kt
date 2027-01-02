@@ -25,7 +25,7 @@ import com.oppzippy.openscq30.lib.bindings.OpenScq30Exception
 import com.oppzippy.openscq30.lib.bindings.OpenScq30Session
 import com.oppzippy.openscq30.lib.bindings.SettingIdValuePair
 import com.oppzippy.openscq30.lib.wrapper.Value
-import com.oppzippy.openscq30.ui.observeAudioLinks
+import com.oppzippy.openscq30.ui.MediaOutputs
 import com.oppzippy.openscq30.ui.sourceModels
 import com.oppzippy.openscq30.ui.sources
 import com.oppzippy.openscq30.widget.SettingWidget
@@ -129,6 +129,7 @@ class DeviceService : LifecycleService() {
 
         private val actionOwner = MutableStateFlow<String?>(null)
         internal val actionSession = actionOwner.asStateFlow()
+        internal fun acceptsSession(id: String) = owner.get()?.actionManager(id) != null
 
         const val ACTION_DISCONNECT = "com.oppzippy.openscq30.broadcast.Disconnect"
         const val ACTION_SEND_NOTIFICATION = "com.oppzippy.openscq30.broadcast.SendNotification"
@@ -189,12 +190,8 @@ class DeviceService : LifecycleService() {
                 }
 
                 QUICK_ACTION -> {
-                    val manager = active ?: return
+                    val manager = actionManager(intent.getStringExtra("session")) ?: return
                     touch(manager.address)
-                    if (!targetsCurrent(manager)) {
-                        sendNotification()
-                        return
-                    }
                     lifecycleScope.launch {
                         val success = try {
                             manager.writing { notificationBuilder.perform(manager, intent) }
@@ -203,7 +200,7 @@ class DeviceService : LifecycleService() {
                         } catch (_: Exception) {
                             false
                         }
-                        if (!success && manager === active) {
+                        if (!success && manager.sessionId == actionOwner.value) {
                             Toast.makeText(
                                 applicationContext,
                                 com.oppzippy.openscq30.ui.tr("Aktion nicht bestätigt", "Action unconfirmed"),
@@ -332,11 +329,15 @@ class DeviceService : LifecycleService() {
                 }
             }
         }
+        // Observe all control sessions. The dashboard can be showing a different headset.
         lifecycleScope.launch {
-            connectionStatusFlow.collectLatest {
-                if (it is ConnectionStatus.Connected) {
-                    it.deviceManager.watchForChangeNotification.collectLatest {
-                        sendNotification()
+            sessions.collectLatest { heldSessions ->
+                sendNotification()
+                kotlinx.coroutines.coroutineScope {
+                    heldSessions.values.forEach { manager ->
+                        launch {
+                            manager.watchForChangeNotification.collectLatest { sendNotification() }
+                        }
                     }
                 }
             }
@@ -361,33 +362,28 @@ class DeviceService : LifecycleService() {
         }
     }
 
-    private val target by lazy { ActionTarget(this) { linkMonitor?.playing?.invoke().orEmpty() } }
-    private var linkMonitor: com.oppzippy.openscq30.ui.LinkMonitor? = null
-    private var follow: Job? = null
+    private var stopRouting: (() -> Unit)? = null
+    private var output: String? = null
 
-    private fun targetsCurrent(manager: DeviceConnectionManager) = manager.demo ||
-        target.select(manager.address, preferences.getString("last", null)) == manager.address.uppercase()
-
-    private fun watchTarget() {
-        if (linkMonitor != null) return
-        linkMonitor = observeAudioLinks(this, observePlayback = true) {
-            target.updateLinks(it.orEmpty())
-            sendNotification()
-        }
-        follow = lifecycleScope.launch {
-            var previous: String? = null
-            while (true) {
-                kotlinx.coroutines.delay(2500)
-                val manager = active ?: continue
-                if (manager.demo || !actionsEnabled()) continue
-                val choice = target.select(manager.address, preferences.getString("last", null))
-                if (choice != previous) {
-                    previous = choice
+    private fun monitorRouting(enabled: Boolean) {
+        if (!enabled) {
+            stopRouting?.invoke()
+            stopRouting = null
+            output = null
+        } else if (stopRouting == null) {
+            stopRouting = MediaOutputs.observe(this) {
+                if (output != it.address) {
+                    output = it.address
                     sendNotification()
                 }
-                // Playback can select a notification target, never release a control session.
             }
         }
+    }
+
+    private fun actionManager(requested: String?): DeviceConnectionManager? {
+        val displayed = actionOwner.value
+        val selected = refreshActions(checkRoute = true)
+        return selected?.takeIf { acceptsAction(displayed, it.sessionId, requested) }
     }
 
     private fun actionsEnabled() = preferences.getBoolean(PEERS, false) || preferences.getBoolean(NOISE, false)
@@ -401,7 +397,6 @@ class DeviceService : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         _isRunning.value = true
-        watchTarget()
         persistent = (intent?.getBooleanExtra(PERSISTENT, true) ?: true) && canRunConnectedService(this)
         if (persistent) {
             startForeground(NOTIFICATION_ID, notificationBuilder.minimal())
@@ -433,7 +428,6 @@ class DeviceService : LifecycleService() {
         failure.value = null
         requestedAddress = address
         active?.takeIf { it.demo }?.let { closeSession(it) }
-        clearActions()
         val cached = sessions.value[address]
         if (cached != null) {
             foreground(cached)
@@ -518,7 +512,6 @@ class DeviceService : LifecycleService() {
         if (manager === active) {
             live.value = null
             active = null
-            clearActions()
         }
         manager.trace.mark(Event.DISCONNECTED)
         manager.close()
@@ -577,13 +570,12 @@ class DeviceService : LifecycleService() {
     // Notification glyphs are rasterized and must follow system day/night changes.
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        sendNotification()
+        sendNotification(force = true)
     }
 
     override fun onDestroy() {
         owner.clear()
-        follow?.cancel()
-        linkMonitor?.stop()
+        monitorRouting(false)
         super.onDestroy()
         unregisterReceiver(broadcastReceiver)
         unregisterReceiver(radio)
@@ -603,33 +595,64 @@ class DeviceService : LifecycleService() {
     }
 
     private fun clearActions() {
+        monitorRouting(false)
         actionOwner.value = null
         notificationBuilder.clear()
     }
 
-    private fun sendNotification() {
-        val manager = active ?: return
-        if (manager.connectionStatusFlow.value != com.oppzippy.openscq30.lib.bindings.ConnectionStatus.Connected) {
-            clearActions()
-            return
+    private var queued: Job? = null
+    private var forceUpdate = false
+
+    // Coalesce bursts from profile callbacks, settings and the native device.
+    private fun sendNotification(force: Boolean = false) {
+        forceUpdate = forceUpdate || force
+        if (queued?.isActive == true) return
+        queued = lifecycleScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+            queued = null
+            refreshActions()
         }
-        try {
+    }
+
+    private fun prepare(manager: DeviceConnectionManager): NotificationBuilder.Controls? {
+        if (manager.connectionStatusFlow.value != com.oppzippy.openscq30.lib.bindings.ConnectionStatus.Connected) {
+            return null
+        }
+        return try {
+            val peers = manager.sources(preferences)
             if (!manager.demo && manager.device.model() in sourceModels) {
                 val key = "peers-ready-${manager.address}"
-                val ready = manager.sources(preferences) != null
+                val ready = peers != null
                 if (preferences.getBoolean(key, !ready) != ready) preferences.edit().putBoolean(key, ready).apply()
             }
-            if (actionsEnabled() && targetsCurrent(manager)) {
-                notificationBuilder.refresh(manager)
-                actionOwner.value = manager.sessionId
-            } else {
-                clearActions()
-            }
-        } catch (_: SecurityException) {
-            clearActions()
+            notificationBuilder.prepare(manager, peers)
         } catch (_: IllegalStateException) {
-            clearActions()
+            null
+        } catch (_: SecurityException) {
+            null
         }
+    }
+
+    private fun refreshActions(checkRoute: Boolean = false): DeviceConnectionManager? {
+        val controls = sessions.value.values.mapNotNull(::prepare)
+        val targets = controls.map { it.target }
+        monitorRouting(actionsEnabled() && needsRouting(targets))
+        val route = if (checkRoute && stopRouting != null) MediaOutputs.currentAddress() else output
+        val selected = actionTarget(targets, route, actionOwner.value)
+        val next = controls.firstOrNull { it.manager.sessionId == selected?.session }
+        if (next != null) {
+            try {
+                notificationBuilder.refresh(next, forceUpdate)
+                forceUpdate = false
+                actionOwner.value = next.manager.sessionId
+                return next.manager
+            } catch (_: SecurityException) {
+                // The user may revoke permissions during a handoff.
+            } catch (_: IllegalStateException) {
+                // The session may have just closed.
+            }
+        }
+        if (actionOwner.value != null || next != null) clearActions()
+        return null
     }
 
     private fun cancelNotification() {

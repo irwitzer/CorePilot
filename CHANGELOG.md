@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### OwlSwitch 3.80
+
+- Keep ANC and Multipoint on one eligible control session. Follow media routing across headsets, retain the previous target during pauses and switch to another available session after disconnection. Match the app's ANC, Normal, Transparency button order.
+- Replace periodic notification routing checks with shared Android callbacks. Limit output checks during transfers and reduce codec and speaker queries on visible screens.
+
 ### OwlSwitch 3.79
 
 - See the current noise mode and connected visible Multipoint sources in the collapsed notification group.
