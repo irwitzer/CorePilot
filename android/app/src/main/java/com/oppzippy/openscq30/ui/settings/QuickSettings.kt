@@ -62,14 +62,14 @@ internal fun QuickSettings(background: Boolean, permanent: Boolean, update: (Boo
     Block {
         Text(tr("Audioausgabe-Dialog", "Audio output dialog"), fontWeight = FontWeight.Bold)
         var custom by remember { mutableStateOf(prefs.getBoolean("custom-output", false)) }
-        Strip(listOf("Android", "OwlSwitch"), if (custom) 1 else 0) {
+        Strip(listOf("Android", context.getString(R.string.output_tile)), if (custom) 1 else 0) {
             custom = it == 1
             prefs.edit().putBoolean("custom-output", custom).apply()
         }
         Text(
             tr(
-                "OwlSwitch zeigt nur direkt wählbare Ausgaben. Sonst öffnet sich sofort die Android-Auswahl. Das gilt auch für die Kachel.",
-                "If direct switching is unavailable, Android opens immediately. This also applies to the tile.",
+                "OwlOut zeigt nur direkt wählbare Ausgaben. Sonst öffnet sich sofort die Android-Auswahl. Das gilt auch für die Kachel.",
+                "If OwlOut cannot switch directly, the Android picker opens instead. This also applies to the tile.",
             ),
             color = dim,
         )
@@ -97,17 +97,17 @@ internal fun QuickSettings(background: Boolean, permanent: Boolean, update: (Boo
                     Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
                 }
             }
-            ActionRow("plus", tr("OwlSwitch-Kachel hinzufügen", "Add OwlSwitch tile")) {
-                addTile(CorePilotTile::class.java, "OwlSwitch", R.drawable.pilot_owl_small)
+            ActionRow("plus", tr("Multipoint-Kachel hinzufügen", "Add Multipoint tile")) {
+                addTile(CorePilotTile::class.java, "OwlSwitch", R.drawable.tile_owl_switch)
             }
-            ActionRow("plus", tr("Audioausgabe-Kachel hinzufügen", "Add audio output tile")) {
+            ActionRow("plus", tr("OwlOut-Kachel hinzufügen", "Add OwlOut tile")) {
                 addTile(OutputTile::class.java, context.getString(R.string.output_tile), R.drawable.output_speaker)
             }
         }
         Text(
             tr(
-                "Über „Bearbeiten“ in den Android-Schnelleinstellungen kannst du OwlSwitch jederzeit platzieren.",
-                "Use Edit in Android Quick Settings to place OwlSwitch at any time.",
+                "Über „Bearbeiten“ in den Android-Schnelleinstellungen kannst du OwlSwitch und OwlOut platzieren.",
+                "Use Edit in Android Quick Settings to place OwlSwitch and OwlOut.",
             ),
             color = dim,
         )

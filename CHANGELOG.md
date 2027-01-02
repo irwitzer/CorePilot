@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### OwlSwitch 3.76
+
+- Distinguish the OwlSwitch Multipoint tile and the OwlOut audio output tile by their new owl icons. OwlOut lights up when an external media output is available.
+- Find OwlOut under Audio output dialog and add either tile from Quick access.
+
 ### OwlSwitch 3.75
 
 - Start the built-in demo without granting Nearby devices access. OwlSwitch only starts the connected-device foreground service when Bluetooth access is available.

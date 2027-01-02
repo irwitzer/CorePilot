@@ -2,6 +2,7 @@ package com.oppzippy.openscq30.ui
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import android.service.quicksettings.Tile
@@ -79,6 +80,7 @@ class CorePilotTile : TileService() {
                 }
             qsTile?.apply {
                 label = "OwlSwitch"
+                icon = Icon.createWithResource(this@CorePilotTile, com.oppzippy.openscq30.R.drawable.tile_owl_switch)
                 state = if (capable) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
                 updateTile()
             }

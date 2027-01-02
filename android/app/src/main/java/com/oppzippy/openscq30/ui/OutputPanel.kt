@@ -45,7 +45,7 @@ internal fun OutputPanel(
     Surface(Modifier.widthIn(max = 414.dp).fillMaxWidth(), color = paper, shape = RoundedCornerShape(28.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                "OwlSwitch",
+                androidx.compose.ui.res.stringResource(com.oppzippy.openscq30.R.string.output_tile),
                 Modifier.padding(start = 10.dp, top = 6.dp),
                 color = mint,
                 style = MaterialTheme.typography.labelLarge,

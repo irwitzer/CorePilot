@@ -2,6 +2,7 @@ package com.oppzippy.openscq30.ui
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.media.AudioDeviceInfo
 import com.oppzippy.openscq30.features.soundcoredevice.service.PlaybackTarget
 import com.oppzippy.openscq30.features.soundcoredevice.service.actionTarget
 import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
@@ -11,6 +12,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QuickSourcesTest {
+    @Test
+    fun owlOutOnlyHighlightsExternalMediaDevices() {
+        val internal = listOf(
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE,
+            AudioDeviceInfo.TYPE_BUILTIN_EARPIECE,
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            AudioDeviceInfo.TYPE_TELEPHONY,
+        )
+        assertTrue(internal.none(::externalMediaOutput))
+        for (type in listOf(
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_BLE_SPEAKER,
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_HEARING_AID,
+            AudioDeviceInfo.TYPE_HDMI,
+        )) {
+            assertTrue(externalMediaOutput(type))
+        }
+    }
+
     @Test
     fun liveMultipointStatusOverridesCachedReadinessOnBothSurfaces() {
         val linked = setOf("AA", "BB")

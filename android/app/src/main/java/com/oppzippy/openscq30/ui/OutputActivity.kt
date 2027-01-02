@@ -4,6 +4,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Icon
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.MediaRoute2Info
 import android.media.MediaRouter2
 import android.media.RouteDiscoveryPreference
@@ -44,14 +48,83 @@ internal fun openOutput(context: Context) {
     }
 }
 
+// Count media destinations, not the number of endpoints. One phone can expose
+// an earpiece, several built-in speakers and a separate calls-only Bluetooth link.
+internal fun externalMediaOutput(type: Int) = when (type) {
+    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+    AudioDeviceInfo.TYPE_BLE_HEADSET,
+    AudioDeviceInfo.TYPE_BLE_SPEAKER,
+    AudioDeviceInfo.TYPE_HEARING_AID,
+    AudioDeviceInfo.TYPE_BLE_HEARING_AID,
+    AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+    AudioDeviceInfo.TYPE_WIRED_HEADSET,
+    AudioDeviceInfo.TYPE_USB_HEADSET,
+    AudioDeviceInfo.TYPE_USB_DEVICE,
+    AudioDeviceInfo.TYPE_USB_ACCESSORY,
+    AudioDeviceInfo.TYPE_HDMI,
+    AudioDeviceInfo.TYPE_HDMI_ARC,
+    AudioDeviceInfo.TYPE_HDMI_EARC,
+    AudioDeviceInfo.TYPE_DOCK,
+    AudioDeviceInfo.TYPE_DOCK_ANALOG,
+    AudioDeviceInfo.TYPE_LINE_ANALOG,
+    AudioDeviceInfo.TYPE_LINE_DIGITAL,
+    AudioDeviceInfo.TYPE_AUX_LINE,
+    -> true
+
+    else -> false
+}
+
 class OutputTile : TileService() {
+    private var stopMonitoring: (() -> Unit)? = null
+
     override fun onStartListening() {
         super.onStartListening()
-        qsTile?.apply {
-            label = getString(R.string.output_tile)
-            state = Tile.STATE_INACTIVE
-            updateTile()
+        stopMonitoring?.invoke()
+        val audio = getSystemService(AudioManager::class.java)
+        val speaker = Icon.createWithResource(this, R.drawable.output_speaker)
+        var listening = true
+        var bluetooth = false
+        var last: Boolean? = null
+        fun refresh() {
+            if (!listening) return
+            val available = bluetooth || audio?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                .orEmpty().any { externalMediaOutput(it.type) }
+            if (last == available) return
+            qsTile?.apply {
+                label = getString(R.string.output_tile)
+                icon = speaker
+                state = if (available) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+                updateTile()
+                last = available
+            }
         }
+        val callback = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = refresh()
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = refresh()
+        }
+        audio?.registerAudioDeviceCallback(callback, null)
+        // Android may omit a connected but unselected headset from its audio ports.
+        val monitor = observeAudioLinks(this) { links ->
+            bluetooth = !links.isNullOrEmpty()
+            refresh()
+        }
+        stopMonitoring = {
+            listening = false
+            audio?.unregisterAudioDeviceCallback(callback)
+            monitor.stop()
+        }
+    }
+
+    override fun onStopListening() {
+        stopMonitoring?.invoke()
+        stopMonitoring = null
+        super.onStopListening()
+    }
+
+    override fun onDestroy() {
+        stopMonitoring?.invoke()
+        stopMonitoring = null
+        super.onDestroy()
     }
 
     @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
