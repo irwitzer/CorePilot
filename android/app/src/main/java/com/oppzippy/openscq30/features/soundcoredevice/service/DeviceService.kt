@@ -574,6 +574,12 @@ class DeviceService : LifecycleService() {
         connectionStatusFlow.value = ConnectionStatus.Disconnected
     }
 
+    // Notification glyphs are rasterized and must follow system day/night changes.
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        sendNotification()
+    }
+
     override fun onDestroy() {
         owner.clear()
         follow?.cancel()

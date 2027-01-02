@@ -100,6 +100,49 @@ class NotificationTest : OpenSCQ30RootTestBase() {
         composeRule.waitUntil(8000) { notes.all { note(it) == null } }
     }
 
+    @Test fun controlsKeepTheCheckOutOfTheLabelAndPreserveIconPositions() {
+        connect()
+        composeRule.waitUntil(8000) { note(NOISE_ID) != null && note(PEER_ID) != null }
+        val manager = requireNotNull(DeviceService.current.value)
+        val state = requireNotNull(manager.sources(prefs))
+        val slots = state.order.filterNot { it == state.active.first() }.take(3)
+        val status = com.oppzippy.openscq30.features.soundcoredevice.service.multipointStatus(
+            slots,
+            state.active,
+            state.names,
+        )
+        for ((id, category) in listOf(NOISE_ID to "ANC", PEER_ID to "Multipoint")) {
+            val n = requireNotNull(note(id))
+            val suffix = if (id == NOISE_ID) noiseLabel(requireNotNull(manager.noise())) else status
+            assertTrue(n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString().endsWith(" • $suffix"))
+            for (layout in listOf(n.contentView, n.bigContentView)) {
+                val view = requireNotNull(layout).apply(context, android.widget.FrameLayout(context))
+                val categoryView = view.findViewById<android.widget.TextView>(R.id.quick_category)
+                assertEquals(" • $category", categoryView.text.toString())
+                val icons = listOf(R.id.quick_icon_1, R.id.quick_icon_2, R.id.quick_icon_3)
+                val labels = listOf(R.id.quick_text_1, R.id.quick_text_2, R.id.quick_text_3)
+                val images = icons.map { view.findViewById<android.widget.ImageView>(it).drawable }
+                assertEquals(1, images.map { it.intrinsicWidth to it.intrinsicHeight }.distinct().size)
+                for (label in labels) {
+                    assertTrue('✓' !in view.findViewById<android.widget.TextView>(label).text)
+                }
+                if (id == NOISE_ID) {
+                    val first = view.findViewById<android.widget.TextView>(R.id.quick_text_1).text
+                    assertEquals(
+                        if (layout ===
+                            n.contentView
+                        ) {
+                            "Trans."
+                        } else {
+                            noiseLabel("Transparency")
+                        },
+                        first.toString(),
+                    )
+                }
+            }
+        }
+    }
+
     @Test fun modesAreIndependentAndOrdered() {
         connect()
         composeRule.waitUntil(8000) { note(NOISE_ID) != null && note(PEER_ID) != null }

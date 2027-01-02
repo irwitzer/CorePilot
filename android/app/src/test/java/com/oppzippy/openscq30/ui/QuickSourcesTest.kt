@@ -5,6 +5,7 @@ import android.bluetooth.BluetoothDevice
 import android.media.AudioDeviceInfo
 import com.oppzippy.openscq30.features.soundcoredevice.service.PlaybackTarget
 import com.oppzippy.openscq30.features.soundcoredevice.service.actionTarget
+import com.oppzippy.openscq30.features.soundcoredevice.service.multipointStatus
 import com.oppzippy.openscq30.ui.deviceselection.AudioEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -12,6 +13,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QuickSourcesTest {
+    @Test
+    fun notificationTitleUsesOnlyConnectedSourcesShownInTheControls() {
+        val names = mapOf("local" to "POCO", "a" to "Tab S6 Lite", "b" to "GPC5", "c" to "Fujitsu", "d" to "TV")
+        val slots = quickSlots(names.keys.toList(), "local")
+        assertEquals("GPC5", multipointStatus(slots, listOf("local", "b"), names))
+        assertEquals("Multipoint", multipointStatus(slots, listOf("local", "d"), names))
+        assertEquals("Multipoint", multipointStatus(slots, emptyList(), names))
+        assertEquals("Tab S6 Lite + Fujitsu", multipointStatus(slots, listOf("c", "a"), names))
+    }
+
     @Test
     fun owlOutOnlyHighlightsExternalMediaDevices() {
         val internal = listOf(

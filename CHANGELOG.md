@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### OwlSwitch 3.79
+
+- See the current noise mode and connected visible Multipoint sources in the collapsed notification group.
+- Identify each control row by its device and function. Neutral icons follow the system theme, with a fixed teal check beside active icons. Expand an individual notification for larger controls and full mode labels.
+
 ### OwlSwitch 3.78
 
 - Open Multipoint with a short slide from the right. Switching pages keeps a single footer and removes the vertical expansion while loading sources.

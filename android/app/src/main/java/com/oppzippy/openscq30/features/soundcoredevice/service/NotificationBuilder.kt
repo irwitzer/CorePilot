@@ -147,7 +147,9 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
                 )
                 QuickButton(action(manager, PEERS, id, label, state), icon, id in state.active)
             }
-            system.notify(PEER_ID, base(PEERS, "$name · Multipoint").controls(context, name, buttons))
+            val status = multipointStatus(slots, state.active, state.names)
+            val note = base(PEERS, "$name • $status").controls(context, name, "Multipoint", buttons)
+            system.notify(PEER_ID, note)
         }
         val mode = if (prefs.getBoolean(NOISE, false)) manager.noise() else null
         if (mode == null) {
@@ -156,7 +158,7 @@ class NotificationBuilder @Inject constructor(private val context: Service) {
             val buttons = noiseChoices.zip(listOf("clear", "anc", "normal")) { choice, icon ->
                 QuickButton(action(manager, NOISE, choice, noiseLabel(choice)), icon, choice == mode)
             }
-            val note = base(NOISE, "$name · " + noiseLabel(mode)).controls(context, name, buttons)
+            val note = base(NOISE, "$name • " + noiseLabel(mode)).controls(context, name, "ANC", buttons)
             system.notify(NOISE_ID, note)
         }
     }

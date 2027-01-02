@@ -43,6 +43,8 @@ On Android 17 and later, tap a disconnected chain to request a Bluetooth connect
 
 Direct disconnection also requires Android 17 and a companion association. When unavailable, OwlSwitch can ask a supported Multipoint headset to disconnect a uniquely identified local source. Otherwise it opens Bluetooth settings. Pairing is preserved. The separate speaker action in **Device info** can disconnect other hosts too.
 
+The two optional notifications show the current noise mode and connected visible sources in the group summary. Open the group for **ANC** and **Multipoint** controls. A teal icon and check indicate each active choice. Expand an individual notification for larger controls.
+
 The Multipoint tile opens the headset currently playing media when Android identifies it. Use **Back** to select another headset without rerouting audio. Connected sources are highlighted. Tap a broken chain to connect a paired source or the chain beside an unpinned source to disconnect it. A pin on the device icon marks the source to keep.
 
 Under **More → App settings → Audio output dialog**, choose **OwlOut** (default on new installations) or Android for the speaker button. In Quick Settings, **OwlSwitch** opens Multipoint and **OwlOut** opens the output picker. OwlOut lights up when an external media output is available, even while the phone or tablet is playing through its own speakers. On Android 11 and later, OwlSwitch checks the system routes exposed by the device. It requests Nearby devices access when needed for Bluetooth route discovery. If destinations cannot be identified and selected directly, Android’s chooser or Bluetooth settings open immediately. The picker verifies a transfer against the system controller. A failed transfer stays in the picker.

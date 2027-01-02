@@ -1,0 +1,7 @@
+<resources>
+    <color name="quick_title">#F2F4F7</color>
+    <color name="quick_category">#B8BEC6</color>
+    <color name="quick_neutral">#C4CAD2</color>
+    <color name="quick_label">#ADB4BE</color>
+    <color name="quick_active">#46D6BD</color>
+</resources>

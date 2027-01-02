@@ -1,0 +1,7 @@
+<resources>
+    <color name="quick_title">#202124</color>
+    <color name="quick_category">#60656D</color>
+    <color name="quick_neutral">#525963</color>
+    <color name="quick_label">#626973</color>
+    <color name="quick_active">#007F70</color>
+</resources>
