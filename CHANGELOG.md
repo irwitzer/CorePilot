@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### OwlSwitch 3.72
+
+- On Android 17 and later, tap the chain to connect a paired device directly. Confirm access to that device once if Android asks. A failed direct connection leaves Bluetooth settings optional.
+- BOOM 2 requests audio as soon as the wake command is queued. Power and audio confirmation stay independent.
+
 ### OwlSwitch 3.71
 
 - Swipe between devices in **Sound**, **Controls** and **More** with the same selection. Sound shows noise control, effects, presets and EQ in that order where supported. Released controls can be reacquired directly.

@@ -53,8 +53,8 @@ internal class BoomTwo(context: Context, private val address: String) {
         val serialLock = kotlinx.coroutines.sync.Mutex()
     }
 
-    suspend fun changePower(target: Boolean?): BoomReading? = powerLock.withLock {
-        val first = exchangePower(target)
+    suspend fun changePower(target: Boolean?, onWake: () -> Unit = {}): BoomReading? = powerLock.withLock {
+        val first = exchangePower(target, onWake)
         if (target == null || first?.awake == target) return@withLock first
         // Changing audio profiles can drop GATT. Retry the read, never the command.
         delay(2400)
@@ -63,7 +63,7 @@ internal class BoomTwo(context: Context, private val address: String) {
 
     suspend fun power(): BoomReading? = changePower(null)
 
-    private suspend fun exchangePower(target: Boolean?): BoomReading? = request {
+    private suspend fun exchangePower(target: Boolean?, onWake: () -> Unit = {}): BoomReading? = request {
         val events = Channel<ByteArray>(Channel.UNLIMITED)
         val callback = object : BluetoothGattCallback() {
             private fun complete(status: Int, bytes: ByteArray = byteArrayOf()) {
@@ -94,12 +94,16 @@ internal class BoomTwo(context: Context, private val address: String) {
             }
             val state = checkNotNull(service.getCharacteristic(UUID.fromString("4356a21c-a599-4b94-a1c8-4b91fca02a9a")))
             var awake = read(state).single().toInt() != 0
+            if (target == true && awake) withContext(Dispatchers.Main.immediate) { onWake() }
             if (target != null && target != awake) {
                 val control =
                     checkNotNull(service.getCharacteristic(UUID.fromString("c6d6dc0d-07f5-47ef-9b59-630622b01fd3")))
                 control.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
                 control.value = byteArrayOf(0, 0, 0, 0, 0, 0, if (target) 1 else 2)
                 check(link.writeCharacteristic(control))
+                // Start Classic Bluetooth as soon as the wake write is queued. The
+                // independent GATT readback below remains the only power confirmation.
+                if (target) withContext(Dispatchers.Main.immediate) { onWake() }
                 events.receive()
                 for (attempt in 1..5) {
                     delay(600)

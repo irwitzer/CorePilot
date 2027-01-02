@@ -94,6 +94,29 @@ class DeviceNavigationTest : EmptyActivityTestBase() {
     }
 
     @Test
+    fun boomChainRequestsExactlyItsOwnAddressWithoutDriverControls() {
+        val entry = AudioEntry(id, "UE BOOM 2", "BOOM 2", null)
+        val requests = mutableListOf<Pair<String, Boolean>>()
+        val actions = BluetoothActions(settingsShortcut = { error("Unexpected settings") }) { address, disconnect, _ ->
+            requests.add(address to disconnect)
+        }
+        composeRule.setContent {
+            PilotColors(true, Accent.Petrol) {
+                CompositionLocalProvider(
+                    LocalBluetooth provides actions,
+                    com.oppzippy.openscq30.ui.LocalCardControls provides { error("Unexpected driver control") },
+                ) {
+                    DeviceListingScreen(emptyList(), basics = listOf(entry))
+                }
+            }
+        }
+        composeRule.onNodeWithTag("remote-power").assertExists()
+        composeRule.onNodeWithTag("bluetooth-link").performClick()
+        assertEquals(listOf(id to false), requests)
+        org.junit.Assert.assertTrue(com.oppzippy.openscq30.ui.deviceselection.singleDeviceRequest(id).isSingleDevice)
+    }
+
+    @Test
     fun shortcutIsIndependentOfLinkStateAndPendingControl() {
         val busy = mutableStateOf(false)
         val connected = mutableStateOf(false)

@@ -38,7 +38,7 @@ internal fun renameStep(sdk: Int, available: Boolean, associated: Boolean) = whe
     else -> RenameStep.ASSOCIATE
 }
 
-private fun CompanionDeviceManager.hasDevice(address: String) = if (Build.VERSION.SDK_INT >= 33) {
+internal fun CompanionDeviceManager.hasDevice(address: String) = if (Build.VERSION.SDK_INT >= 33) {
     myAssociations.any { address.equals(it.deviceMacAddress?.toString(), ignoreCase = true) }
 } else {
     associations.any { address.equals(it, ignoreCase = true) }

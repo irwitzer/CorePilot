@@ -60,6 +60,12 @@ On a linked device, release controls and request them again. While waiting, the 
 - Compare phone and tablet artwork in the output panel. Check the selected row, the Android picker when no output is available and rapid taps during a transfer. Repeat from the app and Quick Settings.
 - Emulator coverage includes the two name actions, dismissal, simulated sources, local artwork, empty output, shared sources with identical labels, earlier archive names and invalid archives. Real Bluetooth permission prompts and actual media transfers need separate hardware checks.
 
+## Android 17 direct connections
+
+- With Bluetooth enabled, tap the disconnected chain on a paired BOOM 2 without an OwlSwitch association. Confirm only that speaker. Verify one direct request and wait for A2DP on its address. Repeat with an existing association, a driver-backed device and another basic device. Holding the chain should still open settings.
+- Cancel approval and check that no request is sent. Check a denied direct request and a timeout. Neither should automatically launch settings. A call profile or a different media device cannot confirm success.
+- From standby, start BOOM 2 in Devices and in Controls. Compare the wake write with the first audio request. Verify the app does not wait for battery, firmware or power readback. Decline access and verify that power alone requires a separate tap. Check power off and passive refresh for unwanted connections. Repeat with another paired host nearby and record which gets media without explicitly switching output.
+
 ## Device list and Bluetooth shortcut (3.4.12)
 
 - Open Device info for a basic device from the middle of the list and tap Devices again. Check that the same list position returns. Repeat after adding a basic device, in app settings under Devices and in a driver-backed card. Reselecting the tab must leave playback unchanged.

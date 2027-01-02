@@ -45,6 +45,13 @@ internal fun BoomTwoPanel(address: String, live: Boolean, onReading: (BoomReadin
     var busy by remember(address) { mutableStateOf(true) }
     var refresh by remember(address) { mutableStateOf(0) }
     var powerRequest by remember(address) { mutableStateOf<Boolean?>(null) }
+    var connectOnWake by remember(address) { mutableStateOf(false) }
+    val switch = rememberPowerRequest(address) { target, connect ->
+        if (!target) actions.cancelMedia(address)
+        powerRequest = target
+        connectOnWake = connect
+        refresh++
+    }
     var eqRequest by remember(address) { mutableStateOf<Int?>(null) }
     var alarm by remember(address) { mutableStateOf<SpeakerAlarm?>(null) }
     var change by remember(address) { mutableStateOf<Pair<SpeakerAlarm, SpeakerAlarm>?>(null) }
@@ -103,8 +110,9 @@ internal fun BoomTwoPanel(address: String, live: Boolean, onReading: (BoomReadin
         }
         if (eq == null) {
             if (power != null) reading = null
-            reading = speaker.changePower(power)
-            if (power == true && reading?.awake == true) actions.requestMedia(address)
+            reading = speaker.changePower(power) {
+                if (connectOnWake) actions.requestMedia(address)
+            }
         }
         preset = if (live && reading?.awake != false) speaker.preset(eq) else null
         alarm = if (preset != null) speaker.alarm() else null
@@ -376,8 +384,7 @@ internal fun BoomTwoPanel(address: String, live: Boolean, onReading: (BoomReadin
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (state != null) {
                             Button(enabled = !locked, onClick = {
-                                powerRequest = !state.awake
-                                refresh++
+                                switch(!state.awake)
                             }) {
                                 Text(if (state.awake) tr("Ausschalten", "Power off") else tr("Einschalten", "Power on"))
                             }

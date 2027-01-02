@@ -164,7 +164,7 @@ internal fun PilotRoot(
         }
     }
     var manual by remember { mutableStateOf(false) }
-    val requestAudio = rememberAudioConnect(profiles.reachable, busy = { manual = it }) { address ->
+    val requestAudio = rememberAudioConnect(profiles.media, busy = { manual = it }) { address ->
         paired.orEmpty().find { it.macAddress.equals(address, true) }?.let {
             if (address.uppercase() in released) retained = it.macAddress else choose(it)
         }

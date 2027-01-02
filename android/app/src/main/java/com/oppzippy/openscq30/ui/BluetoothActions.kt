@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothStatusCodes
-import android.companion.CompanionDeviceManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -70,6 +69,7 @@ internal class BluetoothActions(
     val settingsShortcut: (() -> Unit)? = null,
     val disconnectSpeaker: (String) -> Unit = {},
     val requestMedia: (String) -> Unit = {},
+    val cancelMedia: (String) -> Unit = {},
     val toggle: (String, Boolean, Boolean) -> Unit = { _, _, _ -> },
 ) {
     fun message(address: String) = pending?.takeIf { it.address == address }?.label(false)
@@ -82,8 +82,7 @@ internal val LocalBluetooth = staticCompositionLocalOf { BluetoothActions() }
 private fun requestDisconnect(context: Context, address: String): Boolean {
     if (Build.VERSION.SDK_INT < 37) return false
     return runCatching {
-        val associated = context.getSystemService(CompanionDeviceManager::class.java)?.myAssociations
-            ?.any { it.deviceMacAddress?.toString().equals(address, true) } == true
+        val associated = context.hasDirectAccess(address)
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
         associated && adapter?.getRemoteDevice(address)?.disconnect() == BluetoothStatusCodes.SUCCESS
     }.getOrDefault(false)
@@ -138,7 +137,7 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
         if (ok) complete(request) else failure = request
     }
     val connect = rememberAudioConnect(
-        profiles.reachable,
+        profiles.media,
         cancelled = { pending = null },
         failed = { if (pending?.address.equals(it, true)) finish(false) },
     ) { if (pending?.address.equals(it, true)) finish(true) }
@@ -235,10 +234,8 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
                         it.address,
                         it.initial,
                     )
-                } else if (it.mediaOnly) {
-                    it.address.uppercase() in profiles.media.orEmpty()
                 } else {
-                    it.address in profiles.reachable.orEmpty()
+                    it.address.uppercase() in profiles.media.orEmpty()
                 }
             ) {
                 failure = null
@@ -259,6 +256,9 @@ internal fun rememberBluetoothActions(profiles: ProfileSnapshot, onComplete: (Li
         pending,
         failure,
         disconnectSpeaker = { start(it, true, true, true) },
+        cancelMedia = { address ->
+            if (pending?.mediaOnly == true && pending?.address.equals(address, true)) pending = null
+        },
         requestMedia = { address ->
             if (pending == null && address.uppercase() !in latest.media.orEmpty()) {
                 failure = null
@@ -356,13 +356,13 @@ internal fun linkColor(address: String): Color = when (address) {
     else -> mint
 }
 
-// Allow a waking speaker to reconnect by itself first. A rejected request is retried
-// once, never an accepted request. No implicit pairing or output selection.
+// Start immediately. Retry only early rejections while the speaker boots.
+// An accepted command still needs confirmation from the media profile.
 internal suspend fun awaitMediaLink(connected: () -> Boolean, request: suspend () -> Boolean): Boolean {
     var accepted = false
     repeat(40) { tick ->
         if (connected()) return true
-        if (!accepted && (tick == 4 || tick == 16)) accepted = request()
+        if (!accepted && (tick == 0 || tick == 3 || tick == 10)) accepted = request()
         delay(250)
     }
     return connected()
@@ -373,8 +373,7 @@ private suspend fun requestMediaDirect(context: Context, address: String): Boole
     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         if (Build.VERSION.SDK_INT < 37) return@withContext false
         runCatching {
-            val associated = context.getSystemService(CompanionDeviceManager::class.java)?.myAssociations
-                ?.any { it.deviceMacAddress?.toString().equals(address, true) } == true
+            val associated = context.hasDirectAccess(address)
             val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
             val device = adapter?.getRemoteDevice(address)
             associated && device?.bondState == BluetoothDevice.BOND_BONDED &&

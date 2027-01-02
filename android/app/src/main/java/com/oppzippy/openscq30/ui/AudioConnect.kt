@@ -8,7 +8,6 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothStatusCodes
-import android.companion.CompanionDeviceManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -59,11 +58,27 @@ internal fun audioStep(permission: Boolean, state: Int, bond: Int, linked: Boole
 
 internal fun sameBluetoothDevice(reported: String?, target: String) = reported.equals(target, ignoreCase = true)
 
-private enum class Stage { CHECK, PERMISSION, APP_SETTINGS, SYSTEM, PAIR, AUDIO, POWER, BLOCKED, DENIED, TIMEOUT }
+private enum class Stage {
+    CHECK,
+    PERMISSION,
+    APP_SETTINGS,
+    SYSTEM,
+    PAIR,
+    ACCESS,
+    UNAVAILABLE,
+    REJECTED,
+    AUDIO,
+    POWER,
+    BLOCKED,
+    DENIED,
+    TIMEOUT,
+}
+
 private data class Attempt(
     val address: String,
     val stage: Stage = Stage.CHECK,
     val returned: Boolean = false,
+    val requestedAccess: Boolean = false,
     val trace: ConnectionTrace = ConnectionTrace().apply { mark(Event.AUDIO_REQUEST) },
 )
 
@@ -156,25 +171,30 @@ internal fun rememberAudioConnect(
             )
             onDispose { activity.unregisterReceiver(receiver) }
         }
+        if (request.stage == Stage.ACCESS && Build.VERSION.SDK_INT >= 37) {
+            DirectAccess(address) { result ->
+                if (pending == request) {
+                    when (result) {
+                        AccessResult.GRANTED -> pending = request.copy(stage = Stage.CHECK)
+
+                        AccessResult.UNAVAILABLE -> pending = request.copy(stage = Stage.UNAVAILABLE)
+
+                        AccessResult.CANCELLED -> {
+                            request.trace.mark(Event.CANCELLED)
+                            pending = null
+                            onCancel()
+                        }
+                    }
+                }
+            }
+        }
         // Timeout is a ceiling. Successful broadcasts advance immediately.
         LaunchedEffect(request) {
             if (request.stage in setOf(Stage.PAIR, Stage.POWER, Stage.AUDIO)) {
-                delay(
-                    when (request.stage) {
-                        Stage.PAIR -> 60_000L
-                        Stage.AUDIO -> 5000L
-                        else -> 10_000L
-                    },
-                )
+                delay(if (request.stage == Stage.PAIR) 60_000L else 10_000L)
                 if (pending == request) {
                     request.trace.mark(Event.AUDIO_TIMEOUT)
-                    if (request.stage == Stage.AUDIO &&
-                        resumed == Lifecycle.State.RESUMED
-                    ) {
-                        system()
-                    } else {
-                        pending = request.copy(stage = Stage.TIMEOUT)
-                    }
+                    pending = request.copy(stage = Stage.TIMEOUT)
                 }
             }
         }
@@ -269,12 +289,12 @@ internal fun rememberAudioConnect(
 
                     AudioStep.DIRECT -> {
                         if (request.stage == Stage.AUDIO) return@LaunchedEffect
-                        val associated = Build.VERSION.SDK_INT >= 37 &&
-                            activity.getSystemService(CompanionDeviceManager::class.java)?.myAssociations
-                                ?.any { sameBluetoothDevice(it.deviceMacAddress?.toString(), address) } == true
-                        if (!associated || Build.VERSION.SDK_INT < 37) {
+                        if (Build.VERSION.SDK_INT < 37 || !activity.hasDirectAccess(address)) {
                             request.trace.mark(Event.NO_ASSOCIATION)
-                            fallback()
+                            pending = request.copy(
+                                stage = if (request.requestedAccess) Stage.UNAVAILABLE else Stage.ACCESS,
+                                requestedAccess = true,
+                            )
                         } else {
                             request.trace.mark(Event.DIRECT_CONNECT)
                             val result = device.connect()
@@ -303,11 +323,11 @@ internal fun rememberAudioConnect(
                                     if (device.bondState == BluetoothDevice.BOND_NONE && device.createBond()) {
                                         pending = request.copy(stage = Stage.PAIR)
                                     } else {
-                                        fallback()
+                                        pending = request.copy(stage = Stage.REJECTED)
                                     }
                                 }
 
-                                else -> fallback()
+                                else -> pending = request.copy(stage = Stage.REJECTED)
                             }
                         }
                     }
@@ -315,7 +335,9 @@ internal fun rememberAudioConnect(
             } catch (_: SecurityException) {
                 pending = request.copy(stage = Stage.BLOCKED)
             } catch (_: IllegalStateException) {
-                fallback()
+                pending = request.copy(stage = Stage.REJECTED)
+            } catch (_: UnsupportedOperationException) {
+                pending = request.copy(stage = Stage.REJECTED)
             }
         }
         val blocked = request.stage == Stage.BLOCKED
@@ -328,6 +350,16 @@ internal fun rememberAudioConnect(
             Stage.DENIED -> tr(
                 "Bluetooth-Zugriff nicht erlaubt. Bitte Berechtigungen und Systemvorgaben prüfen.",
                 "Bluetooth access denied. Check permissions and system restrictions.",
+            )
+
+            Stage.UNAVAILABLE -> tr(
+                "Android hat dieses Gerät nicht für OwlSwitch freigegeben. Du kannst es in den Bluetooth-Einstellungen verbinden.",
+                "Android did not grant OwlSwitch access to this device. You can connect it in Bluetooth settings.",
+            )
+
+            Stage.REJECTED -> tr(
+                "Android hat die Verbindungsanfrage abgelehnt.",
+                "Android rejected the connection request.",
             )
 
             Stage.TIMEOUT -> tr("Keine Audioverbindung bestätigt.", "Audio connection not confirmed.")

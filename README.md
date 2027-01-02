@@ -30,7 +30,9 @@ OwlSwitch can keep several devices under control while you move between dashboar
 
 For a UE BOOM 2 with Bluetooth standby, tap the power button in **Devices** to wake the speaker or put it in standby. See [remote power](docs/ue-boom-2.md#using-the-controls) for the status indicators.
 
-On Android 17, direct Bluetooth connection and disconnection require a companion association. When unavailable, OwlSwitch can ask a supported Multipoint headset to disconnect a uniquely identified local source. Otherwise it opens Bluetooth settings. Pairing is preserved. The separate speaker action in **Device info** can disconnect other hosts too.
+On Android 17 and later, tap a disconnected chain to request a Bluetooth connection. If needed, approve the selected device for OwlSwitch in Android first. This also works for paired devices without a Soundcore driver. The app checks for a media profile on that device. If a direct request fails, you can choose to open Bluetooth settings. Hold the chain to go there directly. On older Android versions, select the paired device in Bluetooth settings to connect.
+
+Direct disconnection also requires Android 17 and a companion association. When unavailable, OwlSwitch can ask a supported Multipoint headset to disconnect a uniquely identified local source. Otherwise it opens Bluetooth settings. Pairing is preserved. The separate speaker action in **Device info** can disconnect other hosts too.
 
 The Multipoint tile opens the headset currently playing media when Android identifies it. Use **Back** to select another headset without rerouting audio.
 

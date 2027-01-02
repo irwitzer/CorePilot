@@ -48,9 +48,8 @@ internal class RemotePower : ViewModel() {
         }
     }
 
-    fun toggle(command: suspend (Boolean) -> Boolean?) {
+    fun toggle(target: Boolean = awake != true, command: suspend (Boolean) -> Boolean?) {
         if (switching) return
-        val target = awake != true
         val attempt = ++commandId
         switching = true
         awake = null
@@ -90,12 +89,16 @@ internal fun PowerLink(address: String, linked: Boolean) {
         power.awake == true -> tr("Ausschalten", "Power off")
         else -> tr("Einschalten", "Power on")
     }
-    PowerButton(power.awake == true, power.switching, power.failed, action) {
-        power.toggle { target ->
-            val awake = BoomTwo(context, address).changePower(target)?.awake
-            if (target && awake == true) actions.requestMedia(address)
-            awake
+    val switch = rememberPowerRequest(address) { target, connect ->
+        if (!target) actions.cancelMedia(address)
+        power.toggle(target) {
+            BoomTwo(context, address).changePower(it) {
+                if (connect) actions.requestMedia(address)
+            }?.awake
         }
+    }
+    PowerButton(power.awake == true, power.switching, power.failed, action) {
+        switch(power.awake != true)
     }
 }
 

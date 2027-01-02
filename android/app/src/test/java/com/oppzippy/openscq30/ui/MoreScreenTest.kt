@@ -70,7 +70,7 @@ class MoreScreenTest {
     }
 
     @Test
-    fun rejectedRequestRetriesOnlyOnceAndCanRecover() = runTest {
+    fun rejectedRequestCanRecoverOnFirstRetry() = runTest {
         var attempts = 0
         assertTrue(
             awaitMediaLink({ attempts == 2 }) {
