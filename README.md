@@ -14,6 +14,10 @@ For Sport X20, open **Battery & device → Find device**. Remove both earbuds an
 
 In **Devices** and **Controls**, the chain manages this Android device’s Bluetooth connection. On compatible devices, the cross beside it releases or takes the control session without changing media output. Teal means OwlSwitch has control. On supported models, release control on one device before taking it on another. Automatic reconnection skips a released device while the app process stays alive.
 
+OwlSwitch can keep several devices under control while you move between dashboards. Android sets a separate limit for simultaneous audio links. In **App settings → Release controls automatically**, choose Never (default), on leaving the app, or 2, 5, 15, 30 or 60 minutes of inactivity. This preference applies to this installation. Each device has its own timer.
+
+For a UE BOOM 2 with Bluetooth standby, tap the power button in **Devices** to wake the speaker or put it in standby. See [remote power](docs/ue-boom-2.md#using-the-controls) for the status indicators.
+
 On Android 17, direct Bluetooth connection and disconnection require a companion association. When unavailable, OwlSwitch can ask a supported Multipoint headset to disconnect a uniquely identified local source. Otherwise it opens Bluetooth settings. Pairing is preserved. The separate speaker action in **Device info** can disconnect other hosts too.
 
 The Multipoint tile opens the headset currently playing media when Android identifies it. Use **Back** to select another headset without rerouting audio.
@@ -22,7 +26,7 @@ Under **More → App settings → Audio output**, choose Android (default) or Ow
 
 OwlSwitch shares one Multipoint source list across supported headsets on this installation. Edit a name, icon, order or visibility once. A source marked **Not reported here** is saved in the app but missing from this headset’s current list. An **Unknown source** shows the last two address bytes until a name becomes available. Removing it from the list keeps the hardware pairing. Choose **Add back** to show it again.
 
-Under **More → App settings → Backup & restore**, choose local storage or [set up Google Drive](docs/build-android.md#optional-google-drive-backups). Each destination has its own weekly switch. Keep your optional backup password somewhere safe. The restore preview shows which devices are already paired on this Android device.
+Under **More → App settings → Backup & restore**, you can back up locally and [use Google Drive](docs/build-android.md#optional-google-drive-backups) independently. Choose **Link a Drive file** to create a copy you can update in one tap. Each destination has its own weekly switch. Keep your optional backup password somewhere safe. The restore preview shows which devices are already paired on this Android device.
 
 ## Supported devices
 

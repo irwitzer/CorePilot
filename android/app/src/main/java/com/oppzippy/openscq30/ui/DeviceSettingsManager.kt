@@ -67,12 +67,14 @@ class DeviceSettingsManager(
         deviceManager.trace.mark(Event.SETTINGS_REQUESTED)
         coroutineScope.launch {
             try {
-                device.setSettingValues(
-                    settingValues.map { (settingId, value) ->
-                        SettingIdValuePair(settingId, value)
-                    },
-                )
-                deviceManager.trace.mark(Event.SETTINGS_SENT)
+                deviceManager.writing {
+                    device.setSettingValues(
+                        settingValues.map { (settingId, value) ->
+                            SettingIdValuePair(settingId, value)
+                        },
+                    )
+                    deviceManager.trace.mark(Event.SETTINGS_SENT)
+                }
             } catch (ex: OpenScq30Exception) {
                 deviceManager.trace.mark(Event.SETTINGS_FAILED)
                 Log.e(TAG, "error setting values of settings")
@@ -91,7 +93,7 @@ class DeviceSettingsManager(
             } else {
                 SettingIdValuePair("boomRefresh", true.toValue())
             }
-            device.setSettingValues(listOf(command))
+            deviceManager.writing { device.setSettingValues(listOf(command)) }
             return (
                 device.readSettings("miscellaneous").firstOrNull { it.id == "boomPlayback" }?.value
                     as? Setting.ToggleSetting
@@ -193,13 +195,13 @@ class DeviceSettingsManager(
         if (request.result != null) currentSwitch.compareAndSet(request, null)
     }
 
-    val categoryIdsFlow = deviceManager.watchForChangeNotification.map {
+    val categoryIdsFlow: Flow<List<String>> = DeviceSnapshot(deviceManager.watchForChangeNotification) {
         try {
             device.categories()
         } catch (_: IllegalStateException) {
             emptyList()
         }
-    }.distinctUntilChanged()
+    }
 
     // Cached flows are scoped to this connection. The UI only subscribes to
     // visible categories, and one notification requires one native read.
@@ -208,16 +210,16 @@ class DeviceSettingsManager(
     fun getSettingsInCategoryFlow(categoryId: String): Flow<List<Pair<String, Setting>>> =
         categories.getOrPut(categoryId) { observeSettings(categoryId) }
 
-    val allSettingsFlow = observeSettings(null)
+    val allSettingsFlow: Flow<List<Pair<String, Setting>>> = observeSettings(null)
 
-    private fun observeSettings(categoryId: String?) = deviceManager.watchForChangeNotification.map {
+    private fun observeSettings(categoryId: String?) = DeviceSnapshot(deviceManager.watchForChangeNotification) {
         try {
-            device.readSettings(categoryId).map { entry -> entry.id to entry.value }
+            val result = device.readSettings(categoryId).map { entry -> entry.id to entry.value }
+            if (categoryId == "dualConnections") deviceManager.trace.mark(Event.PEERS_UPDATED)
+            result
         } catch (_: IllegalStateException) {
             emptyList()
         }
-    }.distinctUntilChanged().onEach {
-        if (categoryId == "dualConnections") deviceManager.trace.mark(Event.PEERS_UPDATED)
     }
 
     private val notificationOwner = slotOwner(model, address)
@@ -265,7 +267,7 @@ class DeviceSettingsManager(
                         toastHandler.add(R.string.error_activating_quick_preset, Toast.LENGTH_SHORT)
                         return@withLock
                     }
-                    quickPresetHandler.activate(device, name)
+                    deviceManager.writing { quickPresetHandler.activate(device, name) }
                 } catch (_: OpenScq30Exception) {
                     toastHandler.add(R.string.error_activating_quick_preset, Toast.LENGTH_SHORT)
                 } catch (_: IllegalStateException) {
@@ -320,22 +322,24 @@ class DeviceSettingsManager(
 
         coroutineScope.launch {
             try {
-                device.setSettingValues(
-                    listOf(
-                        SettingIdValuePair(
-                            "volumeAdjustments",
-                            legacyEqualizerProfile.getVolumeAdjustments().map { (it * 10.0).roundToInt().toShort() }
-                                .toValue(),
-                        ),
-                        SettingIdValuePair(
-                            "customEqualizerProfile",
-                            Value.ModifiableSelectCommand(
-                                ModifiableSelectCommandInner.Add(legacyEqualizerProfile.name),
+                deviceManager.writing {
+                    device.setSettingValues(
+                        listOf(
+                            SettingIdValuePair(
+                                "volumeAdjustments",
+                                legacyEqualizerProfile.getVolumeAdjustments().map { (it * 10.0).roundToInt().toShort() }
+                                    .toValue(),
                             ),
+                            SettingIdValuePair(
+                                "customEqualizerProfile",
+                                Value.ModifiableSelectCommand(
+                                    ModifiableSelectCommandInner.Add(legacyEqualizerProfile.name),
+                                ),
+                            ),
+                            SettingIdValuePair("volumeAdjustments", oldVolumeAdjustments.toValue()),
                         ),
-                        SettingIdValuePair("volumeAdjustments", oldVolumeAdjustments.toValue()),
-                    ),
-                )
+                    )
+                }
             } catch (ex: OpenScq30Exception) {
                 Log.e(TAG, "error migrating legacy equalizer profile", ex)
                 toastHandler.add(R.string.error_migrating_legacy_profile, Toast.LENGTH_SHORT)

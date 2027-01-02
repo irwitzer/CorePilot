@@ -59,7 +59,7 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun ModeCard(manager: DeviceSettingsManager, open: () -> Unit) {
-    val items by manager.getSettingsInCategoryFlow("soundModes").collectAsState(emptyList())
+    val items by manager.getSettingsInCategoryFlow("soundModes").collectSettings()
     val mode = items.toMap()["ambientSoundMode"] as? Setting.SelectSetting
     Block(Modifier.padding(horizontal = 15.dp)) {
         Heading(tr("Geräuschsteuerung", "Noise control"), go = open)
@@ -93,7 +93,7 @@ internal fun ModeCard(manager: DeviceSettingsManager, open: () -> Unit) {
 
 @Composable
 internal fun PilotSound(manager: DeviceSettingsManager, onOpen: (String) -> Unit) {
-    val cats by manager.categoryIdsFlow.collectAsState(emptyList())
+    val cats by manager.categoryIdsFlow.collectSettings()
     val settings = manager.group("equalizer", cats)
     val eq = settings["volumeAdjustments"] as? Setting.EqualizerSetting
     val presets = settings["presetEqualizerProfile"] as? Setting.PresetEqualizerProfileSelect

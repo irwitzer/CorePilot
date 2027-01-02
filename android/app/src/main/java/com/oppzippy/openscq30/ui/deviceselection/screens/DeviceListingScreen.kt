@@ -41,6 +41,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.oppzippy.openscq30.R
+import com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService
 import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.wrapper.PairedDevice
 import com.oppzippy.openscq30.ui.ActionRow
@@ -182,91 +183,103 @@ private fun DeviceList(
     var details by remember(revision) { mutableStateOf<AudioEntry?>(null) }
     val scroll = rememberScrollState()
     var version by remember { mutableStateOf(0) }
-    details?.let { entry ->
-        fun close() {
-            details = null
-            version++
-        }
-        val registered = devices.any { it.macAddress == entry.address }
-        com.oppzippy.openscq30.ui.deviceselection.BasicDetails(
-            entries.find { it.address == entry.address } ?: entry,
-            entry.address in live,
-            ::close,
-            registered = registered,
-            upgrade = if (registered) {
-                null
-            } else {
-                entries.find { it.address == entry.address && it.model != null }?.let { matched ->
-                    upgradeBasic?.let { apply ->
-                        {
-                            close()
-                            apply(matched)
+    com.oppzippy.openscq30.ui.DetailMotion(details) { entry ->
+        if (entry != null) {
+            fun close() {
+                details = null
+                version++
+            }
+            val registered = devices.any { it.macAddress == entry.address }
+            com.oppzippy.openscq30.ui.deviceselection.BasicDetails(
+                entries.find { it.address == entry.address } ?: entry,
+                entry.address in live,
+                ::close,
+                registered = registered,
+                upgrade = if (registered) {
+                    null
+                } else {
+                    entries.find { it.address == entry.address && it.model != null }?.let { matched ->
+                        upgradeBasic?.let { apply ->
+                            {
+                                close()
+                                apply(matched)
+                            }
                         }
                     }
-                }
-            },
-            remove = {
-                val paired = devices.find { it.macAddress == entry.address }
-                if (paired != null) onUnpair(paired) else removeBasic(entry.address)
-                close()
-            },
-        )
-    }
-
-    if (details != null) return
-    val prefs = com.oppzippy.openscq30.ui.pilotPreferences()
-    val bluetooth = LocalBluetooth.current
-    val drag = remember { PeerDrag() }
-    val addresses = devices.map { it.macAddress } + basics.map { it.address }
-    var order by remember(addresses) {
-        mutableStateOf(orderedDevices(addresses, prefs.getString("devices-order", null)))
-    }
-    androidx.compose.runtime.CompositionLocalProvider(com.oppzippy.openscq30.ui.LocalDeviceDrag provides drag) {
-        Column(
-            modifier.then(drag.edge(scroll)).verticalScroll(scroll).padding(bottom = 84.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            order.forEach { id ->
-                key(id, version) {
-                    val device = devices.find { it.macAddress == id }
-                    val entry = basics.find { it.address == id }
-                    val move = drag.handle(id, scroll, false, {}) { to ->
-                        order = reorderSubset(order, order, id, to)
-                        prefs.edit { putString("devices-order", order.joinToString(",")) }
+                },
+                remove = {
+                    val paired = devices.find { it.macAddress == entry.address }
+                    if (paired != null) {
+                        DeviceService.drop(entry.address)
+                        onUnpair(paired)
+                    } else {
+                        removeBasic(entry.address)
                     }
-                    Box(Modifier.then(drag.item(id, scroll, false, order = order)).then(move).padding(bottom = 12.dp)) {
-                        if (device != null) {
-                            val label = translateDeviceModel(device.model)
-                            ConnectToDeviceCard(
-                                modifier = Modifier.clickable {
-                                    if (device.isDemo || id in live) {
-                                        onDeviceClick(device)
-                                    } else {
-                                        bluetooth.toggle(id, false, false)
-                                    }
-                                },
-                                model = device.model,
-                                name = entries.find { it.address == id }?.alias ?: label,
-                                macAddress = id,
-                                isDemo = device.isDemo,
-                                connected = id in live,
-                                callsOnly = media != null && id in live && id !in media,
-                                details = { details = AudioEntry(id, label, label, device.model) },
-                            )
-                        } else if (entry != null) {
-                            ConnectToDeviceCard(
-                                modifier = Modifier.clickable {
-                                    if (id in live) onBasicSelected(id) else bluetooth.toggle(id, false, false)
-                                },
-                                name = entry.alias,
-                                model = entry.model.orEmpty(),
-                                macAddress = id,
-                                isDemo = false,
-                                connected = id in live,
-                                callsOnly = media != null && id in live && id !in media,
-                                details = { details = entry },
-                                basic = entry,
-                            )
+                    close()
+                },
+            )
+        }
+
+        if (entry != null) return@DetailMotion
+        val prefs = com.oppzippy.openscq30.ui.pilotPreferences()
+        val bluetooth = LocalBluetooth.current
+        val drag = remember { PeerDrag() }
+        val addresses = devices.map { it.macAddress } + basics.map { it.address }
+        var order by remember(addresses) {
+            mutableStateOf(orderedDevices(addresses, prefs.getString("devices-order", null)))
+        }
+        androidx.compose.runtime.CompositionLocalProvider(com.oppzippy.openscq30.ui.LocalDeviceDrag provides drag) {
+            Column(
+                modifier.then(drag.edge(scroll)).verticalScroll(scroll).padding(bottom = 84.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                order.forEach { id ->
+                    key(id, version) {
+                        val device = devices.find { it.macAddress == id }
+                        val entry = basics.find { it.address == id }
+                        val move = drag.handle(id, scroll, false, {}) { to ->
+                            order = reorderSubset(order, order, id, to)
+                            prefs.edit { putString("devices-order", order.joinToString(",")) }
+                        }
+                        Box(
+                            Modifier.then(
+                                drag.item(id, scroll, false, order = order),
+                            ).then(move).padding(bottom = 12.dp),
+                        ) {
+                            if (device != null) {
+                                val label = translateDeviceModel(device.model)
+                                ConnectToDeviceCard(
+                                    modifier = Modifier.clickable {
+                                        val held = id in DeviceService.sessions.value
+                                        if (device.isDemo || id in live || held) {
+                                            onDeviceClick(device)
+                                        } else {
+                                            bluetooth.toggle(id, false, false)
+                                        }
+                                    },
+                                    model = device.model,
+                                    name = entries.find { it.address == id }?.alias ?: label,
+                                    macAddress = id,
+                                    isDemo = device.isDemo,
+                                    connected = id in live,
+                                    callsOnly = media != null && id in live && id !in media,
+                                    details = { details = AudioEntry(id, label, label, device.model) },
+                                )
+                            } else if (entry != null) {
+                                ConnectToDeviceCard(
+                                    modifier = Modifier.clickable {
+                                        if (id in live) onBasicSelected(id) else bluetooth.toggle(id, false, false)
+                                    },
+                                    name = entry.alias,
+                                    model = entry.model.orEmpty(),
+                                    macAddress = id,
+                                    isDemo = false,
+                                    connected = id in live,
+                                    callsOnly = media != null && id in live && id !in media,
+                                    details = { details = entry },
+                                    basic = entry,
+                                )
+                            }
                         }
                     }
                 }

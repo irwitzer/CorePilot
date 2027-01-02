@@ -1,6 +1,5 @@
 package com.oppzippy.openscq30.ui.deviceselection.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +33,7 @@ import com.oppzippy.openscq30.R
 import com.oppzippy.openscq30.ui.LinkButton
 import com.oppzippy.openscq30.ui.LocalBluetooth
 import com.oppzippy.openscq30.ui.OutputLabel
+import com.oppzippy.openscq30.ui.ProductArt
 import com.oppzippy.openscq30.ui.dim
 import com.oppzippy.openscq30.ui.linkColor
 import com.oppzippy.openscq30.ui.mint
@@ -62,7 +62,7 @@ internal fun ConnectToDeviceCard(
             if (basic == null) {
                 DeviceModelIcon(Modifier.size(50.dp), model)
             } else {
-                Image(painterResource(basic.artwork()), null, Modifier.width(70.dp).height(48.dp))
+                ProductArt(basic.artwork(), Modifier.width(70.dp).height(48.dp), thumbnail = true)
             }
         },
     ) {
@@ -85,7 +85,14 @@ internal fun ConnectToDeviceCard(
         if (isDemo) {
             Text(stringResource(R.string.demo))
         } else {
-            DeviceLinkRow(macAddress, connected, details, callsOnly, basic == null)
+            DeviceLinkRow(
+                macAddress,
+                connected,
+                details,
+                callsOnly,
+                basic == null,
+                remotePower = com.oppzippy.openscq30.ui.isBoomTwo(basic?.name),
+            )
         }
     }
 }
@@ -105,6 +112,7 @@ internal fun DeviceLinkRow(
     details: (() -> Unit)?,
     callsOnly: Boolean,
     controls: Boolean,
+    remotePower: Boolean = false,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (details != null) {
@@ -123,6 +131,7 @@ internal fun DeviceLinkRow(
             color = dim,
             maxLines = 1,
         )
+        if (remotePower) com.oppzippy.openscq30.ui.PowerLink(address, connected)
         if (controls) com.oppzippy.openscq30.ui.LocalCardControls.current(address)
         LinkButton(address, connected, callsOnly = callsOnly)
     }
@@ -195,7 +204,7 @@ private fun DeviceCardContainer(
 private fun DeviceModelIcon(modifier: Modifier, model: String) {
     val image = productImage(model)
     if (image != null) {
-        Image(painterResource(image), null, Modifier.width(78.dp).height(54.dp))
+        ProductArt(image, Modifier.width(78.dp).height(54.dp), thumbnail = true)
     } else {
         Icon(
             modifier = modifier,

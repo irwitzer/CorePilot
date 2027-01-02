@@ -1,6 +1,5 @@
 package com.oppzippy.openscq30.ui
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontWeight
@@ -34,8 +32,6 @@ import com.oppzippy.openscq30.BuildConfig
 import com.oppzippy.openscq30.features.soundcoredevice.ConnectionTrace
 import com.oppzippy.openscq30.features.soundcoredevice.ConnectionTrace.Event
 import com.oppzippy.openscq30.lib.wrapper.Setting
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal data class Charge(val name: String, val percent: Int?, val label: String)
 
@@ -84,9 +80,7 @@ internal fun rememberPreview(addresses: List<String>, images: List<Int>): Contro
         preview.photos.keys.retainAll(visible.toSet())
         for (id in visible) {
             if (id in preview.photos) continue
-            val bitmap = withContext(Dispatchers.IO) {
-                BitmapFactory.decodeResource(resources, id)?.asImageBitmap()
-            }
+            val bitmap = productPhoto(resources, id)
             if (bitmap != null) preview.photos[id] = bitmap
         }
     }

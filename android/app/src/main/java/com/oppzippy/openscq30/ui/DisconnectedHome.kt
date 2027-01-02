@@ -147,7 +147,7 @@ internal fun DisconnectedHome(
                     ) {
                         val image = productImage(device.model)
                         if (image != null) {
-                            Image(painterResource(image), null, Modifier.size(47.dp))
+                            ProductArt(image, Modifier.size(47.dp), thumbnail = true)
                         } else {
                             Glyph(
                                 if (device.model in

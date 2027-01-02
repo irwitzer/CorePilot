@@ -208,7 +208,7 @@ internal fun ActionRow(icon: String, title: String, value: String = "", go: () -
         if (value.isNotEmpty()) {
             Text(
                 value,
-                Modifier.weight(1.35f),
+                Modifier.weight(.85f),
                 textAlign = TextAlign.End,
                 color = dim,
                 fontSize = 13.sp,

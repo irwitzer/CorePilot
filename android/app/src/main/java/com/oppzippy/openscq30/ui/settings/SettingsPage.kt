@@ -17,6 +17,10 @@ import com.oppzippy.openscq30.R
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsPage(onBackClick: () -> Unit) {
+    val archive = androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+    androidx.activity.compose.BackHandler(archive.value) { archive.value = false }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -24,10 +28,16 @@ fun SettingsPage(onBackClick: () -> Unit) {
                     containerColor = androidx.compose.ui.graphics.Color.Transparent,
                 ),
                 title = {
-                    Text(text = stringResource(id = R.string.settings))
+                    Text(
+                        if (archive.value) {
+                            com.oppzippy.openscq30.ui.tr("Sicherung & Wiederherstellung", "Backup & restore")
+                        } else {
+                            stringResource(id = R.string.settings)
+                        },
+                    )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBackClick) {
+                    IconButton(onClick = { if (archive.value) archive.value = false else onBackClick() }) {
                         Icon(
                             painter = painterResource(R.drawable.arrow_back_24px),
                             contentDescription = stringResource(id = R.string.back),
@@ -38,7 +48,12 @@ fun SettingsPage(onBackClick: () -> Unit) {
         },
         content = { innerPadding ->
             Box(Modifier.padding(innerPadding)) {
-                Settings()
+                com.oppzippy.openscq30.ui.PageMotion(
+                    com.oppzippy.openscq30.ui.PilotTab.Devices,
+                    if (archive.value) "archive" else "app",
+                ) { _, page ->
+                    Settings(archiveOpen = page == "archive", openArchive = { archive.value = true })
+                }
             }
         },
     )

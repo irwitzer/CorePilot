@@ -1,9 +1,5 @@
 package com.oppzippy.openscq30.ui.devicesettings
 
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -32,6 +28,7 @@ import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.lib.wrapper.QuickPreset
 import com.oppzippy.openscq30.lib.wrapper.Setting
 import com.oppzippy.openscq30.lib.wrapper.Value
+import com.oppzippy.openscq30.ui.collectSettings
 import com.oppzippy.openscq30.ui.devicesettings.screens.CategorySelectionScreen
 import com.oppzippy.openscq30.ui.devicesettings.screens.Disconnected
 import com.oppzippy.openscq30.ui.devicesettings.screens.EditQuickPresetPage
@@ -115,7 +112,7 @@ private fun DeviceSettingsNavigationScreen(
     legacyEqualizerProfilesFlow: Flow<List<LegacyEqualizerProfile>>,
     onMigrateLegacyEqualizerProfile: (LegacyEqualizerProfile) -> Unit,
 ) {
-    val categoryIds by categoryIdsFlow.collectAsState(emptyList())
+    val categoryIds by categoryIdsFlow.collectSettings()
 
     val listedScreens: MutableList<ScreenInfo> =
         categoryIds.filterNot {
@@ -169,7 +166,15 @@ private fun DeviceSettingsNavigationScreen(
                 navigationIcon = {
                     IconButton(
                         onClick = {
-                            val leave: () -> Unit = { if (!navController.popBackStack()) onBack() }
+                            val leave: () -> Unit = {
+                                if (navController.previousBackStackEntry ==
+                                    null
+                                ) {
+                                    onBack()
+                                } else {
+                                    navController.popBackStack()
+                                }
+                            }
                             guard?.intercept?.invoke(leave) ?: leave()
                         },
                     ) {
@@ -189,16 +194,16 @@ private fun DeviceSettingsNavigationScreen(
                 .padding(innerPadding)
                 .padding(horizontal = 8.dp),
             enterTransition = {
-                slideInHorizontally { width -> width / 2 } + fadeIn()
+                com.oppzippy.openscq30.ui.pageEnter(1)
             },
             exitTransition = {
-                slideOutHorizontally { width -> -width / 2 } + fadeOut()
+                com.oppzippy.openscq30.ui.pageExit(1)
             },
             popEnterTransition = {
-                slideInHorizontally { width -> -width / 2 } + fadeIn()
+                com.oppzippy.openscq30.ui.pageEnter(-1)
             },
             popExitTransition = {
-                slideOutHorizontally { width -> width / 2 } + fadeOut()
+                com.oppzippy.openscq30.ui.pageExit(-1)
             },
         ) {
             composable<Screen.ScreenSelection> {
@@ -214,7 +219,7 @@ private fun DeviceSettingsNavigationScreen(
             }
             composable<Screen.SettingsCategory> { backStackEntry ->
                 val route = backStackEntry.toRoute<Screen.SettingsCategory>()
-                val settings by getSettingsInCategoryFlow(route.categoryId).collectAsState(emptyList())
+                val settings by getSettingsInCategoryFlow(route.categoryId).collectSettings()
                 SettingCategoryScreen(
                     manager = connectionStatus.deviceManager,
                     deviceModel = connectionStatus.deviceManager.device.model(),
@@ -226,7 +231,7 @@ private fun DeviceSettingsNavigationScreen(
 
             composable<Screen.QuickPresets> {
                 val quickPresets by quickPresetsFlow.collectAsState(emptyList())
-                val settings by allSettingsFlow.collectAsState(emptyList())
+                val settings by allSettingsFlow.collectSettings()
                 QuickPresetsScreen(
                     address = connectionStatus.deviceManager.address,
                     settings = settings.toMap(),
@@ -242,7 +247,7 @@ private fun DeviceSettingsNavigationScreen(
                 val route = backStackEntry.toRoute<Screen.EditQuickPreset>()
                 val quickPresets by quickPresetsFlow.collectAsState(emptyList())
                 val quickPreset = quickPresets.find { it.name == route.name } ?: QuickPreset(route.name, emptyList())
-                val settings by allSettingsFlow.collectAsState(emptyList())
+                val settings by allSettingsFlow.collectSettings()
                 EditQuickPresetPage(
                     settings = settings.toMap(),
                     quickPreset = quickPreset,
@@ -253,7 +258,7 @@ private fun DeviceSettingsNavigationScreen(
             }
 
             composable<Screen.StatusNotification> {
-                val settings by allSettingsFlow.collectAsState(emptyList())
+                val settings by allSettingsFlow.collectSettings()
                 val featuredSettingSlots by featuredSettingSlotsFlow.collectAsState(emptyList())
                 val quickPresets by quickPresetsFlow.collectAsState(emptyList())
                 val quickPresetSlots by quickPresetSlotsFlow.collectAsState(emptyList())

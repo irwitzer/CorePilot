@@ -96,14 +96,15 @@ internal fun QuickSources.localPeer(name: String?): String? {
 
 @SuppressLint("MissingPermission")
 private suspend fun disconnectViaHeadset(context: Context, address: String): Boolean {
-    val manager = DeviceService.current.value?.takeIf { !it.demo && it.address.equals(address, true) } ?: return false
+    val manager =
+        DeviceService.sessions.value[address]?.takeIf { !it.demo && it.address.equals(address, true) } ?: return false
     if (!manager.switchLock.tryLock()) return false
     try {
         val prefs = context.getSharedPreferences("pilot", 0)
         val local = context.getSystemService(BluetoothManager::class.java)?.adapter?.name
         val peers = manager.sources(prefs) ?: return false
         val id = peers.localPeer(local) ?: return false
-        if (DeviceService.current.value !== manager) return false
+        if (DeviceService.sessions.value[address] !== manager) return false
         // The driver validates the whole connection snapshot again before sending 0B81.
         val remaining = peers.active.filterNot { it == id }
         manager.device.setSettingValues(listOf(SettingIdValuePair("dualConnectionsDevices", remaining.toValue())))

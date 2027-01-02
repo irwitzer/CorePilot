@@ -31,6 +31,12 @@
     <uses-feature android:name="android.software.companion_device_setup" />
 
     <uses-permission android:name="android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE" />
+    <!-- Reopen persisted backup documents after the picker and its temporary grants are gone. -->
+    <queries>
+        <provider android:authorities="com.google.android.apps.docs.storage" />
+        <provider android:authorities="com.android.externalstorage.documents" />
+    </queries>
+
     <application
         android:name=".OpenSCQ30Application"
         android:allowBackup="true"

@@ -7,7 +7,6 @@ import android.content.Intent
 import android.media.AudioManager
 import android.provider.Settings
 import android.view.KeyEvent
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,9 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -46,6 +43,7 @@ import com.oppzippy.openscq30.ui.DeviceDots
 import com.oppzippy.openscq30.ui.LinkButton
 import com.oppzippy.openscq30.ui.LocalBluetooth
 import com.oppzippy.openscq30.ui.OutputButton
+import com.oppzippy.openscq30.ui.ProductArt
 import com.oppzippy.openscq30.ui.cycle
 import com.oppzippy.openscq30.ui.isBoomTwo
 import com.oppzippy.openscq30.ui.linkColor
@@ -239,29 +237,5 @@ internal fun BasicDetails(
             },
             dismissButton = { TextButton(onClick = { deleting = false }) { Text(tr("Abbrechen", "Cancel")) } },
         )
-    }
-}
-
-// Decode product photographs away from the first UI frame. Reserve the exact
-// image area so the title, buttons and swipe target stay in place as it arrives.
-@Composable
-private fun ProductArt(id: Int, modifier: Modifier) {
-    if (id == com.oppzippy.openscq30.R.drawable.boom_two) {
-        Image(painterResource(id), null, modifier)
-        return
-    }
-    val resources = androidx.compose.ui.platform.LocalResources.current
-    val art by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, id, resources) {
-        value = kotlinx.coroutines.withContext(Dispatchers.IO) {
-            android.graphics.BitmapFactory.decodeResource(resources, id)?.asImageBitmap()
-        }
-    }
-    androidx.compose.foundation.layout.Box(modifier, contentAlignment = Alignment.Center) {
-        val image = art
-        if (image != null) {
-            Image(image, null, Modifier.fillMaxSize())
-        } else {
-            com.oppzippy.openscq30.ui.Glyph("bt", size = 40)
-        }
     }
 }

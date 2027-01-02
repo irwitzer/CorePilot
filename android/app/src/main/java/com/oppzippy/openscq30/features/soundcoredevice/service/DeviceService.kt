@@ -88,6 +88,25 @@ class DeviceService : LifecycleService() {
         internal val current = live.asStateFlow()
 
         // Shared by foreground navigation and the ACL receiver for the life of this process.
+        private val held = MutableStateFlow<Map<String, DeviceConnectionManager>>(emptyMap())
+        internal val sessions = held.asStateFlow()
+        private var owner = java.lang.ref.WeakReference<DeviceService>(null)
+        internal fun drop(address: String) {
+            owner.get()?.remove(address)
+        }
+
+        internal fun keepWhenUnbound() = owner.get()?.persistent == true
+
+        private val screens = mutableSetOf<Class<*>>()
+        internal fun visible(screen: Class<*>, shown: Boolean) {
+            if (shown) screens.add(screen) else screens.remove(screen)
+            owner.get()?.scheduleRelease()
+        }
+
+        internal fun interaction(address: String? = current.value?.address) {
+            if (address != null) owner.get()?.touch(address)
+        }
+
         private val released = MutableStateFlow<Set<String>>(emptySet())
         internal val releasedControls = released.asStateFlow()
         internal fun releaseControls(address: String) {
@@ -138,6 +157,10 @@ class DeviceService : LifecycleService() {
 
     private val preferences by lazy { getSharedPreferences("pilot", 0) }
     private val preferenceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == CONTROL_TIMEOUT) {
+            sessions.value.values.forEach { it.lastUse = android.os.SystemClock.elapsedRealtime() }
+            scheduleRelease()
+        }
         if (key == null || key == PEERS || key == NOISE || key == "permanent" ||
             key.startsWith("name-") || key.startsWith("order-") || key.startsWith("pin-") ||
             key.startsWith("hidden-") || key.startsWith("icon-") || key == "last"
@@ -156,13 +179,14 @@ class DeviceService : LifecycleService() {
 
                 QUICK_ACTION -> {
                     val manager = active ?: return
+                    touch(manager.address)
                     if (!targetsCurrent(manager)) {
                         sendNotification()
                         return
                     }
                     lifecycleScope.launch {
                         val success = try {
-                            notificationBuilder.perform(manager, intent)
+                            manager.writing { notificationBuilder.perform(manager, intent) }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
@@ -191,9 +215,12 @@ class DeviceService : LifecycleService() {
                         if (settingId != null && value != null) {
                             connectionStatusFlow.value.let {
                                 if (it is ConnectionStatus.Connected) {
+                                    touch(it.deviceManager.address)
                                     val device = it.deviceManager.device
                                     try {
-                                        device.setSettingValues(listOf(SettingIdValuePair(settingId, value)))
+                                        it.deviceManager.writing {
+                                            device.setSettingValues(listOf(SettingIdValuePair(settingId, value)))
+                                        }
                                     } catch (ex: IllegalStateException) {
                                         Log.w(TAG, "device was closed, not setting values", ex)
                                     }
@@ -230,8 +257,7 @@ class DeviceService : LifecycleService() {
     // System broadcasts are hints only. Verify against Android before closing a session.
     private val radio = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            val current = active ?: return
-            if (current.demo) return
+            if (sessions.value.isEmpty()) return
             val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
             if (adapter?.isEnabled == false) {
                 disconnect()
@@ -249,16 +275,17 @@ class DeviceService : LifecycleService() {
             ) {
                 return
             }
-            if (device?.address == current.address &&
+            if (device != null &&
                 intent.action == android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED
             ) {
-                disconnect()
+                remove(device.address)
             }
         }
     }
 
     override fun onCreate() {
         super.onCreate()
+        owner = java.lang.ref.WeakReference(this)
         _isRunning.value = true
 
         preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
@@ -284,20 +311,6 @@ class DeviceService : LifecycleService() {
         createQuickChannels(this)
         // A service may receive many start intents. Observe each stream once per lifetime.
         lifecycleScope.launch {
-            connectionStatusFlow.collectLatest { connectionStatus ->
-                if (connectionStatus is ConnectionStatus.Connected) {
-                    connectionStatus.deviceManager.connectionStatusFlow.collectLatest { deviceConnectionStatus ->
-                        if (deviceConnectionStatus ==
-                            com.oppzippy.openscq30.lib.bindings.ConnectionStatus.Disconnected
-                        ) {
-                            Log.d(TAG, "device disconnected")
-                            if (connectionStatusFlow.value === connectionStatus) disconnect()
-                        }
-                    }
-                }
-            }
-        }
-        lifecycleScope.launch {
             connectionStatusFlow.collectLatest {
                 if (it == ConnectionStatus.Disconnected) {
                     // A fast failure can precede the binder's first observation.
@@ -318,14 +331,19 @@ class DeviceService : LifecycleService() {
             }
         }
         lifecycleScope.launch {
-            val widget = SettingWidget()
+            val widget by lazy { SettingWidget() }
+            suspend fun refresh(status: ConnectionStatus) {
+                if (com.oppzippy.openscq30.widget.hasSettingWidgets(applicationContext)) {
+                    widget.updateAllConnectionStatus(applicationContext, session, status)
+                }
+            }
             connectionStatusFlow.collectLatest { connectionStatus ->
                 if (connectionStatus !is ConnectionStatus.Connected) {
-                    widget.updateAllConnectionStatus(applicationContext, session, connectionStatus)
+                    refresh(connectionStatus)
                 } else {
                     // StateFlow immediately emits its current value on subscription.
                     connectionStatus.deviceManager.watchForChangeNotification.collectLatest {
-                        widget.updateAllConnectionStatus(applicationContext, session, connectionStatus)
+                        refresh(connectionStatus)
                     }
                 }
             }
@@ -403,8 +421,16 @@ class DeviceService : LifecycleService() {
         previous?.cancel()
         failure.value = null
         requestedAddress = address
+        active?.takeIf { it.demo }?.let { closeSession(it) }
+        clearActions()
+        val cached = sessions.value[address]
+        if (cached != null) {
+            foreground(cached)
+            return
+        }
         connectionStatusFlow.value = ConnectionStatus.Connecting(address)
-        releaseDevice()
+        active = null
+        live.value = null
         request = lifecycleScope.launch {
             val trace = ConnectionTrace()
             trace.mark(Event.REQUEST)
@@ -417,10 +443,18 @@ class DeviceService : LifecycleService() {
                 try {
                     ensureActive()
                     val manager = DeviceConnectionManager(device, trace, address, demo)
-                    active = manager
-                    live.value = manager
+                    held.value = sessions.value + (address to manager)
                     trace.mark(Event.CONNECTED)
-                    connectionStatusFlow.value = ConnectionStatus.Connected(manager)
+                    foreground(manager)
+                    manager.monitor = lifecycleScope.launch {
+                        manager.connectionStatusFlow.collect { status ->
+                            if (status == com.oppzippy.openscq30.lib.bindings.ConnectionStatus.Disconnected &&
+                                sessions.value[address] === manager
+                            ) {
+                                remove(address)
+                            }
+                        }
+                    }
                 } catch (failure: Exception) {
                     device.close()
                     throw failure
@@ -438,31 +472,99 @@ class DeviceService : LifecycleService() {
                 } else {
                     Toast.makeText(applicationContext, R.string.error_connecting, Toast.LENGTH_SHORT).show()
                 }
-                requestedAddress = null
-                connectionStatusFlow.value = ConnectionStatus.Disconnected
+                resumeRemaining()
             }
         }
     }
 
-    private fun releaseDevice() {
-        live.compareAndSet(active, null)
-        clearActions()
-        active?.let {
-            it.trace.mark(Event.DISCONNECTED)
-            it.close()
+    // A single dashboard is foregrounded. Other real devices retain their own sockets and monitors.
+    private fun foreground(manager: DeviceConnectionManager) {
+        requestedAddress = manager.address
+        active = manager
+        live.value = manager
+        takeControls(manager.address)
+        manager.lastUse = android.os.SystemClock.elapsedRealtime()
+        scheduleRelease()
+        connectionStatusFlow.value = ConnectionStatus.Connected(manager)
+    }
+
+    private fun resumeRemaining() {
+        val next = sessions.value.values.maxByOrNull { it.lastUse }
+        if (next != null) {
+            requestedAddress = next.address
+            active = next
+            live.value = next
+            connectionStatusFlow.value = ConnectionStatus.Connected(next)
+        } else {
+            requestedAddress = null
+            connectionStatusFlow.value = ConnectionStatus.Disconnected
         }
-        active = null
+    }
+
+    private fun closeSession(manager: DeviceConnectionManager) {
+        held.value = sessions.value - manager.address
+        manager.monitor?.cancel()
+        if (manager === active) {
+            live.value = null
+            active = null
+            clearActions()
+        }
+        manager.trace.mark(Event.DISCONNECTED)
+        manager.close()
+    }
+
+    private fun remove(address: String, reschedule: Boolean = true) {
+        val selected = requestedAddress == address
+        if (selected) request?.cancel()
+        sessions.value[address]?.let(::closeSession)
+        if (selected) resumeRemaining()
+        if (reschedule) scheduleRelease()
+    }
+
+    private fun touch(address: String) {
+        val manager = sessions.value[address] ?: return
+        manager.lastUse = android.os.SystemClock.elapsedRealtime()
+        // A pending check re-reads lastUse. No need to recreate a job on each motion event.
+        if (expiry?.isActive != true) scheduleRelease()
+    }
+
+    private var expiry: Job? = null
+
+    private fun scheduleRelease() {
+        expiry?.cancel()
+        val minutes = preferences.getInt(CONTROL_TIMEOUT, 0)
+        if (minutes == 0) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        val delayMs = sessions.value.values.filterNot { it.demo }.mapNotNull {
+            remainingIdleMs(minutes, screens.isNotEmpty(), now, it.lastUse)
+        }.minOrNull() ?: return
+        expiry = lifecycleScope.launch {
+            kotlinx.coroutines.delay(delayMs.coerceAtLeast(750L))
+            val at = android.os.SystemClock.elapsedRealtime()
+            for (manager in sessions.value.values) {
+                if (manager.demo || manager.busy ||
+                    remainingIdleMs(minutes, screens.isNotEmpty(), at, manager.lastUse) != 0L
+                ) {
+                    continue
+                }
+                releaseControls(manager.address)
+                remove(manager.address, reschedule = false)
+            }
+            scheduleRelease()
+        }
     }
 
     private fun disconnect() {
+        expiry?.cancel()
         cancelNotification()
         request?.cancel()
         requestedAddress = null
+        sessions.value.values.forEach(::closeSession)
         connectionStatusFlow.value = ConnectionStatus.Disconnected
-        releaseDevice()
     }
 
     override fun onDestroy() {
+        owner.clear()
         follow?.cancel()
         linkMonitor?.stop()
         super.onDestroy()
@@ -472,7 +574,9 @@ class DeviceService : LifecycleService() {
         cancelNotification()
         disconnect()
         MainScope().launch {
-            SettingWidget().updateAllConnectionStatus(applicationContext, session, ConnectionStatus.Disconnected)
+            if (com.oppzippy.openscq30.widget.hasSettingWidgets(applicationContext)) {
+                SettingWidget().updateAllConnectionStatus(applicationContext, session, ConnectionStatus.Disconnected)
+            }
         }
         _isRunning.value = false
     }

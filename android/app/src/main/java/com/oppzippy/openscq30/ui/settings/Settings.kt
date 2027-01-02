@@ -32,12 +32,25 @@ import com.oppzippy.openscq30.ui.theme.ThemeType
 import com.oppzippy.openscq30.ui.tr
 
 @Composable
-fun Settings(viewModel: SettingsViewModel = hiltViewModel()) {
+fun Settings(
+    viewModel: SettingsViewModel = hiltViewModel(),
+    archiveOpen: Boolean = false,
+    openArchive: () -> Unit = {},
+) {
+    val settingsScroll = rememberScrollState()
+    if (archiveOpen) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) { ArchivePanel(viewModel.archive) }
+        return
+    }
     val autoConnect by viewModel.autoConnect.collectAsState()
     val theme by viewModel.theme.collectAsState()
     val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsState()
     Settings(
-        archive = viewModel.archive,
+        openArchive = openArchive,
+        scroll = settingsScroll,
         autoConnect = autoConnect,
         background = viewModel.background,
         changeBackground = viewModel::setBackground,
@@ -53,7 +66,8 @@ fun Settings(viewModel: SettingsViewModel = hiltViewModel()) {
 
 @Composable
 private fun Settings(
-    archive: SettingsArchive? = null,
+    openArchive: () -> Unit = {},
+    scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
     autoConnect: Boolean,
     background: Boolean = false,
     changeBackground: (Boolean) -> Unit = {},
@@ -76,7 +90,7 @@ private fun Settings(
     }
     Column(
         Modifier
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -126,6 +140,7 @@ private fun Settings(
                 color = dim,
             )
         }
+        ControlReleaseSetting()
         QuickSettings(bg, permanent) {
             permanent = it
             updateService(it || bg)
@@ -151,7 +166,10 @@ private fun Settings(
                 )
             }
         }
-        if (archive != null) ArchivePanel(archive)
+        Block {
+            ActionRow("save", tr("Sicherung & Wiederherstellung", "Backup & restore"), go = openArchive)
+            Text(tr("Lokal und Google Drive", "Local and Google Drive"), color = dim)
+        }
         Block {
             Text(tr("Diagnose", "Diagnostics"), fontWeight = FontWeight.Bold)
             ActionRow("list", tr("App-Protokoll kopieren", "Copy app log"), go = onCopyLogs)

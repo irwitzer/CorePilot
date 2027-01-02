@@ -293,12 +293,52 @@ class RestorePlanTest {
             one.weekly("changed", now + WEEK_MS)
             assertEquals("changed", ArchiveProtection.import(local.readBytes(), null))
             assertEquals("second", ArchiveProtection.import(drive.readBytes(), password))
+            two.weekly("new", now + 2 * WEEK_MS)
+            assertEquals("new", ArchiveProtection.import(drive.readBytes(), password))
+            drive.writeText("modified elsewhere")
+            val conflict = runCatching { two.weekly("next", now + 3 * WEEK_MS) }.exceptionOrNull()
+            assertTrue(conflict is com.oppzippy.openscq30.ui.settings.LinkedFileChanged)
+            assertEquals("modified elsewhere", drive.readText())
+            assertEquals(now + 2 * WEEK_MS, two.last)
+            assertTrue(two.weeklyConflict)
+            two.stopWeekly()
+            assertFalse(two.weeklyConflict)
         } finally {
             app.deleteSharedPreferences("${folder.name}-corepilot-backup")
             app.deleteSharedPreferences("${folder.name}-owlswitch-drive")
             local.delete()
             drive.delete()
             folder.delete()
+        }
+    }
+
+    @Test
+    fun stoppingWeeklyKeepsTheManualDriveLinkAndItsProtection() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val name = "test-destination-" + System.nanoTime()
+        val isolated = object : ContextWrapper(app) {
+            override fun getSharedPreferences(key: String, mode: Int): SharedPreferences =
+                app.getSharedPreferences(name, mode)
+        }
+        try {
+            val uri = "content://com.google.android.apps.docs.storage/document/test"
+            app.getSharedPreferences(name, 0).edit().putString("linked", uri)
+                .putBoolean("linked-protected", true).putLong("manual", 100)
+                .putString("folder", "drive://OwlSwitch").putLong("last", 200).commit()
+            val dest = BackupDestination(isolated, true)
+            dest.stopWeekly()
+            assertEquals(200L, dest.success)
+            assertFalse(dest.due(3 * WEEK_MS))
+            assertTrue(dest.linkedProtected)
+            assertEquals(uri, dest.linkedFile.toString())
+            assertTrue(runCatching { dest.saveLinked(Uri.parse(uri), byteArrayOf(), false, false) }.isFailure)
+            assertTrue(
+                runCatching {
+                    dest.saveLinked(Uri.parse("file:///other"), byteArrayOf(), true, false)
+                }.isFailure,
+            )
+        } finally {
+            app.deleteSharedPreferences(name)
         }
     }
 

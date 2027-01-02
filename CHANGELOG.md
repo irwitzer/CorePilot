@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### OwlSwitch 3.61
+
+- Keep separate control sessions for multiple devices, including two headsets of the same model. Release them individually, when leaving OwlSwitch or after a configurable idle period. The Multipoint tile can use an existing control session without a local media link.
+- Open Backup & restore from App settings. Local and Google Drive copies have independent schedules. Use the Drive app to save and open files, link a file for one-tap updates and verify writes by reading them back. Android can run weekly backups in the background.
+- Wake a UE BOOM 2 from standby or put it to sleep directly from its device card.
+- Tap or drag the Controls information sheet to expand Battery & device. Page changes use shorter transitions, and portrait screens support upside-down use.
+- Reduce repeated device reads, image decoding and widget work. Add an optimized local build option and update the Marshall Acton illustration.
+
 ### OwlSwitch 3.50
 
 - Release or take device control with the cross next to the Bluetooth link in Devices or Controls. The two buttons act independently.

@@ -5,10 +5,6 @@ package com.oppzippy.openscq30.ui.deviceselection
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -102,6 +98,11 @@ private fun DeviceSelectionContent(
     openAdd: Boolean,
     onAddOpened: () -> Unit,
 ) {
+    // The navigation graph outlives individual Bluetooth sessions.
+    val select by androidx.compose.runtime.rememberUpdatedState(onDeviceSelected)
+    val selectBasic by androidx.compose.runtime.rememberUpdatedState(onBasicSelected)
+    val active by androidx.compose.runtime.rememberUpdatedState(activeAddress)
+    val removeActive by androidx.compose.runtime.rememberUpdatedState(onActiveRemoved)
     LaunchedEffect(openAdd) {
         if (openAdd) {
             navController.navigate(Screen.AddAudio) { launchSingleTop = true }
@@ -180,16 +181,16 @@ private fun DeviceSelectionContent(
         navController = navController,
         startDestination = Screen.Connect,
         enterTransition = {
-            slideInHorizontally { width -> width / 2 } + fadeIn()
+            com.oppzippy.openscq30.ui.pageEnter(1)
         },
         exitTransition = {
-            slideOutHorizontally { width -> -width / 2 } + fadeOut()
+            com.oppzippy.openscq30.ui.pageExit(1)
         },
         popEnterTransition = {
-            slideInHorizontally { width -> -width / 2 } + fadeIn()
+            com.oppzippy.openscq30.ui.pageEnter(-1)
         },
         popExitTransition = {
-            slideOutHorizontally { width -> width / 2 } + fadeOut()
+            com.oppzippy.openscq30.ui.pageExit(-1)
         },
     ) {
         composable<Screen.AddAudio> {
@@ -208,7 +209,7 @@ private fun DeviceSelectionContent(
                 val device = PairedDevice(entry.address, model, false)
                 viewModel.pair(activity, device) {
                     navController.popBackStack<Screen.Connect>(false)
-                    onDeviceSelected(device)
+                    select(device)
                 }
             }, manual = {
                 navController.navigate(Screen.SelectModelForPairing)
@@ -231,7 +232,7 @@ private fun DeviceSelectionContent(
                         AudioCache(context, entry.address).clear()
                         saveBasic(basic - entry.address)
                         prefs.edit().remove("basic-${entry.address}").apply()
-                        onDeviceSelected(device)
+                        select(device)
                     }
                 },
                 removeBasic = {
@@ -239,10 +240,10 @@ private fun DeviceSelectionContent(
                     saveBasic(basic - it)
                     forgetDevice(context, it)
                 },
-                onDeviceClick = { onDeviceSelected(it) },
-                onBasicSelected = onBasicSelected,
+                onDeviceClick = { select(it) },
+                onBasicSelected = { selectBasic(it) },
                 onUnpair = {
-                    if (it.macAddress == activeAddress) onActiveRemoved()
+                    if (it.macAddress == active) removeActive()
                     AudioCache(context, it.macAddress).clear()
                     prefs.edit().remove("peers-ready-${it.macAddress}").apply()
                     viewModel.unpair(activity, it)

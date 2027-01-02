@@ -80,7 +80,7 @@ internal fun QuickProfiles(manager: DeviceSettingsManager, demo: Boolean, edit: 
     val settings = if (profiles.isEmpty()) {
         emptyMap()
     } else {
-        manager.allSettingsFlow.collectAsState(emptyList()).value.toMap()
+        manager.allSettingsFlow.collectSettings().value.toMap()
     }
     val order = profileOrder(manager.address, profiles.map { it.name })
     val scroll = rememberScrollState()

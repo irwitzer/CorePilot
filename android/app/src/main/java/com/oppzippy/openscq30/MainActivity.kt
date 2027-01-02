@@ -13,6 +13,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.oppzippy.openscq30.features.preferences.Preferences
 import com.oppzippy.openscq30.ui.OpenSCQ30Root
+import com.oppzippy.openscq30.ui.followPortrait
 import com.oppzippy.openscq30.ui.theme.ThemeType
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -31,8 +32,24 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var preferences: Preferences
 
+    override fun onStart() {
+        super.onStart()
+        com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService.visible(javaClass, true)
+    }
+
+    override fun onStop() {
+        com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService.visible(javaClass, false)
+        super.onStop()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService.interaction()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        followPortrait(this)
         initializeI18n(resources.configuration.locales)
         if (preferences.backgroundAutoConnect) {
             startService(Intent(this, com.oppzippy.openscq30.features.autoconnect.AutoConnectService::class.java))

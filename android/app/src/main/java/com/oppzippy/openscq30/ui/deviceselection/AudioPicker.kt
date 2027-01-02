@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +38,7 @@ import com.oppzippy.openscq30.lib.bindings.translateDeviceModel
 import com.oppzippy.openscq30.ui.ActionRow
 import com.oppzippy.openscq30.ui.Block
 import com.oppzippy.openscq30.ui.Glyph
+import com.oppzippy.openscq30.ui.ProductArt
 import com.oppzippy.openscq30.ui.blue
 import com.oppzippy.openscq30.ui.dim
 import com.oppzippy.openscq30.ui.ink
@@ -58,6 +57,10 @@ internal data class AudioEntry(
 ) {
     fun artwork(): Int = if (isBoomTwo(name)) {
         R.drawable.boom_two
+    } else if (name.trim().equals("ACTON BLUETOOTH", true) || name.trim().equals("ACTON", true) ||
+        name.trim().equals("AC TON", true)
+    ) {
+        R.drawable.marshall_acton
     } else {
         model?.let(::productImage) ?: when (kind) {
             AudioKind.SPEAKER -> R.drawable.generic_speaker
@@ -95,7 +98,7 @@ internal fun AudioRow(entry: AudioEntry, live: Boolean, saved: Boolean, click: (
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Image(painterResource(entry.artwork()), null, Modifier.width(70.dp).height(48.dp))
+        ProductArt(entry.artwork(), Modifier.width(70.dp).height(48.dp), thumbnail = true)
         Column(Modifier.weight(1f)) {
             Text(entry.alias, fontWeight = FontWeight.SemiBold, color = ink)
             val model = entry.model?.let { translateDeviceModel(it) } ?: entry.name

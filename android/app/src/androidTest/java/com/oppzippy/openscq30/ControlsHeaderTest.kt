@@ -47,6 +47,36 @@ import org.junit.Test
 @HiltAndroidTest
 class ControlsHeaderTest : EmptyActivityTestBase() {
     @Test
+    fun cardPowerHasIndependentProgressWithoutMedia() {
+        var busy by mutableStateOf(false)
+        var calls = 0
+        composeRule.setContent {
+            PilotColors(false, Accent.Petrol) {
+                com.oppzippy.openscq30.ui.PowerButton(false, busy, false, "Power on") {
+                    calls++
+                    busy = true
+                }
+            }
+        }
+        val button = composeRule.onNodeWithTag("remote-power")
+        val bounds = button.getUnclippedBoundsInRoot()
+        button.performClick().assertIsNotEnabled()
+        composeRule.onNodeWithTag("power-progress", useUnmergedTree = true).assertExists()
+        assertEquals(bounds, button.getUnclippedBoundsInRoot())
+        assertEquals(1, calls)
+        composeRule.runOnIdle { busy = false }
+        composeRule.onNodeWithTag("power-progress", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun actonUsesTheSameImageWithABluetoothAlias() {
+        for (name in listOf("ACTON BLUETOOTH", "Acton", "AC TON")) {
+            val entry = com.oppzippy.openscq30.ui.deviceselection.AudioEntry("id", name, "AC TON", null)
+            assertEquals(R.drawable.marshall_acton, entry.artwork())
+        }
+    }
+
+    @Test
     fun retryKeepsTheDevicePageAndItsButtonsInPlace() {
         val id = "11:22:33:44:55:66"
         var busy by mutableStateOf(false)

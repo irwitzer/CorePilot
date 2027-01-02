@@ -78,3 +78,9 @@ Die Hersteller-App sendete bei „Verbindung abbrechen“ an Firmware 4.5.6 den 
 Auf dem Galaxy Tab mit Android 14 konnte OwlSwitch bei einem ausdrücklichen Übernahmeversuch die lokale Soundcore-Sitzung ablösen. Der zweite Verbindungsaufbau gelang etwa 470 ms nach Beginn des ersten. Die Box antwortete mehrfach auf die Statusabfrage 0101.
 
 Während OwlSwitch auf einem anderen Telefon den Select 4 Go steuerte, öffnete die Hersteller-App am Tablet zwar ebenfalls RFCOMM, erhielt aber zweimal keine Antwort auf 0101. Nach Freigabe der ersten Sitzung musste die zweite Verbindung neu geöffnet werden. Erst dann antwortete die Box. Eine erfolgreiche Socket-Verbindung allein belegt daher keine Gerätesteuerung.
+
+## Steuerung mehrerer Geräte ab 3.61
+
+Das Galaxy Tab SM-P619 hielt zwei Sport X20 und eine Select 4 Go gleichzeitig unter Steuerung. Android erlaubte an diesem Tablet zwei Audioverbindungen. Der Wechsel zwischen den drei Bedienoberflächen ließ die anderen Steuerkanäle bestehen.
+
+Für Firmware 4.3.6 wurde die Statusabfrage `0101` je dreimal vor, während und nach einer A2DP-Verbindung zum Tablet wiederholt. In den neun Antworten mit 64 Byte Nutzdaten änderte sich nur das Akkufeld an Offset 1 von 3 auf 4. Nach dem Trennen blieb es auf 4. Aus diesen Daten ist keine Liste aktiver oder früherer Quellen ableitbar. Ein Fernschaltbefehl ist weiterhin unbelegt.

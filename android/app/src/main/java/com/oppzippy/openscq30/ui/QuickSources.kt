@@ -20,6 +20,10 @@ internal val sourceModels = setOf(
     "SoundcoreD1202", "SoundcoreD1202C", "SoundcoreD1402",
 )
 
+// A control-only headset is reachable even when Android has no spare audio slot.
+internal fun controlCandidates(links: Set<String>, sessions: Map<String, DeviceConnectionManager>) =
+    links + sessions.values.filterNot { it.demo }.map { it.address.uppercase() }
+
 internal fun sourceAvailable(
     address: String,
     linked: Set<String>,
@@ -28,7 +32,7 @@ internal fun sourceAvailable(
     previouslyReady: (String) -> Boolean,
 ) = address.uppercase() in linked && (if (address.equals(current, true)) ready else previouslyReady(address))
 
-// A stored driver can be opened only while the matching media link is live.
+// Candidates need a live media link or an existing control session on this installation.
 // Its actual source list supersedes any previous check as soon as the session opens.
 internal fun sourceCandidates(
     models: Map<String, String>,

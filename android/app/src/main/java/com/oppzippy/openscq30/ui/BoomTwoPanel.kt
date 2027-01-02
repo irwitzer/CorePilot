@@ -99,12 +99,7 @@ internal fun BoomTwoPanel(address: String, live: Boolean) {
         }
         if (eq == null) {
             if (power != null) reading = null
-            reading = speaker.power(power)
-            if (reading == null || (power != null && reading?.awake != power)) {
-                // The speaker drops GATT while its audio profiles switch. Retry reads only.
-                delay(2400)
-                reading = speaker.power()
-            }
+            reading = speaker.changePower(power)
         }
         preset = if (live && reading?.awake != false) speaker.preset(eq) else null
         alarm = if (preset != null) speaker.alarm() else null

@@ -70,9 +70,10 @@ class CorePilotTile : TileService() {
         monitor = observeAudioLinks(this) { links ->
             val manager = DeviceService.current.value
             val ready = runCatching { manager?.sources(prefs) != null }.getOrDefault(false)
-            val capable = (ready && manager?.address?.uppercase() in links.orEmpty()) ||
+            val available = controlCandidates(links.orEmpty(), DeviceService.sessions.value)
+            val capable = (ready && manager?.address?.uppercase() in available) ||
                 prefs.getStringSet("multipoint-candidates", null).orEmpty().any { id ->
-                    sourceAvailable(id, links.orEmpty(), manager?.address, ready) {
+                    sourceAvailable(id, available, manager?.address, ready) {
                         prefs.getBoolean("peers-ready-$it", true)
                     }
                 }
@@ -120,8 +121,24 @@ class QuickActivity : ComponentActivity() {
 
     @Inject lateinit var settings: Preferences
 
+    override fun onStart() {
+        super.onStart()
+        DeviceService.visible(javaClass, true)
+    }
+
+    override fun onStop() {
+        DeviceService.visible(javaClass, false)
+        super.onStop()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        DeviceService.interaction()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        followPortrait(this)
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
         ensureNative(this)
         setFinishOnTouchOutside(true)
@@ -155,7 +172,9 @@ class QuickActivity : ComponentActivity() {
                     .associate { it.macAddress to it.model }
             }
         }
-        val candidates = sourceCandidates(saved.orEmpty(), links.orEmpty(), manager?.address, sources != null) {
+        val sessions by DeviceService.sessions.collectAsState()
+        val available = controlCandidates(links.orEmpty(), sessions)
+        val candidates = sourceCandidates(saved.orEmpty(), available, manager?.address, sources != null) {
             prefs.getBoolean("peers-ready-$it", true)
         }.mapValues { translateDeviceModel(it.value) }
         val output = rememberOutput(links.orEmpty())
@@ -178,6 +197,7 @@ class QuickActivity : ComponentActivity() {
         }
         var retry by remember(address) { mutableStateOf(0) }
         LaunchedEffect(address, retry) {
+            if (address != null) DeviceService.interaction(address)
             if (fromAction || address == null || address == manager?.address || (address == failed && retry == 0)) {
                 return@LaunchedEffect
             }

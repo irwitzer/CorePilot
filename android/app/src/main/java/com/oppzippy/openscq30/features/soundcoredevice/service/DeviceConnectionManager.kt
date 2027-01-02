@@ -55,6 +55,20 @@ class DeviceConnectionManager internal constructor(
         )
     }
 
+    internal var monitor: kotlinx.coroutines.Job? = null
+    internal var lastUse = android.os.SystemClock.elapsedRealtime()
+    private val writes = java.util.concurrent.atomic.AtomicInteger()
+    internal val busy get() = switchLock.isLocked || finder != null || writes.get() > 0
+
+    internal suspend fun <T> writing(block: suspend () -> T): T {
+        writes.incrementAndGet()
+        try {
+            return block()
+        } finally {
+            writes.decrementAndGet()
+        }
+    }
+
     private var finder: FinderRequest? = null
 
     internal suspend fun findEarbud(request: FinderRequest): Boolean? = kotlinx.coroutines.coroutineScope {

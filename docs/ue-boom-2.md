@@ -6,6 +6,7 @@ On a Galaxy Tab running Android 14 we tested a speaker with firmware 2.4.7 on ex
 
 ## Using the controls
 
+- In **Devices**, use the power button on the BOOM 2 card or open **Controls**. Teal means the speaker reported that it was on. White means standby or unknown. A ring marks a pending request and a brief red indicator means the change was unconfirmed. The button works over Bluetooth LE even without a media connection. OwlSwitch leaves media routing to Android.
 - For remote power, leave Bluetooth standby enabled. If the box is unreachable, switch it on manually and refresh. Complete power loss prevents remote start.
 - Wait several seconds for a power change. The speaker can drop Bluetooth LE while changing state. OwlSwitch repeats the status read without repeating the command.
 - If sound profiles are unavailable, close other controllers and refresh. They may be using the serial connection.

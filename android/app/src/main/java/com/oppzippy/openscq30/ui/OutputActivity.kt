@@ -150,8 +150,24 @@ class OutputActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService.visible(javaClass, true)
+    }
+
+    override fun onStop() {
+        com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService.visible(javaClass, false)
+        super.onStop()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        com.oppzippy.openscq30.features.soundcoredevice.service.DeviceService.interaction()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        followPortrait(this)
         ensureNative(this)
         window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
         setFinishOnTouchOutside(true)

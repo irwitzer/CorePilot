@@ -57,9 +57,11 @@ class DeviceSelectionViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val widget = SettingWidget()
+            val widget by lazy { SettingWidget() }
             pairedDevices.filterNotNull().collectLatest { devices ->
-                widget.updatePairedDevices(application, devices)
+                if (com.oppzippy.openscq30.widget.hasSettingWidgets(application)) {
+                    widget.updatePairedDevices(application, devices)
+                }
             }
         }
     }

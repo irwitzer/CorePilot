@@ -117,6 +117,7 @@ internal fun Dashboard(
     callsOnly: Boolean,
     carousel: DeviceCarousel?,
     manager: DeviceSettingsManager,
+    connection: com.oppzippy.openscq30.features.soundcoredevice.service.ConnectionStatus.Connected,
     demo: Boolean,
     showPeers: Boolean,
     onPeersOpened: () -> Unit,
@@ -126,7 +127,7 @@ internal fun Dashboard(
     val prefs = pilotPreferences()
     val address = manager.address
     val model = manager.model
-    val categories by manager.categoryIdsFlow.collectAsState(emptyList())
+    val categories by manager.categoryIdsFlow.collectSettings()
     val info = manager.group("deviceInformation", categories)
     val multi = manager.group("dualConnections", categories)
     val peers = multi["dualConnectionsDevices"] as? Setting.MultiSelectWithRemoveSetting
@@ -658,7 +659,70 @@ internal fun Dashboard(
         }
     }
 
-    if (panel.isNotEmpty()) {
+    if (panel == "device") {
+        DeviceInfoSheet(
+            manager = manager,
+            connection = connection,
+            expandable = "deviceInformation" in categories,
+            demo = demo,
+            dismiss = { panel = "" },
+        ) { expand ->
+            val config = androidx.compose.ui.platform.LocalConfiguration.current
+            if (config.screenHeightDp >= 800 && config.fontScale <= 1.3f) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    BatteryRow(address, model, demo, audioLinked == true || callsOnly, info)
+                }
+            }
+            Text(
+                title,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            ActionRow("edit", tr("Gerätename", "Device name"), title) { editing = "device" }
+            if ("deviceInformation" in
+                categories
+            ) {
+                ActionRow("list", tr("Akku & Gerät", "Battery & device")) { expand() }
+            }
+            if (!demo && model.isPilotSpeaker()) {
+                val actions = LocalBluetooth.current
+                androidx.compose.material3.Button(
+                    enabled = actions.pending == null,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF812D47),
+                        contentColor = Color.White,
+                    ),
+                    onClick = {
+                        panel = ""
+                        actions.disconnectSpeaker(address)
+                    },
+                ) {
+                    Text(tr("Alle Bluetooth-Quellen trennen", "Disconnect all Bluetooth sources"))
+                }
+                Text(
+                    tr(
+                        "Die Box trennt auch die Verbindung zu anderen Geräten.",
+                        "The speaker also disconnects from other devices.",
+                    ),
+                    color = dim,
+                )
+            }
+            TextButton(onClick = disconnect) {
+                Text(
+                    if (demo) {
+                        tr(
+                            "Demo beenden",
+                            "Exit demo",
+                        )
+                    } else {
+                        tr("Steuerung freigeben", "Release controls")
+                    },
+                )
+            }
+        }
+    } else if (panel.isNotEmpty()) {
         val sheetScroll = rememberScrollState()
         ModalBottomSheet(
             onDismissRequest = { panel = "" },
@@ -669,220 +733,169 @@ internal fun Dashboard(
                 Modifier.fillMaxWidth().then(rows.edge(sheetScroll, false)).verticalScroll(sheetScroll).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (panel == "device") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Multipoint", Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    if (enabled && ordered.size > 1) {
+                        TextButton(onClick = { arranging = !arranging }) {
+                            Text(if (arranging) tr("Fertig", "Done") else tr("Reihenfolge", "Reorder"))
+                        }
+                    }
+                }
+                if (!waiting && multi["dualConnections"] is Setting.ToggleSetting) {
+                    PilotToggle(tr("Zwei Verbindungen", "Dual connections"), enabled) {
+                        manager.setSettingValues(listOf("dualConnections" to it.toValue()))
+                    }
+                }
+                if (enabled) {
                     Text(
-                        title,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    ActionRow("edit", tr("Gerätename", "Device name"), title) { editing = "device" }
-                    if ("deviceInformation" in
-                        categories
-                    ) {
-                        ActionRow("list", tr("Akku & Gerät", "Battery & device")) { onOpen("deviceInformation") }
-                    }
-                    if (!demo && model.isPilotSpeaker()) {
-                        val actions = LocalBluetooth.current
-                        androidx.compose.material3.Button(
-                            enabled = actions.pending == null,
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF812D47),
-                                contentColor = Color.White,
-                            ),
-                            onClick = {
-                                panel = ""
-                                actions.disconnectSpeaker(address)
-                            },
-                        ) {
-                            Text(tr("Alle Bluetooth-Quellen trennen", "Disconnect all Bluetooth sources"))
-                        }
-                        Text(
+                        if (ids.isEmpty()) {
+                            tr("Quellenliste unvollständig", "Incomplete source list")
+                        } else if (active.isEmpty()) {
                             tr(
-                                "Die Box trennt auch die Verbindung zu anderen Geräten.",
-                                "The speaker also disconnects from other devices.",
-                            ),
-                            color = dim,
-                        )
-                    }
-                    TextButton(onClick = disconnect) {
-                        Text(
-                            if (demo) {
-                                tr(
-                                    "Demo beenden",
-                                    "Exit demo",
+                                "Tippe auf eine Quelle, um sie zu verbinden.",
+                                "Tap a source to connect.",
+                            )
+                        } else if (keep == null) {
+                            tr(
+                                "Wähle die Verbindung, die beim Wechsel bleiben soll.",
+                                "Select the device to keep connected.",
+                            )
+                        } else {
+                            tr("Bleibt verbunden: ", "Stays connected: ") + source(keep)
+                        },
+                        color = dim,
+                    )
+                    ordered.forEachIndexed { index, id ->
+                        Column(
+                            Modifier.fillMaxWidth().then(
+                                rows.item(
+                                    id,
+                                    sheetScroll,
+                                    false,
+                                    order = ordered,
+                                ),
+                            ).background(paper),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                val live = id in active
+                                val label = source(id)
+                                Glyph(
+                                    symbol(id),
+                                    if (id == pin) {
+                                        mint
+                                    } else if (live) {
+                                        blue
+                                    } else {
+                                        dim
+                                    },
                                 )
-                            } else {
-                                tr("Steuerung freigeben", "Release controls")
-                            },
-                        )
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Multipoint", Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        if (enabled && ordered.size > 1) {
-                            TextButton(onClick = { arranging = !arranging }) {
-                                Text(if (arranging) tr("Fertig", "Done") else tr("Reihenfolge", "Reorder"))
-                            }
-                        }
-                    }
-                    if (!waiting && multi["dualConnections"] is Setting.ToggleSetting) {
-                        PilotToggle(tr("Zwei Verbindungen", "Dual connections"), enabled) {
-                            manager.setSettingValues(listOf("dualConnections" to it.toValue()))
-                        }
-                    }
-                    if (enabled) {
-                        Text(
-                            if (ids.isEmpty()) {
-                                tr("Quellenliste unvollständig", "Incomplete source list")
-                            } else if (active.isEmpty()) {
-                                tr(
-                                    "Tippe auf eine Quelle, um sie zu verbinden.",
-                                    "Tap a source to connect.",
-                                )
-                            } else if (keep == null) {
-                                tr(
-                                    "Wähle die Verbindung, die beim Wechsel bleiben soll.",
-                                    "Select the device to keep connected.",
-                                )
-                            } else {
-                                tr("Bleibt verbunden: ", "Stays connected: ") + source(keep)
-                            },
-                            color = dim,
-                        )
-                        ordered.forEachIndexed { index, id ->
-                            Column(
-                                Modifier.fillMaxWidth().then(
-                                    rows.item(
-                                        id,
-                                        sheetScroll,
-                                        false,
-                                        order = ordered,
-                                    ),
-                                ).background(paper),
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    val live = id in active
-                                    val label = source(id)
-                                    Glyph(
-                                        symbol(id),
-                                        if (id == pin) {
-                                            mint
-                                        } else if (live) {
-                                            blue
+                                Column(
+                                    Modifier.weight(1f).semantics {
+                                        contentDescription = if (live) {
+                                            tr("$label trennen", "Disconnect $label")
                                         } else {
-                                            dim
-                                        },
-                                    )
-                                    Column(
-                                        Modifier.weight(1f).semantics {
-                                            contentDescription = if (live) {
-                                                tr("$label trennen", "Disconnect $label")
-                                            } else {
-                                                if (id in
-                                                    ids
-                                                ) {
-                                                    tr("$label verbinden", "Connect $label")
-                                                } else {
-                                                    tr("$label koppeln", "Pair $label")
-                                                }
-                                            }
-                                        }.clickable(enabled = !arranging && !waiting && pending == null) {
-                                            if (live) disconnect(id) else route(id)
-                                        }.then(
-                                            rows.handle(id, sheetScroll, false, {}) { place(id, it) },
-                                        ).padding(6.dp),
-                                    ) {
-                                        Text(
-                                            label,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 2,
-                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            if (id == pin) {
-                                                tr("Hauptgerät", "Pinned")
-                                            } else if (live) {
-                                                tr("Verbunden", "Connected")
-                                            } else {
-                                                if (id in
-                                                    ids
-                                                ) {
-                                                    tr("Gespeichert", "Saved")
-                                                } else {
-                                                    tr("Hier nicht gemeldet", "Not reported here")
-                                                }
-                                            },
-                                            color = dim,
-                                            fontSize = 12.sp,
-                                        )
-                                    }
-                                    if (arranging) {
-                                        PeerAction(
-                                            "up",
-                                            tr("$label nach oben", "Move $label up"),
-                                            index > 0,
-                                        ) { move(id, -1) }
-                                        PeerAction(
-                                            "down",
-                                            tr("$label nach unten", "Move $label down"),
-                                            index < ordered.lastIndex,
-                                        ) { move(id, 1) }
-                                    }
-                                    if (!arranging) {
-                                        val ready = !waiting && pending == null
-                                        PeerAction(
-                                            "pin",
-                                            if (id == pin) {
-                                                tr("Fixierung lösen", "Unpin $label")
-                                            } else {
-                                                tr("$label fixieren", "Pin $label")
-                                            },
-                                            live && ready,
-                                            id == pin,
-                                        ) { fix(id) }
-                                        PeerAction("edit", tr("$label bearbeiten", "Edit $label"), true) {
-                                            editing = id
-                                        }
-                                        PeerAction(
-                                            if (id in hidden) "hidden" else "eye",
                                             if (id in
-                                                hidden
+                                                ids
                                             ) {
-                                                tr("$label einblenden", "Show $label")
+                                                tr("$label verbinden", "Connect $label")
                                             } else {
-                                                tr("$label ausblenden", "Hide $label")
-                                            },
-                                            true,
+                                                tr("$label koppeln", "Pair $label")
+                                            }
+                                        }
+                                    }.clickable(enabled = !arranging && !waiting && pending == null) {
+                                        if (live) disconnect(id) else route(id)
+                                    }.then(
+                                        rows.handle(id, sheetScroll, false, {}) { place(id, it) },
+                                    ).padding(6.dp),
+                                ) {
+                                    Text(
+                                        label,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 2,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        if (id == pin) {
+                                            tr("Hauptgerät", "Pinned")
+                                        } else if (live) {
+                                            tr("Verbunden", "Connected")
+                                        } else {
+                                            if (id in
+                                                ids
+                                            ) {
+                                                tr("Gespeichert", "Saved")
+                                            } else {
+                                                tr("Hier nicht gemeldet", "Not reported here")
+                                            }
+                                        },
+                                        color = dim,
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                                if (arranging) {
+                                    PeerAction(
+                                        "up",
+                                        tr("$label nach oben", "Move $label up"),
+                                        index > 0,
+                                    ) { move(id, -1) }
+                                    PeerAction(
+                                        "down",
+                                        tr("$label nach unten", "Move $label down"),
+                                        index < ordered.lastIndex,
+                                    ) { move(id, 1) }
+                                }
+                                if (!arranging) {
+                                    val ready = !waiting && pending == null
+                                    PeerAction(
+                                        "pin",
+                                        if (id == pin) {
+                                            tr("Fixierung lösen", "Unpin $label")
+                                        } else {
+                                            tr("$label fixieren", "Pin $label")
+                                        },
+                                        live && ready,
+                                        id == pin,
+                                    ) { fix(id) }
+                                    PeerAction("edit", tr("$label bearbeiten", "Edit $label"), true) {
+                                        editing = id
+                                    }
+                                    PeerAction(
+                                        if (id in hidden) "hidden" else "eye",
+                                        if (id in
+                                            hidden
                                         ) {
-                                            hidden = if (id in hidden) hidden - id else hidden + id
-                                            prefs.edit { putStringSet(book.hiddenKey, hidden) }
-                                        }
-                                        PeerAction("trash", tr("$label entfernen", "Remove $label"), !live && ready) {
-                                            deleting =
-                                                id
-                                        }
+                                            tr("$label einblenden", "Show $label")
+                                        } else {
+                                            tr("$label ausblenden", "Hide $label")
+                                        },
+                                        true,
+                                    ) {
+                                        hidden = if (id in hidden) hidden - id else hidden + id
+                                        prefs.edit { putStringSet(book.hiddenKey, hidden) }
+                                    }
+                                    PeerAction("trash", tr("$label entfernen", "Remove $label"), !live && ready) {
+                                        deleting =
+                                            id
                                     }
                                 }
                             }
                         }
                     }
-                    if (enabled) {
-                        book.removed.forEach { id ->
-                            ActionRow("plus", tr("Wieder hinzufügen", "Add back"), source(id)) {
-                                book.include(id, true)
-                                revision++
-                            }
-                        }
-                    }
-                    if (enabled && !demo) {
-                        ActionRow("plus", tr("Neue Quelle koppeln", "Pair a new source"), "${active.size} / 2") {
-                            pairing = ids.toSet()
-                        }
-                    }
-                    FeedbackSettings()
                 }
+                if (enabled) {
+                    book.removed.forEach { id ->
+                        ActionRow("plus", tr("Wieder hinzufügen", "Add back"), source(id)) {
+                            book.include(id, true)
+                            revision++
+                        }
+                    }
+                }
+                if (enabled && !demo) {
+                    ActionRow("plus", tr("Neue Quelle koppeln", "Pair a new source"), "${active.size} / 2") {
+                        pairing = ids.toSet()
+                    }
+                }
+                FeedbackSettings()
             }
         }
     }
@@ -1061,7 +1074,7 @@ internal fun Dashboard(
 @Composable
 internal fun DeviceSettingsManager.group(id: String, categories: List<String>): Map<String, Setting> {
     if (id !in categories) return emptyMap()
-    val items by getSettingsInCategoryFlow(id).collectAsState(emptyList())
+    val items by getSettingsInCategoryFlow(id).collectSettings()
     return remember(items) { items.toMap() }
 }
 

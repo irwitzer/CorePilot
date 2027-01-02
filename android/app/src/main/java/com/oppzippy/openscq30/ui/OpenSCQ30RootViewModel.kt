@@ -107,7 +107,7 @@ class OpenSCQ30RootViewModel @Inject constructor(
 
     override fun onCleared() {
         deviceSettingsManager.value?.close()
-        stopDeviceService()
+        if (DeviceService.keepWhenUnbound()) unbindDeviceService() else stopDeviceService()
     }
 
     fun stopDeviceService() {

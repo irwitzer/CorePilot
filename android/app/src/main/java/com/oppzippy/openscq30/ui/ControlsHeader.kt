@@ -48,7 +48,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -217,7 +216,7 @@ internal fun ControlsLayout(
                         if (photo != null) {
                             Image(photo, title, Modifier.fillMaxSize())
                         } else {
-                            Image(painterResource(picture), title, Modifier.fillMaxSize())
+                            ProductArt(picture, Modifier.fillMaxSize(), title)
                         }
                     } else {
                         Glyph("phones", ink, 100)
@@ -366,7 +365,7 @@ internal val LocalCardControls = androidx.compose.runtime.compositionLocalOf<@Co
 @Composable
 internal fun ControlLink(
     modelReady: Boolean,
-    linked: Boolean,
+    canRequest: Boolean,
     opening: Boolean,
     retrying: Boolean,
     retryFailed: Boolean,
@@ -382,7 +381,7 @@ internal fun ControlLink(
     IconButton(
         onClick = { toggleControls?.invoke() },
         enabled =
-            enabled && !opening && !retrying && (modelReady || linked) &&
+            enabled && !opening && !retrying && (modelReady || canRequest) &&
                 LocalBluetooth.current.pending == null,
         modifier = Modifier.testTag("control-link").semantics {
             contentDescription = action

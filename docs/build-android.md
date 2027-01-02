@@ -31,14 +31,24 @@ Replace `SERIAL` with the intended device from `adb devices`. Debug builds use `
 
 The [manual Android workflow](https://github.com/irwitzer/OwlSwitch/actions/workflows/build.yml) produces a temporary ARM64 debug APK. Its runner can use a different key on each run. It does not publish releases.
 
+For an optimized local installation, run `./gradlew -PowlOptimizeLocal=true :app:assembleArm64-v8aDebug`. This uses R8, resource shrinking and the optimized Android Rust profile. The package ID and signing key stay the same as for the normal debug build. Debugging is disabled in this variant. Omit the option for instrumentation tests.
+
 ## Optional Google Drive backups
 
-Local backups work without Google services. For direct Drive access, use a device with Google Play services and [configure an Android OAuth client](https://developers.google.com/workspace/guides/create-credentials) in a Google Cloud project you control.
+Open **App settings → Backup & restore**. Local storage works without Google services. To use Google Drive, enable the Drive app and sign in there. The standard build uses Android’s file picker.
+
+1. In **Google Drive**, choose **Link a Drive file**. Open the picker’s side menu and select Drive, the intended account and a private folder in My Drive. Save the proposed file. If the picker starts in Downloads, switch to Drive before saving.
+2. **Back up now** updates that linked file. **Save a separate copy** creates another file. Without a link, **Back up now** asks for a new file each time. Unlinking leaves the file in Drive.
+3. **Weekly backup** takes an initial copy. Choose a local folder, a separate Drive document or both. Local storage rotates the last ten copies produced by the current schedule. Drive updates its scheduled document in place. Android schedules a daily check. A new copy is due if settings have changed and at least seven days have passed since the previous scheduled backup to that destination. Opening OwlSwitch also checks for overdue copies.
+4. OwlSwitch reads back files written through the picker before recording success. Drive may finish uploading later. Use **Restore from Drive** on another device to check cloud availability. The preview identifies devices paired on the receiving phone or tablet. Allow Nearby devices for this check. Confirming replacement saves a local recovery point. Keep any backup password safe.
+
+### Optional direct API access
+
+Only enable `-PowlDriveOAuth=true` for installations with a registered Android OAuth client. This alternative needs Google Play services. [Configure a client](https://developers.google.com/workspace/guides/create-credentials) in a Google Cloud project you control.
 
 1. Enable the Google Drive API. Configure Google Auth Platform branding, audience and contact details. If the external app is in testing, add the Google accounts that will test it.
 2. In Data Access, add [drive.file](https://developers.google.com/workspace/drive/api/guides/api-specific-auth). Register the installed application ID and its signing certificate SHA-1 as an Android client. Run `./gradlew :app:signingReport` from `android` for local builds. Register each package and signing certificate combination separately. Keep the same Cloud project across installations. No client secret belongs in the APK.
-3. In Backup & restore, select Google Drive and connect the account. The [Android authorization flow](https://developer.android.com/identity/authorization) runs only when Drive is requested. New copies go in the visible OwlSwitch folder in My Drive. A pre-existing folder created outside the app may be invisible to this scope. Use Restore backup for older files via Android’s file picker.
-4. Test manual and weekly copies separately. Each schedule checks for changes when the app is open. If access expires, choose Authorize again. Disconnecting stops the Drive schedule and requests revocation. Copies stay in Drive. Account grants and weekly passwords do not travel with the archive.
+3. In Backup & restore, use **Connect account directly** for [Android authorization](https://developer.android.com/identity/authorization). Copies go into an OwlSwitch folder in My Drive. A pre-existing folder created outside the app may be invisible to this scope. Disconnecting stops the direct Drive schedule and requests revocation. Copies stay in Drive. Account grants and weekly passwords stay on the original device.
 
 ## Checks
 

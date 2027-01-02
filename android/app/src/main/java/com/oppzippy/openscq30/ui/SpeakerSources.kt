@@ -98,7 +98,7 @@ internal fun OtherSource(
     val pc = remember(manager, owner) { Desktop(manager.model, owner.lifecycle) }
     val scope = rememberCoroutineScope()
     var online by remember(pc) { mutableStateOf(false) }
-    if (BuildConfig.DEBUG && Build.VERSION.SDK_INT >= 33) {
+    if (BuildConfig.BUILD_TYPE == "debug" && Build.VERSION.SDK_INT >= 33) {
         DisposableEffect(pc, context) {
             context.registerReceiver(
                 pc,

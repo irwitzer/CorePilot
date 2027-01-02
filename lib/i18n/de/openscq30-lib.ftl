@@ -73,11 +73,6 @@ right = Rechts
 yes = Ja
 no = Nein
 auto-power-off = Automatisches Ausschalten
-x-minutes =
-    { $minutes ->
-        [one] { $minutes } minute
-       *[other] { $minutes } minutes
-    }
 disabled = Deaktiviert
 touch-tone = Berührungston
 normal = Normal

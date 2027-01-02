@@ -20,6 +20,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -45,7 +46,21 @@ internal class BoomTwo(context: Context, private val address: String) {
         }
     }
 
-    suspend fun power(target: Boolean? = null): BoomReading? = request {
+    private companion object {
+        val powerLock = kotlinx.coroutines.sync.Mutex()
+    }
+
+    suspend fun changePower(target: Boolean?): BoomReading? = powerLock.withLock {
+        val first = exchangePower(target)
+        if (target == null || first?.awake == target) return@withLock first
+        // Changing audio profiles can drop GATT. Retry the read, never the command.
+        delay(2400)
+        exchangePower(null)
+    }
+
+    suspend fun power(): BoomReading? = changePower(null)
+
+    private suspend fun exchangePower(target: Boolean?): BoomReading? = request {
         val events = Channel<ByteArray>(Channel.UNLIMITED)
         val callback = object : BluetoothGattCallback() {
             private fun complete(status: Int, bytes: ByteArray = byteArrayOf()) {

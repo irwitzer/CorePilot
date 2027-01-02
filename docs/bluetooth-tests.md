@@ -100,3 +100,10 @@ On Android 17 with two paired Sport X20 sets, match the RFCOMM connection to the
 
 - On a paired model with device controls, use the cross in Devices to release and reacquire control. Stay on the list, check the state in Controls and verify that the Bluetooth connection and media route remain unchanged. Basic Bluetooth entries have no control button.
 - Use only a speaker with no existing alarms. With the UE app stopped, schedule one music alarm, send OwlSwitch to the background and check the speaker report, media route, player state and actual sound separately. Verify the Stop notification and recheck the speaker countdown, repeat mask and Android appointments before leaving. See the [listening results](ue-boom-2.md#listening-tests-with-owlswitch-350).
+
+## Independent sessions and quick actions (3.61)
+
+- Pair two Sport X20 headsets with distinct display names and a Select 4 Go. With both X20 media links connected, take control of all three from Devices. Open each dashboard repeatedly. Check the name, controls and status for the selected device. Release and reacquire each cross and check that the other two still respond.
+- Compare Android’s limit for audio connections with the number of verified control sessions. Move one audio link to the speaker. Verify which media link changed, then recheck the other controls. Restore the original links.
+- Set an idle interval, use one device partway through and verify that the others release first. Check that leaving the app releases control only under the corresponding policy. Open the Multipoint tile, connect a second host and verify on that host. Disconnect it and check the pinned host and other headset. Restore the original preference.
+- Open the information sheet. Expand Battery & device by tapping and by dragging, return to the menu and open the display name dialog. Check More, button mapping, energy settings and Backup & restore with back navigation, normal and reverse portrait. Confirm that file picker cancellation returns to the same destination.

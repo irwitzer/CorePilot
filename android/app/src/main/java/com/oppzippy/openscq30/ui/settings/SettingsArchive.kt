@@ -51,6 +51,10 @@ class SettingsArchive @Inject constructor(
     private val resolver = context.contentResolver
     internal val local = BackupDestination(context, false)
     internal val drive = BackupDestination(context, true)
+    internal val scheduled get() = local.location != null || drive.location != null
+
+    internal fun syncSchedules() = WeeklyArchiveWorker.schedule(context, scheduled)
+
     private val point = android.util.AtomicFile(java.io.File(context.noBackupFilesDir, "restore.owlswitch"))
     val hasPoint get() = point.baseFile.isFile
     private val preferences = listOf("preferences", "pilot")
@@ -287,16 +291,26 @@ class SettingsArchive @Inject constructor(
             editors(root).forEach { check(it.commit()) }
             local.disable()
             drive.disable()
+            context.getSharedPreferences("pilot", 0).edit().remove(
+                com.oppzippy.openscq30.features.soundcoredevice.service.CONTROL_TIMEOUT,
+            ).apply()
+            syncSchedules()
         }
     }
 
-    suspend fun save(uri: Uri, password: CharArray? = null) = withContext(Dispatchers.IO) {
+    suspend fun save(uri: Uri, password: CharArray? = null, link: Boolean = false) = withContext(Dispatchers.IO) {
         lock.withLock {
             try {
-                local.write(uri, ArchiveProtection.export(snapshot(), password))
-                local.manualSuccess(System.currentTimeMillis())
+                val target = if (uri.authority == DRIVE_AUTHORITY) drive else local
+                val bytes = ArchiveProtection.export(snapshot(), password)
+                if (link || uri == target.linkedFile) {
+                    target.saveLinked(uri, bytes, password != null, link)
+                } else {
+                    target.write(uri, bytes)
+                }
+                target.manualSuccess(System.currentTimeMillis())
             } catch (e: Exception) {
-                local.failure()
+                (if (uri.authority == DRIVE_AUTHORITY) drive else local).failure()
                 throw e
             }
         }
@@ -306,8 +320,13 @@ class SettingsArchive @Inject constructor(
         withContext(Dispatchers.IO) {
             lock.withLock {
                 drive.upload(files, snapshot(), password, weekly, System.currentTimeMillis())
+                if (weekly) syncSchedules()
             }
         }
+
+    internal suspend fun unlinkFile() = withContext(Dispatchers.IO) {
+        lock.withLock { drive.unlink() }
+    }
 
     internal suspend fun disconnectDrive() = withContext(Dispatchers.IO) {
         lock.withLock {
@@ -315,7 +334,9 @@ class SettingsArchive @Inject constructor(
             try {
                 DriveFiles.revoke(context, email)
             } finally {
-                drive.disable()
+                if (drive.location?.startsWith("drive:") == true) drive.stopWeekly()
+                drive.disconnectAccount()
+                syncSchedules()
             }
         }
     }
@@ -328,6 +349,7 @@ class SettingsArchive @Inject constructor(
                 } else {
                     target.configure(uri, snapshot(), password, System.currentTimeMillis())
                 }
+                syncSchedules()
             }
         }
 

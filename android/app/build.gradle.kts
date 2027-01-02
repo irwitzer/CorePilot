@@ -27,8 +27,11 @@ val abis = listOf(
     ABI(android = "x86", rust = "i686-linux-android"),
     ABI(android = "x86_64", rust = "x86_64-linux-android"),
 )
+// Optional on-device performance build. Keep the local application ID and signing key
+// so data, Bluetooth associations and grants survive updates.
+val optimizeLocal = providers.gradleProperty("owlOptimizeLocal").orNull == "true"
 val gradleToCargoProfiles = mapOf(
-    "debug" to "debug",
+    "debug" to if (optimizeLocal) "release-android" else "debug",
     "release" to "release-android",
 )
 
@@ -48,12 +51,14 @@ android {
     compileSdkMinor = 2
     buildToolsVersion = "37.0.0"
 
+    val driveRegistration = providers.gradleProperty("owlDriveOAuth").orNull == "true"
     defaultConfig {
+        buildConfigField("boolean", "DRIVE_OAUTH_REGISTERED", driveRegistration.toString())
         applicationId = "com.oppzippy.openscq30"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1062
-        versionName = "3.50"
+        versionCode = 1073
+        versionName = "3.61"
 
         testInstrumentationRunner = "com.oppzippy.openscq30.HiltTestRunner"
         vectorDrawables {
@@ -94,8 +99,9 @@ android {
     buildTypes {
         named("debug") {
             applicationIdSuffix = ".debug"
-            isDebuggable = true
-            isMinifyEnabled = false
+            isDebuggable = !optimizeLocal
+            isMinifyEnabled = optimizeLocal
+            isShrinkResources = optimizeLocal
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
